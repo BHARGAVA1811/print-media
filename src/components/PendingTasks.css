@@ -1,0 +1,104 @@
+.ui-pending-tasks__loading {
+  padding: var(--space-8);
+  text-align: center;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.ui-pending-tasks__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.ui-pending-tasks__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-bg-surface);
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.ui-pending-tasks__item:hover {
+  border-color: var(--color-primary-300);
+  background-color: var(--color-bg-subtle);
+}
+
+.ui-pending-tasks__icon {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-full);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ui-pending-tasks__icon--warning {
+  background-color: var(--color-warning-bg);
+  color: var(--color-warning-text);
+}
+
+.ui-pending-tasks__icon--danger {
+  background-color: var(--color-danger-bg);
+  color: var(--color-danger-text);
+}
+
+.ui-pending-tasks__icon--success {
+  background-color: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+.ui-pending-tasks__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ui-pending-tasks__text strong {
+  font-size: var(--text-xs);
+  font-weight: var(--font-semibold);
+  color: var(--color-text-primary);
+}
+
+.ui-pending-tasks__text span {
+  font-size: 11px;
+  color: var(--color-text-secondary);
+}
+
+.ui-pending-tasks__count {
+  min-width: 28px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: var(--radius-full);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-xs);
+  font-weight: var(--font-bold);
+}
+
+.ui-pending-tasks__count--warning {
+  background-color: var(--color-warning-bg);
+  color: var(--color-warning-text);
+}
+
+.ui-pending-tasks__count--danger {
+  background-color: var(--color-danger-bg);
+  color: var(--color-danger-text);
+}
+
+.ui-pending-tasks__count--success {
+  background-color: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+.ui-pending-tasks__chevron {
+  color: var(--color-text-secondary);
+  flex-shrink: 0;
+}

@@ -1,0 +1,51 @@
+.ui-doc-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin-bottom: 12px;
+}
+
+.ui-doc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+
+.ui-doc-table thead th {
+  background: var(--doc-table-head-bg);
+  color: var(--doc-table-head-text);
+  padding: 7px 8px;
+  font-weight: 600;
+  text-align: left;
+  border: 1px solid var(--doc-border-subtle);
+}
+
+.ui-doc-table tbody td {
+  padding: 6px 8px;
+  border: 1px solid var(--doc-border-subtle);
+  color: var(--doc-text-primary);
+  vertical-align: top;
+  word-break: break-word;
+}
+
+.ui-doc-table tbody tr:nth-child(even) {
+  background: var(--doc-table-stripe);
+}
+
+.ui-doc-table tfoot th {
+  padding: 7px 8px;
+  border: 1px solid var(--doc-border-subtle);
+  background: var(--doc-summary-bg);
+  font-weight: 700;
+  text-align: left;
+}
+
+.ui-doc-table__empty {
+  text-align: center;
+  padding: 18px !important;
+  color: var(--doc-text-muted) !important;
+}
+
+.ui-doc-table th.ui-doc-num,
+.ui-doc-table td.ui-doc-num {
+  text-align: right;
+}

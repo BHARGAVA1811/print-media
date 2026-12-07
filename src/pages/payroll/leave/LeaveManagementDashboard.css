@@ -1,0 +1,31 @@
+.screen-pay-leave-hub {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.screen-pay-leave-hub__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.screen-pay-leave-hub__header h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.screen-pay-leave-hub__header p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.screen-pay-leave-hub__actions,
+.screen-pay-leave-hub__shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

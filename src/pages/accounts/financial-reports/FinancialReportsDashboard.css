@@ -1,0 +1,35 @@
+.screen-acc-frep-hub {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.screen-acc-frep-hub__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.screen-acc-frep-hub__head h1 {
+  margin: 0;
+  font-size: 1.55rem;
+}
+
+.screen-acc-frep-hub__head p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.screen-acc-frep-hub__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+.screen-acc-frep-hub__adv h2 {
+  margin: 6px 0 12px;
+  font-size: 1.1rem;
+}

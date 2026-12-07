@@ -1,0 +1,104 @@
+/* ==========================================================================
+   Phase 12: Centralized Print Media & Multi-Page Pagination Stylesheet
+   ========================================================================== */
+
+@media print {
+  /* Hide Chrome, Sidebars, Top Navigation, Preview Toolbars & Interactive Buttons */
+  body.is-doc-system-printing .layout-sidebar,
+  body.is-doc-system-printing .layout-header,
+  body.is-doc-system-printing .layout-footer,
+  body.is-doc-system-printing .ui-breadcrumbs,
+  body.is-doc-system-printing .ui-toast-region,
+  body.is-doc-system-printing .ui-doc-viewer__chrome,
+  body.is-doc-system-printing .ui-doc-viewer__toolbar,
+  body.is-doc-system-printing .ui-modal__close,
+  body.is-doc-system-printing .ui-modal__header,
+  body.is-doc-system-printing .ui-doc-noprint {
+    display: none !important;
+  }
+
+  body.is-doc-system-printing,
+  body.is-doc-system-printing #root,
+  body.is-doc-system-printing .layout-shell,
+  body.is-doc-system-printing .layout-main,
+  body.is-doc-system-printing .layout-content {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-height: auto !important;
+    overflow: visible !important;
+  }
+
+  body.is-doc-system-printing .ui-modal-backdrop {
+    position: static !important;
+    background: none !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  body.is-doc-system-printing .ui-modal {
+    position: static !important;
+    width: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  body.is-doc-system-printing .ui-modal__body {
+    padding: 0 !important;
+    overflow: visible !important;
+    max-height: none !important;
+  }
+
+  body.is-doc-system-printing .ui-doc-viewer__canvas {
+    background: #ffffff !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    display: block !important;
+  }
+
+  body.is-doc-system-printing .ui-doc-viewer__zoom-stage {
+    transform: none !important;
+    width: 100% !important;
+  }
+
+  body.is-doc-system-printing .ui-doc-sheet-frame {
+    width: 100% !important;
+    min-height: auto !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  /* Repeat multi-page table headers & prevent clipped/split rows */
+  body.is-doc-system-printing table {
+    border-collapse: collapse !important;
+    width: 100% !important;
+  }
+
+  body.is-doc-system-printing thead {
+    display: table-header-group !important;
+  }
+
+  body.is-doc-system-printing tfoot {
+    display: table-row-group !important;
+  }
+
+  body.is-doc-system-printing tr,
+  body.is-doc-system-printing .ui-doc-keep-together {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  body.is-doc-system-printing .ui-doc-sheet-frame {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}

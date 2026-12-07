@@ -1,0 +1,87 @@
+.ui-att-matrix-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg, 12px);
+  background: var(--color-bg-surface);
+}
+
+.ui-att-matrix {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.ui-att-matrix th,
+.ui-att-matrix td {
+  border-bottom: 1px solid var(--color-border);
+  padding: 6px 4px;
+  text-align: center;
+}
+
+.ui-att-matrix thead th {
+  background: var(--color-bg-subtle);
+  color: var(--color-text-secondary);
+  font-weight: 600;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+.ui-att-matrix__sticky-col {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  background: var(--color-bg-surface);
+  text-align: left !important;
+  min-width: 190px;
+  padding: 8px 12px !important;
+  border-right: 1px solid var(--color-border);
+}
+
+.ui-att-matrix thead .ui-att-matrix__sticky-col {
+  background: var(--color-bg-subtle);
+  z-index: 4;
+}
+
+.ui-att-matrix__emp-name {
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.ui-att-matrix__emp-meta {
+  font-size: 11px;
+  color: var(--color-text-secondary);
+}
+
+.ui-att-matrix__day-col {
+  min-width: 34px;
+  font-family: var(--font-mono, monospace);
+}
+
+.ui-att-matrix__summary-col {
+  min-width: 44px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  background: var(--color-bg-subtle);
+}
+
+.ui-att-matrix__cell-btn {
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+}
+
+.ui-att-matrix__ineligible {
+  color: var(--color-text-secondary);
+  opacity: 0.45;
+}
+
+.ui-att-matrix-empty {
+  padding: 28px;
+  text-align: center;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-lg, 12px);
+  color: var(--color-text-secondary);
+}

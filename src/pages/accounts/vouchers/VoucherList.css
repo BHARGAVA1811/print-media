@@ -1,0 +1,70 @@
+.screen-acc-vlist {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.screen-acc-vlist__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.screen-acc-vlist__header h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.screen-acc-vlist__header p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.screen-acc-vlist__header-actions,
+.screen-acc-vlist__actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.screen-acc-vlist__filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 12px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+}
+
+.screen-acc-vlist__party {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.screen-acc-vlist__party span {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.screen-acc-vlist__create-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.screen-acc-vlist__rev-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.screen-acc-vlist__rev-btns {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

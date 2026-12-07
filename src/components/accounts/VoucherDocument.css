@@ -1,0 +1,142 @@
+.ui-acc-vdoc {
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.ui-acc-vdoc__watermark {
+  text-align: center;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.ui-acc-vdoc__watermark--draft {
+  background: rgba(245, 158, 11, 0.14);
+  color: #b45309;
+}
+
+.ui-acc-vdoc__watermark--reversed,
+.ui-acc-vdoc__watermark--cancelled {
+  background: rgba(239, 68, 68, 0.14);
+  color: #b91c1c;
+}
+
+.ui-acc-vdoc__header {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.ui-acc-vdoc__header h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.ui-acc-vdoc__header p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.ui-acc-vdoc__title-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  font-size: 12.5px;
+}
+
+.ui-acc-vdoc__meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 14px;
+  border-radius: 10px;
+  background: var(--color-bg-subtle);
+}
+
+.ui-acc-vdoc__meta > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ui-acc-vdoc__meta span {
+  font-size: 11px;
+  color: var(--color-text-secondary);
+}
+
+.ui-acc-vdoc__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.ui-acc-vdoc__table th,
+.ui-acc-vdoc__table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+}
+
+.ui-acc-vdoc__table thead th {
+  background: var(--color-bg-subtle);
+}
+
+.ui-acc-vdoc__amt {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-acc-vdoc__summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ui-acc-vdoc__summary span {
+  font-size: 11px;
+  color: var(--color-text-secondary);
+  display: block;
+}
+
+.ui-acc-vdoc__summary p {
+  margin: 2px 0 0;
+  font-size: 13px;
+}
+
+.ui-acc-vdoc__footer {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--color-border);
+  font-size: 12.5px;
+}
+
+.ui-acc-vdoc__footer > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ui-acc-vdoc__footer span {
+  font-size: 11px;
+  color: var(--color-text-secondary);
+}
+
+@media print {
+  .ui-acc-vdoc {
+    border: none;
+    padding: 0;
+  }
+}

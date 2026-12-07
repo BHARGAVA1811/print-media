@@ -1,0 +1,60 @@
+.ui-tooltip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 100%;
+}
+
+.ui-tooltip__bubble {
+  position: absolute;
+  z-index: var(--z-tooltip);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  white-space: nowrap;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  background-color: #0f172a;
+  color: #ffffff;
+  font-size: var(--text-xs);
+  font-weight: var(--font-medium);
+  box-shadow: var(--shadow-md);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  transition: opacity var(--transition-fast), transform var(--transition-fast);
+}
+
+.ui-tooltip--right .ui-tooltip__bubble {
+  left: calc(100% + 10px);
+  top: 50%;
+  transform: translateY(-50%) translateX(-4px);
+}
+
+.ui-tooltip--top .ui-tooltip__bubble {
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%) translateY(4px);
+}
+
+.ui-tooltip--bottom .ui-tooltip__bubble {
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%) translateY(-4px);
+}
+
+.ui-tooltip:hover .ui-tooltip__bubble,
+.ui-tooltip:focus-within .ui-tooltip__bubble {
+  opacity: 1;
+  visibility: visible;
+}
+
+.ui-tooltip--right:hover .ui-tooltip__bubble,
+.ui-tooltip--right:focus-within .ui-tooltip__bubble {
+  transform: translateY(-50%) translateX(0);
+}
+
+.ui-tooltip--top:hover .ui-tooltip__bubble,
+.ui-tooltip--top:focus-within .ui-tooltip__bubble,
+.ui-tooltip--bottom:hover .ui-tooltip__bubble,
+.ui-tooltip--bottom:focus-within .ui-tooltip__bubble {
+  transform: translateX(-50%) translateY(0);
+}

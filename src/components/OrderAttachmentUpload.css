@@ -1,0 +1,130 @@
+.ui-order-upload__dropzone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1.5px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-subtle);
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.ui-order-upload__dropzone.is-dragging {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary-50);
+}
+
+.ui-order-upload__native {
+  display: none;
+}
+
+.ui-order-upload__icon {
+  color: var(--color-primary);
+  flex-shrink: 0;
+}
+
+.ui-order-upload__prompt {
+  flex: 1;
+  min-width: 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ui-order-upload__prompt strong {
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+}
+
+.ui-order-upload__prompt span {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.ui-order-upload__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.ui-order-upload__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-bg-surface);
+}
+
+.ui-order-upload__thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-xs);
+  background-color: var(--color-bg-subtle);
+  border: 1px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  flex-shrink: 0;
+}
+
+.ui-order-upload__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ui-order-upload__meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ui-order-upload__meta strong {
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-order-upload__meta span {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.ui-order-upload__item-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ui-order-upload__disclaimer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.ui-order-upload__modal-img img {
+  max-width: 100%;
+  max-height: 70vh;
+  display: block;
+  margin: 0 auto;
+  border-radius: var(--radius-sm);
+}
+
+.ui-order-upload__modal-pdf iframe {
+  width: 100%;
+  height: 70vh;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}

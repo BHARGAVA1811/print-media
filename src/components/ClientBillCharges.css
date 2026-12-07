@@ -1,0 +1,66 @@
+.ui-cb-charges-card {
+  background: var(--color-bg-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 18px 20px;
+  box-shadow: var(--shadow-sm);
+}
+
+.ui-cb-charges-card__head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.ui-cb-charges-card__head p {
+  margin: 4px 0 14px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.ui-cb-charges-warn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  color: #92400e;
+  font-size: 12.5px;
+  margin-bottom: 14px;
+}
+
+.ui-cb-charges-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+
+.ui-cb-field.is-span-3 {
+  grid-column: span 3;
+}
+
+.ui-cb-charges-grid .is-emphasis {
+  font-weight: 700;
+  color: #1e40af;
+}
+
+@media (max-width: 900px) {
+  .ui-cb-charges-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ui-cb-field.is-span-3 {
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 640px) {
+  .ui-cb-charges-grid {
+    grid-template-columns: 1fr;
+  }
+  .ui-cb-field.is-span-3 {
+    grid-column: span 1;
+  }
+}

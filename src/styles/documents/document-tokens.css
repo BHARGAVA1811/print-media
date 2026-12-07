@@ -1,0 +1,87 @@
+/* ==========================================================================
+   Phase 12: Canonical Document System Tokens & Paper Layout Rules
+   Pure CSS3 — Shared across Screen Preview, Template Customizer & @media print
+   ========================================================================== */
+
+:root {
+  --doc-font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --doc-mono-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --doc-paper-bg: #ffffff;
+  --doc-viewer-bg: #eef2f7;
+  --doc-border-subtle: #dbe2ea;
+  --doc-border-strong: #94a3b8;
+  --doc-text-primary: #0f172a;
+  --doc-text-secondary: #475569;
+  --doc-text-muted: #64748b;
+
+  /* Default theme tokens (overridden per template class) */
+  --doc-accent: #1d4ed8;
+  --doc-accent-dark: #0f2942;
+  --doc-accent-soft: #eff6ff;
+  --doc-accent-border: #bfdbfe;
+  --doc-table-head-bg: #0f2942;
+  --doc-table-head-text: #ffffff;
+  --doc-table-stripe: #f8fafc;
+  --doc-summary-bg: #f8fafc;
+}
+
+.ui-doc-sheet-frame {
+  font-family: var(--doc-font-family);
+  color: var(--doc-text-primary);
+  background: var(--doc-paper-bg);
+  box-sizing: border-box;
+  position: relative;
+  margin: 0 auto;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12), 0 1px 4px rgba(15, 23, 42, 0.08);
+  border-radius: 4px;
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: break-word;
+}
+
+.ui-doc-sheet-frame * {
+  box-sizing: border-box;
+}
+
+/* Paper Sizes */
+.doc-paper--a4-portrait {
+  width: 210mm;
+  min-height: 297mm;
+  padding: var(--doc-margin-top, 12mm) var(--doc-margin-right, 12mm) var(--doc-margin-bottom, 12mm) var(--doc-margin-left, 12mm);
+}
+
+.doc-paper--a4-landscape {
+  width: 297mm;
+  min-height: 210mm;
+  padding: var(--doc-margin-top, 10mm) var(--doc-margin-right, 10mm) var(--doc-margin-bottom, 10mm) var(--doc-margin-left, 10mm);
+}
+
+.doc-paper--a5-portrait {
+  width: 148mm;
+  min-height: 210mm;
+  padding: var(--doc-margin-top, 9mm) var(--doc-margin-right, 9mm) var(--doc-margin-bottom, 9mm) var(--doc-margin-left, 9mm);
+  font-size: 11px;
+}
+
+.doc-paper--a5-landscape {
+  width: 210mm;
+  min-height: 148mm;
+  padding: var(--doc-margin-top, 9mm) var(--doc-margin-right, 9mm) var(--doc-margin-bottom, 9mm) var(--doc-margin-left, 9mm);
+  font-size: 11px;
+}
+
+.ui-doc-keep-together {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.ui-doc-num {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ui-doc-mono {
+  font-family: var(--doc-mono-family);
+}

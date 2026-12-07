@@ -1,0 +1,22 @@
+.screen-acc-led-hub {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.screen-acc-led-hub__head h1 {
+  margin: 0;
+  font-size: 1.55rem;
+}
+
+.screen-acc-led-hub__head p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.screen-acc-led-hub__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+}

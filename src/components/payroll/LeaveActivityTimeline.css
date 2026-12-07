@@ -1,0 +1,56 @@
+.ui-pay-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 12px;
+  border-left: 2px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ui-pay-timeline__item {
+  position: relative;
+  padding-left: 14px;
+}
+
+.ui-pay-timeline__marker {
+  position: absolute;
+  left: -19px;
+  top: 4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  border: 2px solid var(--color-bg-surface);
+}
+
+.ui-pay-timeline__top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.ui-pay-timeline__top span {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.ui-pay-timeline__actor {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.ui-pay-timeline__remarks {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--color-text-primary);
+}
+
+.ui-pay-timeline-empty {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px dashed var(--color-border);
+}

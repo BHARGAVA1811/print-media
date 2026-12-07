@@ -1,0 +1,111 @@
+.ui-sro-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ui-sro-modal__banner {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: #f5f3ff;
+  border: 1px solid #ddd6fe;
+  font-size: 12.5px;
+  color: #4c1d95;
+}
+
+.ui-sro-modal__filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+  align-items: center;
+}
+
+.ui-sro-modal__filters input,
+.ui-sro-modal__filters select {
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+}
+
+.ui-sro-modal__loading {
+  padding: 30px;
+  text-align: center;
+  color: var(--color-text-secondary);
+}
+
+.ui-sro-modal__table-wrap {
+  max-height: 360px;
+  overflow: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.ui-sro-modal__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.ui-sro-modal__table th,
+.ui-sro-modal__table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.ui-sro-modal__table th {
+  position: sticky;
+  top: 0;
+  background: #f8fafc;
+  color: var(--color-text-secondary);
+  font-weight: 600;
+  z-index: 1;
+}
+
+.ui-sro-modal__table tr.is-selected {
+  background: #eff6ff;
+}
+
+.ui-sro-modal__table .is-num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ui-sro-modal__footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border);
+}
+
+.ui-sro-modal__summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+
+.ui-sro-modal__selall {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: #f8fafc;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ui-sro-modal__actions {
+  display: flex;
+  gap: 8px;
+}

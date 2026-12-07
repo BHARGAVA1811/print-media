@@ -1,0 +1,125 @@
+.ui-doc-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 2px solid var(--doc-accent-dark);
+}
+
+.ui-doc-header__brand {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+}
+
+.ui-doc-header__logo-img {
+  max-width: 64px;
+  max-height: 54px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.ui-doc-header__logo-initials {
+  width: 48px;
+  height: 48px;
+  border-radius: 8px;
+  background: var(--doc-accent-dark);
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 16px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.ui-doc-header__company-info {
+  min-width: 0;
+}
+
+.ui-doc-header__company-info h2 {
+  margin: 0 0 3px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--doc-accent-dark);
+}
+
+.ui-doc-header__company-info p {
+  margin: 1px 0;
+  font-size: 10.5px;
+  color: var(--doc-text-secondary);
+}
+
+.ui-doc-header__trading {
+  font-weight: 600;
+}
+
+.ui-doc-header__title-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.ui-doc-header__title-tag {
+  display: inline-block;
+  padding: 5px 12px;
+  border-radius: 5px;
+  background: var(--doc-accent-dark);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.ui-doc-header__sub {
+  font-size: 10px;
+  color: var(--doc-text-muted);
+  max-width: 240px;
+}
+
+.ui-doc-header__ref-row {
+  display: flex;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--doc-text-secondary);
+}
+
+.ui-doc-header__ref-row strong {
+  color: var(--doc-text-primary);
+}
+
+.ui-doc-header__status {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  border: 1px solid var(--doc-border-subtle);
+}
+
+.ui-doc-header__status.is-ok {
+  background: #f0fdf4;
+  color: #166534;
+  border-color: #bbf7d0;
+}
+
+.ui-doc-header__status.is-draft {
+  background: #fffbeb;
+  color: #92400e;
+  border-color: #fde68a;
+}
+
+.ui-doc-header__status.is-danger {
+  background: #fef2f2;
+  color: #b91c1c;
+  border-color: #fecaca;
+}

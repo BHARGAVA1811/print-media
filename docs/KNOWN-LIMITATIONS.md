@@ -1,0 +1,17 @@
+# Known Limitations & Client Confirmation Items
+
+## 1. Frontend-Only Architecture Boundaries
+1. **No Live Backend / Database:** ASP.NET Core Web API controllers, Entity Framework Core models, SQL Server storage, and server-side atomic sequence locks are **not built** in this project. All persistence runs locally in browser `LocalStorage` (`pm_billing_*`) and `IndexedDB`.
+2. **Browser Storage Limits:** Browser `LocalStorage` is typically capped near 5–10 MB per origin, is user/browser-local, and is unsuitable as a multi-user production ledger store.
+3. **Mock Authentication & UI Permissions:** Login (`admin` / `Admin@123` in mock mode) and role-based UI button guards are for demonstration UX only. Production security, multi-company/branch authorization, and password policies must be enforced by ASP.NET Core Identity / JWT validation.
+
+## 2. Requirements Document & Testing Boundaries
+4. **Original Client `.docx` Not Present in Workspace:** `"Billing Software for Print Media.docx"` is not stored inside the project directory; Phase 14 verification was conducted directly against `docs/requirements-matrix.md`, `docs/BUSINESS-RULES.md`, `docs/DOCUMENT-SYSTEM.md`, `docs/API-CONTRACT.md`, and `docs/BACKEND-INTEGRATION.md`.
+5. **Live Interactive Browser Testing Boundary:** During Phase 13–14, the automated browser QA subagent could not run due to upstream model quota limits (`RESOURCE_EXHAUSTED`), and physical printer hardware output cannot be executed from headless tooling. All static lint (`oxlint`), unit tests, controlled mock HTTP tests, isolated E2E service workflow tests (Node 24), chunked Vite production builds, and `vite preview` server checks executed directly and passed; interactive multi-viewport CSS clicking in Chrome/Edge/Firefox/Safari remains recommended for final user UAT sign-off.
+6. **Direct Live HTTP Endpoint Execution:** Controlled mock-adapter HTTP tests passed across `200/204/400/401/403/404/409/422/500/503`, timeout, cancellation, and `FormData`; live wire integration against a running Kestrel ASP.NET Core instance remains `Not Tested` until backend endpoints exist.
+
+## 3. Tax, Accounting & Payroll Items Requiring Client / Accountant Confirmation
+7. **GST Registers & Statutory Compliance:** Print (`5%` default) vs. Electronic (`18%` default) GST split logic, HSN/SAC codes, Credit/Debit note sign presentation, and Electronic Media legacy Education Cess (opt-in `0` default) require confirmation by the agency's chartered accountant before statutory GSTR filing. The software does not claim GSTR certification or live GSTN IRP/e-Invoice verification.
+8. **Optional Modules (Feature-Flagged):** Advanced Financial Statements (`Profit & Loss`, `Balance Sheet`, manual `Bank Reconciliation`) and `Salary Processing / Payslips` (`salaryModuleEnabled`) are isolated demonstration modules disabled or flagged by default pending client confirmation of exact statutory PF/ESIC/PT/TDS formulas and chart-of-accounts mappings.
+9. **Uncleared Cheque Clearing Workflow:** Bank/Cash cheque receipts support cheque numbers/dates and reversal vouchers; an automated external bank-feed reconciliation workflow is out of frontend scope.
+10. **PDF Unicode / Printer Scaling Notes:** Selectable-text `jsPDF` exports format INR amounts cleanly using ASCII-safe `Rs.` prefixes where standard built-in Helvetica lacks native `₹` glyph metrics, while HTML/Print preview uses web fonts (`₹`). Browser print margins and header/footer suppression depend on the user's browser print dialog settings.

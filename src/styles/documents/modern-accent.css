@@ -1,0 +1,25 @@
+/* Template 3: Modern Accent — Uses configurable primary & secondary brand colors */
+.doc-template-modern-accent {
+  --doc-accent: var(--doc-custom-primary, #0284c7);
+  --doc-accent-dark: var(--doc-custom-secondary, #0f172a);
+  --doc-accent-soft: #f0f9ff;
+  --doc-accent-border: #bae6fd;
+  --doc-table-head-bg: var(--doc-custom-primary, #0284c7);
+  --doc-table-head-text: #ffffff;
+  --doc-table-stripe: #f8fafc;
+  --doc-summary-bg: #f8fafc;
+}
+
+.doc-template-modern-accent .ui-doc-header {
+  border-bottom: 3px solid var(--doc-accent);
+}
+
+.doc-template-modern-accent .ui-doc-header__title-tag {
+  background: var(--doc-accent);
+  color: #ffffff;
+}
+
+.doc-template-modern-accent .ui-doc-totals__grand {
+  background: var(--doc-accent-dark);
+  color: #ffffff;
+}

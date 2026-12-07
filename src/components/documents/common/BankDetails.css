@@ -1,0 +1,36 @@
+.ui-doc-bank {
+  border: 1px solid var(--doc-border-subtle);
+  border-radius: 6px;
+  padding: 8px 10px;
+  background: var(--doc-paper-bg);
+}
+
+.ui-doc-bank h4 {
+  margin: 0 0 6px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--doc-accent-dark);
+}
+
+.ui-doc-bank__dl {
+  margin: 0;
+  display: grid;
+  gap: 3px;
+  font-size: 10.5px;
+}
+
+.ui-doc-bank__dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ui-doc-bank__dl dt {
+  color: var(--doc-text-secondary);
+}
+
+.ui-doc-bank__dl dd {
+  margin: 0;
+  font-weight: 600;
+}

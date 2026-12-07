@@ -1,0 +1,65 @@
+.screen-acc-bankbook {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.screen-acc-bankbook__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.screen-acc-bankbook__head h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.screen-acc-bankbook__head p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.screen-acc-bankbook__head-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.screen-acc-bankbook__section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+}
+
+.screen-acc-bankbook__sec-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.screen-acc-bankbook__sec-head h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.screen-acc-bankbook__sec-head span {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.screen-acc-bankbook__sec-stats {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}

@@ -1,0 +1,9 @@
+.screen-pos-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.screen-pos-list__pub-filter {
+  min-width: 220px;
+}

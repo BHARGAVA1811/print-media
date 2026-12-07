@@ -1,0 +1,17 @@
+.screen-elec-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.screen-elec-form__entries {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.screen-elec-form__section-title {
+  font-size: var(--text-base);
+  font-weight: var(--font-semibold);
+  color: var(--color-text-primary);
+}

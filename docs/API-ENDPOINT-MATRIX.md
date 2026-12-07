@@ -1,0 +1,21 @@
+# API Endpoint Matrix (`src/api/apiEndpoints.js`)
+
+> Every route below is relative to `VITE_API_BASE_URL` (default `http://localhost:5000/api/v1`) and constitutes the **proposed ASP.NET Core Web API contract** paired with `src/api/apiEndpoints.js`.
+
+| Module | Endpoint Path | Methods | Frontend Gateway Service | Safety / Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| Auth & Session | `/auth/login`, `/auth/logout`, `/auth/refresh`, `/auth/me`, `/auth/permissions`, `/auth/validate-session`, `/auth/change-password` | `POST`, `GET` | `authService.js`, `sessionService.js` | Single-flight refresh lock; no mutation replay on `401` |
+| Context & Favorites | `/companies`, `/companies/financial-years`, `/companies/branches`, `/auth/select-company`, `/favorites`, `/favorites/reorder` | `GET`, `POST`, `PUT`, `DELETE` | `companyService.js`, `favoritesService.js` | Propagates `X-Company-Id`, `X-Branch-Id`, `X-Financial-Year-Id` |
+| Dashboard | `/dashboard/overview`, `/dashboard/pending-tasks` | `GET` | `dashboardService.js`, `billingService.js` | Scoped by FY, Branch, and Date Range |
+| Billing Masters | `/billing/masters/publications`, `/positions`, `/editions`, `/languages` | `GET`, `POST`, `PUT`, `DELETE` | `publicationService.js`, `positionService.js`, `editionService.js`, `languageService.js` | Duplicate & RO dependency checks |
+| Account Masters | `/accounts/masters/groups`, `/accounts`, `/accounts/gstin-updation` | `GET`, `POST`, `PUT`, `DELETE` | `accountGroupService.js`, `accountService.js`, `gstinService.js` | Branch permissions & FY opening balances |
+| Places (Admin) | `/admin/places/countries`, `/states`, `/districts`, `/cities`, `/areas` | `GET`, `POST`, `PUT`, `DELETE` | `locationService.js` | Parent-child hierarchy integrity |
+| Order Forms | `/billing/order-forms`, `/billing/order-forms/print`, `/billing/order-forms/electronic`, `/billing/order-forms/eligible-for-release` | `GET`, `POST`, `PUT`, `DELETE` | `orderService.js`, `printMediaOrderService.js`, `electronicMediaOrderService.js` | `Idempotency-Key` on confirm; `If-Match` on draft edit |
+| Release Orders | `/billing/release-orders`, `/print`, `/electronic`, `/diary`, `/{id}/status`, `/{id}/proofs` | `GET`, `POST`, `PUT` | `releaseOrderService.js`, `roDiaryService.js` | Multipart proof uploads; bill lock enforcement |
+| Client Bills | `/billing/client-bills`, `/finalize`, `/eligible-ro`, `/receipt-allocations`, `/{id}/cancel` | `GET`, `POST`, `PUT` | `clientBillService.js`, `clientInvoiceService.js` | Server monotonic numbering + `Idempotency-Key` + GST snapshot lock |
+| Publisher & Channel Bills | `/billing/publisher-bills`, `/billing/channel-bills`, `/eligible-ro`, `/{id}/attachments` | `GET`, `POST`, `PUT` | `publisherBillService.js`, `channelBillService.js`, `supplierBillService.js` | Variance checks, duplicate vendor bill guard, `Idempotency-Key` |
+| Recovery | `/billing/recovery/dashboard`, `/outstanding-ranges`, `/clients`, `/receipts`, `/follow-ups`, `/ageing-report`, `/reminders` | `GET`, `POST`, `PUT` | `recoveryService.js`, `ageingReportService.js`, `collectionFollowUpService.js` | FIFO / custom invoice allocation; balance integrity |
+| Payroll & HR | `/payroll/dashboard`, `/employees`, `/attendance/daily`, `/attendance/monthly`, `/leaves`, `/optional-holidays`, `/holidays`, `/processing`, `/payslips` | `GET`, `POST`, `PUT` | `payrollService.js`, `employeeService.js`, `attendanceService.js`, `leaveService.js`, `payslipService.js` | `Idempotency-Key` on payroll batch runs; salary flag respected |
+| Accounts & Ledgers | `/accounts/vouchers`, `/accounts/vouchers/{type}`, `/accounts/reports/day-book`, `/bank-book`, `/cash-book`, `/trial-balance`, `/ledgers/account`, `/registers/gst-print`, `/registers/gst-electronic` | `GET`, `POST`, `PUT` | `accountsService.js`, `voucherService.js`, `financialReportService.js`, `ledgerService.js` | Double-entry `DR = CR` check; immutable reversal only |
+| Documents & Exports | `/documents/preview`, `/documents/settings`, `/documents/branding`, `/documents/pdf` | `GET`, `PUT`, `POST` | `documentService.js`, `documentSettingsService.js`, `fileService.js` | Binary PDF Blob stream download; confidential copy filtering |
+| Reports | `/reports/{reportType}` | `GET` | `reportService.js` | Normalized query serialization (`fromDate`, `toDate`, `branch`) |

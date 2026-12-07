@@ -1,0 +1,85 @@
+.ui-acc-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--acc-kpi-cols, 4), minmax(0, 1fr));
+  gap: 14px;
+}
+
+.ui-acc-kpi-card {
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg, 12px);
+  padding: 15px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ui-acc-kpi-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ui-acc-kpi-card__label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+.ui-acc-kpi-card__icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-bg-subtle);
+  color: var(--color-primary);
+}
+
+.ui-acc-kpi-card--success .ui-acc-kpi-card__icon {
+  background: rgba(16, 185, 129, 0.14);
+  color: #047857;
+}
+
+.ui-acc-kpi-card--warning .ui-acc-kpi-card__icon {
+  background: rgba(245, 158, 11, 0.16);
+  color: #b45309;
+}
+
+.ui-acc-kpi-card--danger .ui-acc-kpi-card__icon {
+  background: rgba(239, 68, 68, 0.14);
+  color: #b91c1c;
+}
+
+.ui-acc-kpi-card--info .ui-acc-kpi-card__icon {
+  background: rgba(37, 99, 235, 0.12);
+  color: var(--color-primary);
+}
+
+.ui-acc-kpi-card__value {
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-acc-kpi-card__subtext {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+@media (max-width: 1100px) {
+  .ui-acc-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .ui-acc-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,118 @@
+.ui-cb-entries-card {
+  background: var(--color-bg-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 18px 20px;
+  box-shadow: var(--shadow-sm);
+}
+
+.ui-cb-entries-card__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.ui-cb-entries-card__head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.ui-cb-entries-card__head p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.ui-cb-entries-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.ui-cb-entries-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.ui-cb-entries-table th,
+.ui-cb-entries-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.ui-cb-entries-table th {
+  background: #f8fafc;
+  color: var(--color-text-secondary);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ui-cb-entries-table .is-num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ui-cb-entries-table .is-actions {
+  text-align: center;
+  width: 84px;
+}
+
+.ui-cb-ro-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: var(--color-primary);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ui-cb-ro-link:disabled {
+  color: var(--color-text-primary);
+  cursor: default;
+}
+
+.ui-cb-subcell {
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.ui-cb-entry-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ui-cb-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid var(--color-border);
+  background: #ffffff;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.ui-cb-icon-btn:hover {
+  background: #f1f5f9;
+  color: var(--color-text-primary);
+}
+
+.ui-cb-icon-btn.is-danger:hover {
+  background: #fef2f2;
+  color: #dc2626;
+  border-color: #fecaca;
+}

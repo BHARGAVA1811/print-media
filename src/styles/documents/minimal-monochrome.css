@@ -1,0 +1,33 @@
+/* Template 2: Minimal Monochrome — Printer-friendly Black & White */
+.doc-template-minimal-monochrome {
+  --doc-accent: #111827;
+  --doc-accent-dark: #111827;
+  --doc-accent-soft: #f9fafb;
+  --doc-accent-border: #d1d5db;
+  --doc-table-head-bg: #f3f4f6;
+  --doc-table-head-text: #111827;
+  --doc-table-stripe: #ffffff;
+  --doc-summary-bg: #f9fafb;
+}
+
+.doc-template-minimal-monochrome .ui-doc-header {
+  border-bottom: 1.5px solid #111827;
+}
+
+.doc-template-minimal-monochrome .ui-doc-header__title-tag {
+  background: #ffffff;
+  color: #111827;
+  border: 1.5px solid #111827;
+}
+
+.doc-template-minimal-monochrome .ui-doc-table thead th {
+  border-top: 1.5px solid #111827;
+  border-bottom: 1.5px solid #111827;
+}
+
+.doc-template-minimal-monochrome .ui-doc-totals__grand {
+  background: #f3f4f6;
+  color: #111827;
+  border-top: 2px solid #111827;
+  border-bottom: 2px solid #111827;
+}

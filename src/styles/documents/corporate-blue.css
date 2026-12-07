@@ -1,0 +1,25 @@
+/* Template 1: Corporate Blue — Ideal for Client Invoices & Release Orders */
+.doc-template-corporate-blue {
+  --doc-accent: #1d4ed8;
+  --doc-accent-dark: #0f2942;
+  --doc-accent-soft: #eff6ff;
+  --doc-accent-border: #bfdbfe;
+  --doc-table-head-bg: #0f2942;
+  --doc-table-head-text: #ffffff;
+  --doc-table-stripe: #f8fafc;
+  --doc-summary-bg: #eff6ff;
+}
+
+.doc-template-corporate-blue .ui-doc-header {
+  border-bottom: 2.5px solid #0f2942;
+}
+
+.doc-template-corporate-blue .ui-doc-header__title-tag {
+  background: #0f2942;
+  color: #ffffff;
+}
+
+.doc-template-corporate-blue .ui-doc-totals__grand {
+  background: #0f2942;
+  color: #ffffff;
+}

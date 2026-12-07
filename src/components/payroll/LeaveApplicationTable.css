@@ -1,0 +1,36 @@
+.ui-pay-leave-table__num,
+.ui-pay-leave-table__emp,
+.ui-pay-leave-table__period {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ui-pay-leave-table__num span,
+.ui-pay-leave-table__emp span,
+.ui-pay-leave-table__period small {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.ui-pay-leave-table__type {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.ui-pay-leave-table__type b {
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border);
+}
+
+.ui-pay-leave-table__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

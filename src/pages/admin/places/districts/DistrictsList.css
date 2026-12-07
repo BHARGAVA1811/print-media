@@ -1,0 +1,9 @@
+.screen-dst-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.screen-dst-list__filter {
+  min-width: 190px;
+}

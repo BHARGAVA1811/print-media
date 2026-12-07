@@ -1,0 +1,95 @@
+.ui-ro-summary {
+  background-color: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4) var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.ui-ro-summary__head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.ui-ro-summary__title {
+  font-size: var(--text-base);
+  font-weight: var(--font-semibold);
+  color: var(--color-text-primary);
+}
+
+.ui-ro-summary__note {
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.ui-ro-summary__variance {
+  padding: 4px var(--space-3);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-warning-bg);
+  border: 1px solid var(--color-warning-border);
+  color: var(--color-warning-text);
+  font-size: var(--text-xs);
+}
+
+.ui-ro-summary__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: var(--space-3);
+}
+
+.ui-ro-summary__item {
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-bg-subtle);
+  border: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ui-ro-summary__item span {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.ui-ro-summary__item strong {
+  font-size: var(--text-base);
+  font-weight: var(--font-bold);
+  color: var(--color-text-primary);
+}
+
+.ui-ro-summary__item--highlight {
+  background-color: var(--color-primary-50);
+  border-color: var(--color-primary-200);
+}
+
+.ui-ro-summary__item--highlight strong {
+  color: var(--color-primary-700);
+}
+
+.ui-ro-summary__item--margin {
+  background-color: var(--color-success-bg);
+  border-color: var(--color-success-border);
+}
+
+.ui-ro-summary__item--margin strong {
+  color: var(--color-success-text);
+}
+
+.ui-ro-summary__item--margin.is-neg {
+  background-color: var(--color-danger-bg);
+  border-color: var(--color-danger-border);
+}
+
+.ui-ro-summary__item--margin.is-neg strong {
+  color: var(--color-danger-text);
+}

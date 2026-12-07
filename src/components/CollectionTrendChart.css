@@ -1,0 +1,14 @@
+.ui-rec-trend__state {
+  padding: 48px 0;
+  text-align: center;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.ui-rec-trend__tooltip {
+  background: #0f172a;
+  color: #ffffff;
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  font-size: 12px;
+}

@@ -1,0 +1,207 @@
+.screen-rec-clients {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.screen-rec-clients__header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.screen-rec-clients__header h1 {
+  margin: 0;
+  font-size: var(--text-2xl);
+  font-weight: var(--font-bold);
+  color: var(--color-text-primary);
+}
+
+.screen-rec-clients__header p {
+  margin: 4px 0 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.screen-rec-clients__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.screen-rec-clients__search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.screen-rec-clients__search svg {
+  position: absolute;
+  left: 10px;
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+
+.screen-rec-clients__search input {
+  width: 100%;
+  padding-left: 30px !important;
+}
+
+.screen-rec-clients__card {
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.screen-rec-clients__state,
+.screen-rec-clients__error,
+.screen-rec-clients__empty {
+  padding: var(--space-6);
+  text-align: center;
+  color: var(--color-text-secondary);
+}
+
+.screen-rec-clients__table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.screen-rec-clients__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.screen-rec-clients__table th {
+  text-align: left;
+  padding: 10px;
+  background: var(--color-bg-subtle);
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--color-border);
+  white-space: nowrap;
+}
+
+.screen-rec-clients__table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: middle;
+}
+
+.screen-rec-clients__table th.is-num,
+.screen-rec-clients__table td.is-num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.screen-rec-clients__table th.is-actions,
+.screen-rec-clients__table td.is-actions {
+  text-align: right;
+}
+
+.screen-rec-clients__table td.is-mono {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.screen-rec-clients__sort {
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  font-weight: inherit;
+  text-transform: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.screen-rec-clients__link {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--color-primary);
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+
+.screen-rec-clients__link:hover {
+  text-decoration: underline;
+}
+
+.screen-rec-clients__row-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.screen-rec-clients__ibtn {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-surface);
+  color: var(--color-text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.screen-rec-clients__ibtn:hover {
+  color: var(--color-primary);
+  border-color: var(--color-primary-300);
+}
+
+.screen-rec-clients__menu-wrap {
+  position: relative;
+}
+
+.screen-rec-clients__menu {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  margin-top: 4px;
+  min-width: 195px;
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-lg);
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+}
+
+.screen-rec-clients__menu button {
+  border: none;
+  background: none;
+  text-align: left;
+  padding: 7px 10px;
+  font-size: 12.5px;
+  color: var(--color-text-primary);
+  border-radius: var(--radius-xs);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.screen-rec-clients__menu button:hover {
+  background: var(--color-bg-subtle);
+}
+
+.screen-rec-clients__pager {
+  padding: var(--space-3) var(--space-4);
+}
+
+.is-red {
+  color: #dc2626;
+}

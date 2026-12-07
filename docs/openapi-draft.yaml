@@ -1,0 +1,346 @@
+openapi: 3.0.3
+info:
+  title: Billing Software for Print Media - Proposed ASP.NET Core Web API Contract
+  version: 1.0.0-draft
+  description: >
+    Frontend-prepared REST API specification for future ASP.NET Core Web API integration.
+    All endpoints target /api/v1 and return standardized JSON envelopes or RFC 7807 ProblemDetails.
+servers:
+  - url: http://localhost:5000/api/v1
+    description: Local ASP.NET Core Web API Development Server (Proposed)
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    CompanyIdHeader:
+      in: header
+      name: X-Company-Id
+      schema:
+        type: string
+    BranchIdHeader:
+      in: header
+      name: X-Branch-Id
+      schema:
+        type: string
+    FinancialYearIdHeader:
+      in: header
+      name: X-Financial-Year-Id
+      schema:
+        type: string
+    IdempotencyKeyHeader:
+      in: header
+      name: Idempotency-Key
+      schema:
+        type: string
+    IfMatchHeader:
+      in: header
+      name: If-Match
+      schema:
+        type: string
+  schemas:
+    ProblemDetails:
+      type: object
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        traceId:
+          type: string
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+    AuthResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        user:
+          type: object
+          properties:
+            id:
+              type: string
+            username:
+              type: string
+            fullName:
+              type: string
+            role:
+              type: string
+            permissions:
+              type: array
+              items:
+                type: string
+    PagedEnvelope:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          type: object
+          properties:
+            items:
+              type: array
+              items:
+                type: object
+            page:
+              type: integer
+            pageSize:
+              type: integer
+            totalCount:
+              type: integer
+    ClientInvoiceDto:
+      type: object
+      properties:
+        id:
+          type: string
+        billNumber:
+          type: string
+        billDate:
+          type: string
+          format: date
+        clientId:
+          type: string
+        releaseOrderIds:
+          type: array
+          items:
+            type: string
+        taxableValue:
+          type: number
+        cgstAmount:
+          type: number
+        sgstAmount:
+          type: number
+        igstAmount:
+          type: number
+        netAmount:
+          type: number
+        balanceAmount:
+          type: number
+        status:
+          type: string
+          enum: [Draft, Finalized, Partially Paid, Paid, Reversed, Cancelled]
+        rowVersion:
+          type: string
+    AccountingVoucherDto:
+      type: object
+      properties:
+        id:
+          type: string
+        voucherNumber:
+          type: string
+        voucherType:
+          type: string
+        voucherDate:
+          type: string
+          format: date
+        totalDebit:
+          type: number
+        totalCredit:
+          type: number
+        narration:
+          type: string
+        status:
+          type: string
+          enum: [Draft, Posted, Reversed]
+        rowVersion:
+          type: string
+paths:
+  /auth/login:
+    post:
+      summary: Authenticate user and return session token & profile
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Authenticated session payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          description: Invalid credentials
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /auth/refresh:
+    post:
+      summary: Refresh expired access token (single-flight)
+      responses:
+        '200':
+          description: Refreshed token
+        '401':
+          description: Refresh expired
+  /companies:
+    get:
+      summary: List accessible agency companies
+      responses:
+        '200':
+          description: Company list
+  /dashboard/overview:
+    get:
+      summary: Executive dashboard KPIs, charts and pending operational tasks
+      parameters:
+        - $ref: '#/components/parameters/CompanyIdHeader'
+        - $ref: '#/components/parameters/BranchIdHeader'
+        - $ref: '#/components/parameters/FinancialYearIdHeader'
+      responses:
+        '200':
+          description: Dashboard summary payload
+  /billing/order-forms/print:
+    get:
+      summary: List Print Media Order Forms
+      responses:
+        '200':
+          description: Paginated Print Orders
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PagedEnvelope'
+    post:
+      summary: Create Print Media Order Form
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      responses:
+        '201':
+          description: Order created
+        '422':
+          description: Validation error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /billing/order-forms/electronic:
+    get:
+      summary: List Electronic Media Order Forms
+      responses:
+        '200':
+          description: Paginated Electronic Orders
+  /billing/release-orders:
+    get:
+      summary: List Print & Electronic Release Orders
+      responses:
+        '200':
+          description: Release orders list
+    post:
+      summary: Issue Release Order
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      responses:
+        '201':
+          description: Release Order issued
+  /billing/client-bills:
+    get:
+      summary: List Client Bills / Tax Invoices
+      responses:
+        '200':
+          description: Paginated Client Bills
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PagedEnvelope'
+  /billing/client-bills/finalize:
+    post:
+      summary: Finalize and number a Client Invoice atomically
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+        - $ref: '#/components/parameters/IfMatchHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClientInvoiceDto'
+      responses:
+        '201':
+          description: Invoice finalized
+        '409':
+          description: Concurrency or duplicate RO billing conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /billing/publisher-bills:
+    get:
+      summary: List Publisher & Channel Supplier Bills
+      responses:
+        '200':
+          description: Supplier bills list
+  /billing/recovery/receipts:
+    post:
+      summary: Record & allocate client recovery receipt
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      responses:
+        '201':
+          description: Receipt recorded
+  /payroll/employees:
+    get:
+      summary: List Employee Master records
+      responses:
+        '200':
+          description: Employee list
+  /accounts/vouchers:
+    get:
+      summary: List double-entry accounting vouchers
+      responses:
+        '200':
+          description: Voucher list
+    post:
+      summary: Create or post double-entry voucher
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountingVoucherDto'
+      responses:
+        '201':
+          description: Voucher saved
+  /documents/pdf:
+    post:
+      summary: Server-side canonical PDF generation endpoint (Blob)
+      responses:
+        '200':
+          description: application/pdf binary stream
+  /reports/{reportType}:
+    get:
+      summary: Execute standardized operational or financial report
+      parameters:
+        - in: path
+          name: reportType
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Report rows and summary totals

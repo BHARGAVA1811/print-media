@@ -1,0 +1,101 @@
+.ui-pay-payslip {
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.ui-pay-payslip__watermark {
+  text-align: center;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: rgba(245, 158, 11, 0.14);
+  color: #92400e;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.ui-pay-payslip__header {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.ui-pay-payslip__header h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.ui-pay-payslip__header p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.ui-pay-payslip__meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  font-size: 12px;
+}
+
+.ui-pay-payslip__emp-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 14px;
+  border-radius: 10px;
+  background: var(--color-bg-subtle);
+}
+
+.ui-pay-payslip__emp-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ui-pay-payslip__emp-grid span {
+  font-size: 11px;
+  color: var(--color-text-secondary);
+}
+
+.ui-pay-payslip__footer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+  font-size: 13px;
+}
+
+.ui-pay-payslip__footer > div {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ui-pay-payslip__note {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+@media (max-width: 720px) {
+  .ui-pay-payslip__header {
+    flex-direction: column;
+  }
+
+  .ui-pay-payslip__meta {
+    align-items: flex-start;
+  }
+
+  .ui-pay-payslip__emp-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

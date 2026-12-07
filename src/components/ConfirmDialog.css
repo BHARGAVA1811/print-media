@@ -1,0 +1,37 @@
+.ui-confirm {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.ui-confirm__icon {
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  border-radius: var(--radius-full);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ui-confirm__icon--warning {
+  background-color: var(--color-warning-bg);
+  color: var(--color-warning-text);
+}
+
+.ui-confirm__icon--danger {
+  background-color: var(--color-danger-bg);
+  color: var(--color-danger-text);
+}
+
+.ui-confirm__icon--info {
+  background-color: var(--color-info-bg);
+  color: var(--color-info-text);
+}
+
+.ui-confirm__message {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  line-height: var(--line-relaxed);
+  padding-top: 2px;
+}

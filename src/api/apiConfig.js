@@ -1,0 +1,50 @@
+/**
+ * Centralized API Environment Configuration (Phase 13).
+ * Defaults safely to frontend `mock` mode so existing demo workflows never break.
+ * Note: All VITE_ environment variables are public to the browser bundle.
+ */
+
+const rawEnv = typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env : {};
+
+const resolvedMode = (() => {
+  if (rawEnv.VITE_API_MODE) {
+    return String(rawEnv.VITE_API_MODE).trim().toLowerCase() === 'api' ? 'api' : 'mock';
+  }
+  if (rawEnv.VITE_USE_MOCK_API === 'false') return 'api';
+  return 'mock';
+})();
+
+export const API_CONFIG = Object.freeze({
+  mode: resolvedMode,
+  baseURL: String(rawEnv.VITE_API_BASE_URL || 'http://localhost:5000/api/v1').replace(/\/+$/, ''),
+  timeout: Math.max(5000, Number(rawEnv.VITE_API_TIMEOUT || 30000)),
+  appName: rawEnv.VITE_APP_NAME || 'Billing Software for Print Media',
+  appEnv: rawEnv.VITE_APP_ENV || (rawEnv.MODE === 'production' ? 'production' : 'development'),
+  enableApiLogging:
+    rawEnv.VITE_ENABLE_API_LOGGING === 'true' && rawEnv.MODE !== 'production',
+});
+
+export function isMockApiMode() {
+  return API_CONFIG.mode !== 'api';
+}
+
+export function isRealApiMode() {
+  return API_CONFIG.mode === 'api';
+}
+
+/**
+ * Verifies a request target matches our configured trusted API origin before attaching tokens.
+ * Prevents bearer token leakage to arbitrary external URLs.
+ */
+export function isTrustedApiUrl(targetUrl = '') {
+  if (!targetUrl) return true;
+  const s = String(targetUrl).trim();
+  if (s.startsWith('/') && !s.startsWith('//')) return true;
+  try {
+    const base = new URL(API_CONFIG.baseURL, 'http://localhost');
+    const dest = new URL(s, base);
+    return dest.origin === base.origin;
+  } catch {
+    return false;
+  }
+}

@@ -1,0 +1,47 @@
+.ui-doc-sig {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 18px;
+  padding-top: 10px;
+}
+
+.ui-doc-sig__slot {
+  min-width: 130px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  font-size: 10px;
+}
+
+.ui-doc-sig__slot--auth {
+  margin-left: auto;
+  align-items: flex-end;
+  text-align: right;
+}
+
+.ui-doc-sig__slot small {
+  font-weight: 700;
+  color: var(--doc-text-primary);
+  margin-bottom: 4px;
+}
+
+.ui-doc-sig__spacer {
+  height: 30px;
+  width: 140px;
+  border-bottom: 1px solid var(--doc-border-strong);
+  margin-bottom: 4px;
+}
+
+.ui-doc-sig__img {
+  max-height: 38px;
+  max-width: 130px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  margin-bottom: 4px;
+}
+
+.ui-doc-sig__slot span {
+  color: var(--doc-text-secondary);
+}

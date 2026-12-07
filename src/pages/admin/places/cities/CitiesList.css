@@ -1,0 +1,9 @@
+.screen-cty-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.screen-cty-list__filter {
+  min-width: 175px;
+}

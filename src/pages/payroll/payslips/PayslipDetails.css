@@ -1,0 +1,18 @@
+.screen-pay-slip-det {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.screen-pay-slip-det__topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.screen-pay-slip-det__actions {
+  display: flex;
+  gap: 8px;
+}

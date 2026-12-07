@@ -1,0 +1,122 @@
+.ui-rec-cards {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.ui-rec-cards.is-cols-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.ui-rec-cards.is-cols-5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.ui-rec-cards.is-cols-6 {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.ui-rec-card {
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-left: 3px solid var(--color-border);
+}
+
+.ui-rec-card.is-info {
+  border-left-color: #2563eb;
+}
+
+.ui-rec-card.is-success {
+  border-left-color: #16a34a;
+}
+
+.ui-rec-card.is-warning {
+  border-left-color: #d97706;
+}
+
+.ui-rec-card.is-danger {
+  border-left-color: #dc2626;
+}
+
+.ui-rec-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ui-rec-card__label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.ui-rec-card__icon {
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-subtle);
+  color: var(--color-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ui-rec-card.is-danger .ui-rec-card__icon {
+  background: #fef2f2;
+  color: #dc2626;
+}
+
+.ui-rec-card.is-success .ui-rec-card__icon {
+  background: #f0fdf4;
+  color: #16a34a;
+}
+
+.ui-rec-card.is-warning .ui-rec-card__icon {
+  background: #fffbeb;
+  color: #d97706;
+}
+
+.ui-rec-card__value {
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  line-height: 1.25;
+}
+
+.ui-rec-card__caption {
+  font-size: 11px;
+  color: var(--color-text-muted);
+  line-height: 1.35;
+}
+
+@media (max-width: 1200px) {
+  .ui-rec-cards.is-cols-6,
+  .ui-rec-cards.is-cols-5 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .ui-rec-cards,
+  .ui-rec-cards.is-cols-4,
+  .ui-rec-cards.is-cols-5,
+  .ui-rec-cards.is-cols-6 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .ui-rec-cards,
+  .ui-rec-cards.is-cols-4,
+  .ui-rec-cards.is-cols-5,
+  .ui-rec-cards.is-cols-6 {
+    grid-template-columns: 1fr;
+  }
+}

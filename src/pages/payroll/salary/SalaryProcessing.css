@@ -1,0 +1,38 @@
+.screen-pay-sal-proc {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.screen-pay-sal-proc__header h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.screen-pay-sal-proc__header p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.screen-pay-sal-proc__params {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+
+.screen-pay-sal-proc__actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.screen-pay-sal-proc__gate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  padding: 28px 16px;
+}

@@ -1,0 +1,26 @@
+.ui-doc-footer {
+  margin-top: 14px;
+  padding-top: 8px;
+  border-top: 1px solid var(--doc-border-subtle);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  font-size: 9.5px;
+  color: var(--doc-text-muted);
+}
+
+.ui-doc-footer p {
+  margin: 0 0 2px;
+}
+
+.ui-doc-footer__msg {
+  font-weight: 500;
+  color: var(--doc-text-secondary);
+}
+
+.ui-doc-footer__right {
+  display: flex;
+  gap: 12px;
+  white-space: nowrap;
+}

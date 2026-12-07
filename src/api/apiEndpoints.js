@@ -1,0 +1,185 @@
+/**
+ * Centralized Proposed ASP.NET Core Web API Endpoint Registry (Phase 13).
+ * All URLs below are DRAFT integration contracts pending backend confirmation.
+ * Never hardcode API paths directly inside JSX components.
+ */
+
+const enc = (val) => encodeURIComponent(String(val ?? '').trim());
+
+export function buildQueryParams(filters = {}) {
+  const clean = {};
+  for (const [k, v] of Object.entries(filters || {})) {
+    if (v === undefined || v === null || v === '' || v === 'all' || v === 'ALL') continue;
+    clean[k] = v;
+  }
+  return clean;
+}
+
+export const API_ENDPOINTS = {
+  auth: {
+    login: '/auth/login',
+    logout: '/auth/logout',
+    refresh: '/auth/refresh',
+    me: '/auth/me',
+    permissions: '/auth/permissions',
+    companies: '/auth/companies',
+    branches: '/auth/branches',
+    changePassword: '/auth/change-password',
+  },
+  context: {
+    companies: '/companies',
+    companyById: (id) => `/companies/${enc(id)}`,
+    branches: '/branches',
+    financialYears: '/financial-years',
+    selectContext: '/auth/select-company',
+  },
+  users: {
+    list: '/users',
+    roles: '/roles',
+    permissions: '/permissions',
+    favorites: '/users/me/favorites',
+    favoriteById: (id) => `/users/me/favorites/${enc(id)}`,
+    favoriteOrder: '/users/me/favorites/order',
+  },
+  dashboard: {
+    summary: '/dashboard/summary',
+    revenue: '/dashboard/revenue',
+    outstanding: '/dashboard/outstanding',
+    recentTransactions: '/dashboard/recent-transactions',
+    monthlyTrends: '/dashboard/monthly-trends',
+  },
+  billingMasters: {
+    clients: '/masters/clients',
+    clientById: (id) => `/masters/clients/${enc(id)}`,
+    publishers: '/masters/publishers',
+    publications: '/masters/publications',
+    publicationById: (id) => `/masters/publications/${enc(id)}`,
+    editions: '/masters/editions',
+    editionById: (id) => `/masters/editions/${enc(id)}`,
+    channels: '/masters/channels',
+    positions: '/masters/positions',
+    positionById: (id) => `/masters/positions/${enc(id)}`,
+    languages: '/masters/languages',
+    languageById: (id) => `/masters/languages/${enc(id)}`,
+    rateCards: '/masters/rate-cards',
+    executives: '/masters/executives',
+  },
+  accountMasters: {
+    groups: '/account-masters/groups',
+    groupById: (id) => `/account-masters/groups/${enc(id)}`,
+    ledgers: '/account-masters/ledgers',
+    ledgerById: (id) => `/account-masters/ledgers/${enc(id)}`,
+    bankAccounts: '/account-masters/bank-accounts',
+    cashAccounts: '/account-masters/cash-accounts',
+    openingBalances: '/account-masters/opening-balances',
+    gstinUpdate: '/account-masters/gstin',
+    gstinHistory: '/account-masters/gstin/history',
+  },
+  places: {
+    countries: '/places/countries',
+    countryById: (id) => `/places/countries/${enc(id)}`,
+    states: '/places/states',
+    stateById: (id) => `/places/states/${enc(id)}`,
+    districts: '/places/districts',
+    districtById: (id) => `/places/districts/${enc(id)}`,
+    cities: '/places/cities',
+    cityById: (id) => `/places/cities/${enc(id)}`,
+    areas: '/places/areas',
+    areaById: (id) => `/places/areas/${enc(id)}`,
+  },
+  orders: {
+    print: '/orders/print-media',
+    printById: (id) => `/orders/print-media/${enc(id)}`,
+    cancelPrint: (id) => `/orders/print-media/${enc(id)}/cancel`,
+    electronic: '/orders/electronic-media',
+    electronicById: (id) => `/orders/electronic-media/${enc(id)}`,
+    cancelElectronic: (id) => `/orders/electronic-media/${enc(id)}/cancel`,
+    uploadAttachment: '/orders/attachments',
+    downloadAttachment: (id) => `/orders/attachments/${enc(id)}`,
+  },
+  releaseOrders: {
+    base: '/release-orders',
+    print: '/release-orders/print-media',
+    electronic: '/release-orders/electronic-media',
+    byId: (id) => `/release-orders/${enc(id)}`,
+    cancel: (id) => `/release-orders/${enc(id)}/cancel`,
+    diary: '/release-orders/diary',
+    reports: '/release-orders/reports',
+  },
+  clientBills: {
+    base: '/client-bills',
+    byId: (id) => `/client-bills/${enc(id)}`,
+    finalize: (id) => `/client-bills/${enc(id)}/finalize`,
+    cancel: (id) => `/client-bills/${enc(id)}/cancel`,
+    outstanding: '/client-bills/outstanding',
+    eligibleROs: '/client-bills/eligible-release-orders',
+  },
+  publisherBills: {
+    base: '/publisher-bills',
+    byId: (id) => `/publisher-bills/${enc(id)}`,
+    cancel: (id) => `/publisher-bills/${enc(id)}/cancel`,
+    outstanding: '/publisher-bills/outstanding',
+  },
+  channelBills: {
+    base: '/channel-bills',
+    byId: (id) => `/channel-bills/${enc(id)}`,
+    cancel: (id) => `/channel-bills/${enc(id)}/cancel`,
+    outstanding: '/channel-bills/outstanding',
+  },
+  recovery: {
+    receipts: '/recovery/receipts',
+    receiptById: (id) => `/recovery/receipts/${enc(id)}`,
+    cancelReceipt: (id) => `/recovery/receipts/${enc(id)}/cancel`,
+    reverseReceipt: (id) => `/recovery/receipts/${enc(id)}/reverse`,
+    clientOutstanding: (clientId) => `/recovery/clients/${enc(clientId)}/outstanding`,
+    clientPaymentHistory: (clientId) => `/recovery/clients/${enc(clientId)}/payment-history`,
+    followUps: '/recovery/follow-ups',
+    ageingReport: '/recovery/ageing-report',
+    outstandingStatement: '/recovery/outstanding-statement',
+  },
+  payroll: {
+    employees: '/payroll/employees',
+    employeeById: (id) => `/payroll/employees/${enc(id)}`,
+    departments: '/payroll/departments',
+    designations: '/payroll/designations',
+    attendance: '/payroll/attendance',
+    leaves: '/payroll/leaves',
+    approveLeave: (id) => `/payroll/leaves/${enc(id)}/approve`,
+    rejectLeave: (id) => `/payroll/leaves/${enc(id)}/reject`,
+    optionalHolidays: '/payroll/optional-holidays',
+    salary: '/payroll/salary',
+    payslips: '/payroll/payslips',
+  },
+  accounts: {
+    vouchers: '/accounts/vouchers',
+    voucherById: (id) => `/accounts/vouchers/${enc(id)}`,
+    postVoucher: (id) => `/accounts/vouchers/${enc(id)}/post`,
+    reverseVoucher: (id) => `/accounts/vouchers/${enc(id)}/reverse`,
+    cashBook: '/accounts/cash-book',
+    bankBook: '/accounts/bank-book',
+    dayBook: '/accounts/day-book',
+    trialBalance: '/accounts/trial-balance',
+    ledgerByAccount: (id) => `/accounts/ledgers/${enc(id)}`,
+    ledgerByGroup: (id) => `/accounts/group-ledgers/${enc(id)}`,
+  },
+  documents: {
+    byTypeAndId: (type, id) => `/documents/${enc(type)}/${enc(id)}`,
+    settings: '/settings/documents',
+    templates: '/settings/document-templates',
+    branding: (companyId) => `/companies/${enc(companyId)}/branding`,
+    uploadLogo: (companyId) => `/companies/${enc(companyId)}/branding/logo`,
+    uploadSignature: (companyId) => `/companies/${enc(companyId)}/branding/signature`,
+  },
+  reports: {
+    base: '/reports',
+    orders: '/reports/orders',
+    releaseOrders: '/reports/release-orders',
+    clientBills: '/reports/client-bills',
+    publisherBills: '/reports/publisher-bills',
+    channelBills: '/reports/channel-bills',
+    recovery: '/reports/recovery',
+    outstanding: '/reports/outstanding',
+    gstPrint: '/reports/gst/print-media',
+    gstElectronic: '/reports/gst/electronic-media',
+  },
+};

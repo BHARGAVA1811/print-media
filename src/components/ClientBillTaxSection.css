@@ -1,0 +1,79 @@
+.ui-cb-tax-card {
+  background: var(--color-bg-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 18px 20px;
+  box-shadow: var(--shadow-sm);
+}
+
+.ui-cb-tax-card__head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.ui-cb-tax-card__head p {
+  margin: 4px 0 14px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.ui-cb-tax-grid {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr;
+  gap: 14px 16px;
+  align-items: start;
+}
+
+.ui-cb-tax-radios {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ui-cb-radio {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 11px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  cursor: pointer;
+  background: #ffffff;
+}
+
+.ui-cb-radio.is-active {
+  border-color: var(--color-primary);
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-weight: 600;
+}
+
+.ui-cb-rate-row {
+  display: grid;
+  grid-template-columns: 1fr 90px;
+  gap: 8px;
+}
+
+.ui-cb-tax-grid .is-bold {
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.ui-cb-roundoff-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 12.5px;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+@media (max-width: 900px) {
+  .ui-cb-tax-grid {
+    grid-template-columns: 1fr;
+  }
+}

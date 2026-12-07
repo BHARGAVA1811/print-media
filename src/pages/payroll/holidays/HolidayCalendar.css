@@ -1,0 +1,47 @@
+.screen-pay-holidays {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.screen-pay-holidays__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.screen-pay-holidays__header h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.screen-pay-holidays__header p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.screen-pay-holidays__filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+}
+
+.screen-pay-holidays__modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.screen-pay-holidays__modal-btns {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+}

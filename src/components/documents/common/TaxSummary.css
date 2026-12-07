@@ -1,0 +1,33 @@
+.ui-doc-tax-sum {
+  margin-bottom: 12px;
+}
+
+.ui-doc-tax-sum h4 {
+  margin: 0 0 6px;
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--doc-accent-dark);
+}
+
+.ui-doc-tax-sum__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 10.5px;
+}
+
+.ui-doc-tax-sum__table th,
+.ui-doc-tax-sum__table td {
+  padding: 5px 8px;
+  border: 1px solid var(--doc-border-subtle);
+  text-align: left;
+}
+
+.ui-doc-tax-sum__table th {
+  background: var(--doc-summary-bg);
+}
+
+.ui-doc-tax-sum__table th.ui-doc-num,
+.ui-doc-tax-sum__table td.ui-doc-num {
+  text-align: right;
+}

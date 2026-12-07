@@ -1,0 +1,74 @@
+.ui-pay-breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ui-pay-breakdown__cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.ui-pay-breakdown__panel {
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  padding: 14px;
+  background: var(--color-bg-surface);
+}
+
+.ui-pay-breakdown__panel h4 {
+  margin: 0 0 10px;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-secondary);
+}
+
+.ui-pay-breakdown__panel table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.ui-pay-breakdown__panel td,
+.ui-pay-breakdown__panel th {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+}
+
+.ui-pay-breakdown__panel tfoot th {
+  border-bottom: none;
+  padding-top: 10px;
+}
+
+.ui-pay-breakdown__amt {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-pay-breakdown__net {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border);
+}
+
+.ui-pay-breakdown__net strong {
+  font-size: 1.2rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-pay-breakdown__neg {
+  color: var(--color-danger);
+}
+
+@media (max-width: 720px) {
+  .ui-pay-breakdown__cols {
+    grid-template-columns: 1fr;
+  }
+}

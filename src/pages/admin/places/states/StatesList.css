@@ -1,0 +1,9 @@
+.screen-st-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.screen-st-list__filter {
+  min-width: 210px;
+}

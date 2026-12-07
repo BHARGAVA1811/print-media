@@ -1,0 +1,15 @@
+.ui-doc-terms h4 {
+  margin: 0 0 4px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--doc-accent-dark);
+}
+
+.ui-doc-terms ul {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 10px;
+  color: var(--doc-text-secondary);
+  line-height: 1.45;
+}

@@ -1,0 +1,41 @@
+.ui-acc-vform-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.ui-acc-vform-header__title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.ui-acc-vform-header__title-row h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.ui-acc-vform-header__num {
+  font-family: var(--font-mono, monospace);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border);
+}
+
+.ui-acc-vform-header p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.ui-acc-vform-header__actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}

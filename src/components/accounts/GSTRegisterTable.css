@@ -1,0 +1,11 @@
+.ui-acc-gst-table__client {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ui-acc-gst-table__client span {
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  color: var(--color-text-secondary);
+}

@@ -1,0 +1,10 @@
+.ui-recent-cb__table-wrap {
+  padding: var(--space-4);
+}
+
+.ui-recent-cb__loading {
+  padding: var(--space-8);
+  text-align: center;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}

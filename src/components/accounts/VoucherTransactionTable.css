@@ -1,0 +1,76 @@
+.ui-acc-vrows {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ui-acc-vrows__table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}
+
+.ui-acc-vrows__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.ui-acc-vrows__table th {
+  background: var(--color-bg-subtle);
+  padding: 10px;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.ui-acc-vrows__table td {
+  padding: 10px;
+  vertical-align: top;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.ui-acc-vrows__sno {
+  font-family: var(--font-mono, monospace);
+  color: var(--color-text-secondary);
+  padding-top: 18px !important;
+}
+
+.ui-acc-vrows__cheque {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ui-acc-vrows__footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.ui-acc-vrows__total {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border);
+}
+
+.ui-acc-vrows__total span {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+.ui-acc-vrows__total strong {
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+}

@@ -1,0 +1,20 @@
+.ui-doc-words {
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--doc-border-subtle);
+  background: var(--doc-summary-bg);
+  font-size: 11px;
+}
+
+.ui-doc-words span {
+  display: block;
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--doc-text-secondary);
+  margin-bottom: 2px;
+}
+
+.ui-doc-words strong {
+  color: var(--doc-text-primary);
+}

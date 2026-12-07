@@ -1,0 +1,23 @@
+.screen-pay-run-det {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.screen-pay-run-det__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.screen-pay-run-det__header h1 {
+  margin: 0 0 6px;
+  font-size: 1.5rem;
+}
+
+.screen-pay-run-det__actions {
+  display: flex;
+  gap: 8px;
+}

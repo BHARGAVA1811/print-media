@@ -1,0 +1,48 @@
+.screen-pay-emp-det {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.screen-pay-emp-det__topbar {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.screen-pay-emp-det__salary-box {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  padding: 14px;
+  border-radius: 10px;
+  background: var(--color-bg-subtle);
+}
+
+.screen-pay-emp-det__salary-box > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.screen-pay-emp-det__salary-box span {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.screen-pay-emp-det__muted {
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+
+.screen-pay-emp-det__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 960px) {
+  .screen-pay-emp-det__grid,
+  .screen-pay-emp-det__salary-box {
+    grid-template-columns: 1fr;
+  }
+}

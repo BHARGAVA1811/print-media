@@ -1,0 +1,91 @@
+.screen-print-ro-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.screen-print-ro-form__entry-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.screen-print-ro-form__input {
+  height: 38px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-bg-surface);
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+}
+
+.screen-print-ro-form__subcard {
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-bg-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.screen-print-ro-form__subcard h4 {
+  font-size: var(--text-sm);
+  font-weight: var(--font-semibold);
+  color: var(--color-text-primary);
+}
+
+.screen-print-ro-form__subhead {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.screen-print-ro-form__calc-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.screen-print-ro-form__pub-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.screen-print-ro-form__builder-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.screen-print-ro-form__entries {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.screen-print-ro-form__entries h3 {
+  font-size: var(--text-base);
+  font-weight: var(--font-semibold);
+  color: var(--color-text-primary);
+}
+
+@media (max-width: 1100px) {
+  .screen-print-ro-form__entry-grid,
+  .screen-print-ro-form__calc-grid,
+  .screen-print-ro-form__pub-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .screen-print-ro-form__entry-grid,
+  .screen-print-ro-form__calc-grid,
+  .screen-print-ro-form__pub-grid {
+    grid-template-columns: 1fr;
+  }
+}

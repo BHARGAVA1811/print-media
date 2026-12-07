@@ -1,0 +1,15 @@
+.ui-pay-report-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+  align-items: end;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+}
+
+.ui-pay-report-filters__reset {
+  display: flex;
+  justify-content: flex-start;
+}

@@ -1,0 +1,79 @@
+.ui-order-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.ui-order-picker__search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-bg-surface);
+  color: var(--color-text-secondary);
+}
+
+.ui-order-picker__search input {
+  width: 100%;
+  border: none;
+  outline: none;
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+}
+
+.ui-order-picker__table-wrap {
+  max-height: 400px;
+  overflow: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.ui-order-picker__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-xs);
+  min-width: 820px;
+}
+
+.ui-order-picker__table th {
+  position: sticky;
+  top: 0;
+  background-color: var(--color-bg-subtle);
+  padding: var(--space-2) var(--space-3);
+  text-align: left;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.ui-order-picker__table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-primary);
+}
+
+.ui-order-picker__table tr.is-selected {
+  background-color: var(--color-primary-50);
+}
+
+.ui-order-picker__table th.is-num,
+.ui-order-picker__table td.is-num {
+  text-align: right;
+}
+
+.ui-order-picker__table th.is-right,
+.ui-order-picker__table td.is-right {
+  text-align: right;
+}
+
+.ui-order-picker__table td.is-bold {
+  font-weight: var(--font-semibold);
+}
+
+.ui-order-picker__table td.is-avail {
+  font-weight: var(--font-bold);
+  color: var(--color-success-text);
+}

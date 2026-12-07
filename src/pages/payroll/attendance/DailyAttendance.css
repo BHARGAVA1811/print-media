@@ -1,0 +1,76 @@
+.screen-pay-daily-att {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.screen-pay-daily-att__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.screen-pay-daily-att__header h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.screen-pay-daily-att__header p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.screen-pay-daily-att__header-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.screen-pay-daily-att__filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+}
+
+.screen-pay-daily-att__bulk {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.screen-pay-daily-att__bulk-btns {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.screen-pay-daily-att__emp {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.screen-pay-daily-att__emp span {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.screen-pay-daily-att__shift,
+.screen-pay-daily-att__punch {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}

@@ -1,0 +1,113 @@
+.ui-ro-sel-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ui-ro-sel-modal__banner {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  font-size: 12.5px;
+  color: #1e3a8a;
+}
+
+.ui-ro-sel-modal__filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+  align-items: center;
+}
+
+.ui-ro-sel-modal__filters input,
+.ui-ro-sel-modal__filters select {
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+}
+
+.ui-ro-sel-modal__loading {
+  padding: 30px;
+  text-align: center;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+
+.ui-ro-sel-modal__table-wrap {
+  max-height: 360px;
+  overflow: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.ui-ro-sel-modal__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.ui-ro-sel-modal__table th,
+.ui-ro-sel-modal__table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.ui-ro-sel-modal__table th {
+  position: sticky;
+  top: 0;
+  background: #f8fafc;
+  color: var(--color-text-secondary);
+  font-weight: 600;
+  z-index: 1;
+}
+
+.ui-ro-sel-modal__table tr.is-selected {
+  background-color: #eff6ff;
+}
+
+.ui-ro-sel-modal__table .is-num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ui-ro-sel-modal__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border);
+}
+
+.ui-ro-sel-modal__summary {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+
+.ui-ro-sel-modal__selall {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: #f8fafc;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ui-ro-sel-modal__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

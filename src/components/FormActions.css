@@ -1,0 +1,28 @@
+.ui-form-actions {
+  padding: var(--space-4) var(--space-5);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.ui-form-actions__left,
+.ui-form-actions__right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+@media (max-width: 600px) {
+  .ui-form-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .ui-form-actions__left,
+  .ui-form-actions__right {
+    justify-content: stretch;
+  }
+}

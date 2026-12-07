@@ -1,0 +1,37 @@
+.ui-acc-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ui-acc-status__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.ui-acc-status--success {
+  background: rgba(16, 185, 129, 0.14);
+  color: #047857;
+}
+
+.ui-acc-status--warning {
+  background: rgba(245, 158, 11, 0.16);
+  color: #b45309;
+}
+
+.ui-acc-status--danger {
+  background: rgba(239, 68, 68, 0.14);
+  color: #b91c1c;
+}
+
+.ui-acc-status--neutral {
+  background: var(--color-bg-subtle);
+  color: var(--color-text-secondary);
+}

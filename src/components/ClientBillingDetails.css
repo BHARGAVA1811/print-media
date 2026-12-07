@@ -1,0 +1,135 @@
+.ui-cb-details-card {
+  background: var(--color-bg-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 18px 20px;
+  box-shadow: var(--shadow-sm);
+}
+
+.ui-cb-details-card__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.ui-cb-details-card__head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.ui-cb-details-card__head p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.ui-cb-details-card__hint {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background-color: #f8fafc;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+}
+
+.ui-cb-details-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+
+.ui-cb-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ui-cb-field.is-span-2 {
+  grid-column: span 2;
+}
+
+.ui-cb-field > span {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.ui-cb-field > span em {
+  color: #dc2626;
+  font-style: normal;
+}
+
+.ui-cb-field input,
+.ui-cb-field select {
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  color: var(--color-text-primary);
+  background: #ffffff;
+}
+
+.ui-cb-field input:disabled,
+.ui-cb-field select:disabled,
+.ui-cb-field input[readonly] {
+  background: #f8fafc;
+  color: #475569;
+  cursor: not-allowed;
+}
+
+.ui-cb-readonly-box {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid #fed7aa;
+  background: #fff7ed;
+}
+
+.ui-cb-readonly-box strong {
+  font-size: 13.5px;
+  color: #9a3412;
+}
+
+.ui-cb-readonly-box small {
+  font-size: 11px;
+  color: #c2410c;
+}
+
+.ui-cb-note {
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.ui-cb-err {
+  font-size: 11px;
+  color: #dc2626;
+  font-weight: 600;
+}
+
+@media (max-width: 1024px) {
+  .ui-cb-details-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ui-cb-field.is-span-2 {
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 640px) {
+  .ui-cb-details-grid {
+    grid-template-columns: 1fr;
+  }
+  .ui-cb-field.is-span-2 {
+    grid-column: span 1;
+  }
+}

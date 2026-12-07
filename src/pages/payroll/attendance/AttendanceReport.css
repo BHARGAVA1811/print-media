@@ -1,0 +1,33 @@
+.screen-pay-att-report {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.screen-pay-att-report__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.screen-pay-att-report__header h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.screen-pay-att-report__header p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.screen-pay-att-report__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.screen-pay-att-report__typebar {
+  max-width: 360px;
+}

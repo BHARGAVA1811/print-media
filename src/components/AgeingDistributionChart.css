@@ -1,0 +1,96 @@
+.ui-rec-ageing-chart__controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ui-rec-ageing-chart__toggle {
+  display: inline-flex;
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.ui-rec-ageing-chart__toggle button {
+  border: none;
+  background: var(--color-bg-surface);
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.ui-rec-ageing-chart__toggle button.is-active {
+  background: var(--color-primary-50);
+  color: var(--color-primary);
+}
+
+.ui-rec-ageing-chart__empty {
+  padding: 42px 0;
+  text-align: center;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.ui-rec-ageing-chart__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.ui-rec-ageing-chart__legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ui-rec-ageing-chart__row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.ui-rec-ageing-chart__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--color-text-primary);
+  font-weight: 500;
+}
+
+.ui-rec-ageing-chart__swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.ui-rec-ageing-chart__meta {
+  color: var(--color-text-secondary);
+  font-size: 11px;
+}
+
+.ui-rec-ageing-chart__amt {
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+
+.ui-rec-ageing-chart__tooltip {
+  background: #0f172a;
+  color: #ffffff;
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  font-size: 12px;
+  box-shadow: var(--shadow-md);
+}

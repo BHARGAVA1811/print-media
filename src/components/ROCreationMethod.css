@@ -1,0 +1,129 @@
+.ui-ro-method {
+  background-color: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4) var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.ui-ro-method__header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.ui-ro-method__title {
+  font-size: var(--text-base);
+  font-weight: var(--font-semibold);
+  color: var(--color-text-primary);
+}
+
+.ui-ro-method__subtitle {
+  margin-top: 2px;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.ui-ro-method__selected-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 5px var(--space-3);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-primary-50);
+  border: 1px solid var(--color-primary-200);
+  font-size: var(--text-xs);
+  color: var(--color-primary-700);
+}
+
+.ui-ro-method__cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.ui-ro-method__card {
+  text-align: left;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--color-border);
+  background-color: var(--color-bg-subtle);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.ui-ro-method__card:hover:not(:disabled) {
+  border-color: var(--color-primary-300);
+}
+
+.ui-ro-method__card.is-active {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary-50);
+}
+
+.ui-ro-method__card:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.ui-ro-method__card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+}
+
+.ui-ro-method__tag {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  font-size: 11px;
+  font-weight: var(--font-semibold);
+  background-color: var(--color-primary-100);
+  color: var(--color-primary-700);
+}
+
+.ui-ro-method__tag.is-demo {
+  background-color: var(--color-warning-bg);
+  color: var(--color-warning-text);
+}
+
+.ui-ro-method__card p {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+  line-height: 1.45;
+}
+
+.ui-ro-method__picker-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-bg-subtle);
+  border: 1px solid var(--color-border);
+}
+
+.ui-ro-method__picker-info {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+@media (max-width: 768px) {
+  .ui-ro-method__cards {
+    grid-template-columns: 1fr;
+  }
+}

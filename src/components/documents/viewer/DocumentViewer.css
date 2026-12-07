@@ -1,0 +1,103 @@
+.ui-doc-viewer {
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  border: 1px solid var(--color-border);
+  overflow: hidden;
+  background: var(--doc-viewer-bg);
+}
+
+.ui-doc-viewer--fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  border-radius: 0;
+}
+
+.ui-doc-viewer__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  background: var(--color-bg-surface);
+  border-bottom: 1px solid var(--color-border);
+  flex-wrap: wrap;
+}
+
+.ui-doc-viewer__title-block {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ui-doc-viewer__title-block h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.ui-doc-viewer__sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.ui-doc-viewer__badge {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--color-primary-50);
+  color: var(--color-primary-700);
+}
+
+.ui-doc-viewer__actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.ui-doc-viewer__canvas {
+  flex: 1;
+  min-height: 540px;
+  max-height: 78vh;
+  overflow: auto;
+  padding: 24px 16px;
+}
+
+.ui-doc-viewer--fullscreen .ui-doc-viewer__canvas {
+  max-height: none;
+}
+
+.ui-doc-viewer__zoom-stage {
+  transform-origin: top center;
+  transition: transform 0.15s ease;
+}
+
+.ui-doc-viewer__stage--z50 { transform: scale(0.5); }
+.ui-doc-viewer__stage--z75 { transform: scale(0.75); }
+.ui-doc-viewer__stage--z90 { transform: scale(0.9); }
+.ui-doc-viewer__stage--z100 { transform: scale(1); }
+.ui-doc-viewer__stage--z115 { transform: scale(1.15); }
+.ui-doc-viewer__stage--z125 { transform: scale(1.25); }
+.ui-doc-viewer__stage--z150 { transform: scale(1.5); }
+.ui-doc-viewer__stage--fit-width { transform: scale(0.96); }
+.ui-doc-viewer__stage--fit-page { transform: scale(0.78); }
+
+.ui-doc-viewer__state {
+  min-height: 320px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--color-text-secondary);
+  font-size: 14px;
+}
+
+.ui-doc-viewer__state--error {
+  color: var(--color-error);
+}

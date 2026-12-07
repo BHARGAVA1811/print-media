@@ -1,0 +1,5 @@
+/* Structural container styles inherited from document-tokens.css */
+.ui-doc-sheet-frame {
+  display: flex;
+  flex-direction: column;
+}

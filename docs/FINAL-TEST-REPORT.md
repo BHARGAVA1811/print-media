@@ -1,0 +1,35 @@
+# Final Test Report — Billing Software for Print Media (Phase 14)
+
+> **Reporting Policy:** Only directly executed verification runs are recorded as **Passed**. Unexecuted live multi-browser UI clicks, physical printer tests, and live unbuilt ASP.NET Core backend endpoints are explicitly listed as **Blocked** or **Not Tested**.
+
+## 1. Execution Summary
+
+| Category | Executed Cases | Passed | Failed | Blocked | Not Tested |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| Automated Node Unit & E2E Suites (`npm test`, 10 suites) | 47 | 47 | 0 | 0 | 0 |
+| Static Integrity, Security, Build & Preview Checks | 6 | 6 | 0 | 0 | 0 |
+| Interactive Browser UI / Responsive / `window.print()` (Chrome/Edge/Firefox/Safari) | 0 | 0 | 0 | 4 *(Browser subagent quota 429; hardware printer unavailable)* | — |
+| Live ASP.NET Core Web API Wire Integration | 0 | 0 | 0 | 0 | 1 *(Backend unbuilt)* |
+| **Total Tracked Verification Entries** | **53** | **53** | **0** | **4** | **1** |
+
+- **Critical Unresolved Frontend Defects:** **0**
+- **High-Priority Unresolved Frontend Defects:** **0**
+
+## 2. Detailed Verification Register
+
+| Test ID | Module | Screen / Layer | Test Scenario | Preconditions | Expected Result | Actual Result | Status | Severity | Evidence | Related Issue | Retest Result |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `TC-01` | Print & Electronic Orders | `orderCalculationUtils` | Col×CM, Extra %, Electronic `Per Sec`/`10 Sec`/Spot, overnight time windows & NaN guards | None (pure unit) | Accurate line & order totals, invalid inputs rejected | All 6 assertions passed | Passed | High | `npm test` (`tests/orderCalculationUtils.test.js`) | None | N/A |
+| `TC-02` | Client Bills | `clientBillCalculationUtils` | Print & Electronic CGST+SGST, IGST, Fixed/Pct Discounts, Round Off, Payment Status & INR words | None (pure unit) | Exact paise math, mutual exclusion of CGST vs IGST | All 6 assertions passed | Passed | Critical | `npm test` (`tests/clientBillCalculationUtils.test.js`) | None | N/A |
+| `TC-03` | Publisher & Channel Bills | `supplierBillCalculationUtils` | Discount cascade, GST, optional Cess `0` default, variance reasons, `±₹5` reconciliation, tax-exclusive margins | None (pure unit) | Blocks >₹5 material variance & excessive discount | All 8 assertions passed | Passed | Critical | `npm test` (`tests/supplierBillCalculationUtils.test.js`) | None | N/A |
+| `TC-04` | Recovery | `recoveryCalculationUtils` | Receipt allocations (`asOnDate` cutoff), ageing bucket sums (`0/30/60/90/91+`), advances, follow-ups | None (pure unit) | Bucket sums match invoice outstanding exactly | All 5 assertions passed | Passed | High | `npm test` (`tests/recoveryCalculationUtils.test.js`) | None | N/A |
+| `TC-05` | Payroll & Leave | `payrollCalculationUtils` | Month days, overnight shifts, `Not Marked` vs `Absent`, leave ledger deductions/reversals, LOP safety | None (pure unit) | No double LOP deduction; reversal credits exact days | All 5 assertions passed | Passed | Medium | `npm test` (`tests/payrollCalculationUtils.test.js`) | None | N/A |
+| `TC-06` | Accounts Engine | `accountingEngine` | CR 25k, Contra BD 10k, BP 5k, CR Reversal, `Dr = Cr` Trial Balance, Print/Electronic GST split | Mock accounts store | Balanced Trial Balance & strict media register split | All 3 assertions passed | Passed | Critical | `npm test` (`tests/accountingEngine.test.js`) | None | N/A |
+| `TC-07` | Document Pipeline & Exports | `documentSystem` | Words conversion, sanitized filenames, CSV formula escape, `.xlsx` 500-row OOXML, SVG/EXE block, 500-row `jsPDF` | None | Safe filenames/cells, valid multi-page vector PDF & ZIP `.xlsx` | All 6 assertions passed | Passed | High | `npm test` (`tests/documentSystem.test.js`) | None | N/A |
+| `TC-08` | Phase 13 API & Storage Layer | `apiClient`, `dataProvider`, `storageMigration`, `adapters` | `200`/`204`/`PagedResult`, `ValidationProblemDetails`, `401` single-flight refresh & no POST replay, `FormData`, non-fallback `api` mode, `YYYY-MM-DD`, scoped `apiCache` | Controlled mock Axios adapter | Strict `api` non-fallback; zero unsafe `POST` replay; non-destructive storage metadata upgrade | 6 assertions passed after fixing Axios `FormData` header delete & `clientBills.finalize(id)` URL call | Passed | Critical | `npm test` (`tests/apiArchitecture.test.js`) | Fixed in Phase 14 | Passed |
+| `TC-09` | E2E Print Media Flow | Full Print Lifecycle (`KCPL`) | Login -> Company Select -> Account Create -> Order -> RO -> Diary Publish -> Client Bill -> Duplicate Block -> Publisher Bill -> Part/Full Receipt -> Bank Payment -> Trial Balance -> Ledger -> Print GST -> Dashboard -> Doc Adapter -> `NPMP` Isolation -> Reload Check | Isolated in-memory `localStorage` | Complete Print workflow balances cleanly with zero cross-company leakage or reload reseeds | Passed all steps (`Bill ₹11,025`, `Pub Bill ₹8,400`, `Trial Balance Balanced`) | Passed | Critical | `npm test` (`tests/e2eWorkflows.test.js`) | None | N/A |
+| `TC-10` | E2E Electronic Flow & Scale | Full Electronic + Payroll + 1,000 Rows | Electronic Order -> RO -> Diary Telecast -> Electronic Bill (`18%`) -> Channel Bill -> E-GST Register isolation -> Payroll read -> 1,000-row pagination + CSV timing | Isolated in-memory `localStorage` | Separated Electronic GST register; 1,000 rows processed in <1s | Passed (`Bill ₹7,080`, `ChBill ₹5,310`, <1.1s total suite time) | Passed | High | `npm test` (`tests/e2eWorkflows.test.js`) | None | N/A |
+| `TC-11` | Lint, Routes, Security & Pairs | Full Source Audit | `oxlint`, 93 menu routes vs `AppRouter.jsx`, 301 `.jsx`/`.css` pairs, `npm audit` | Full repo | `0` warnings/errors, `0` broken menu links, `0` missing CSS, `0` CVEs | `oxlint` (`0/0` on 516 files), `missingRoutes: []`, `missingCss: []`, `npm audit: 0` | Passed | High | CLI outputs in Phase 14 verification | Fixed unused import & Login demo gate | Passed |
+| `TC-12` | Performance Build & Preview | Vite 8 + Lazy Routes + `loadPdfEngine()` | `npm run build` + `vite preview --port 4173` HTTP 200 smoke check | Phase 14 lazy route + async `jspdf` changes | Zero ineffective dynamic import warnings; `dist/index.html` served cleanly | Entry JS reduced `3,149.39 kB -> 953.99 kB` (`-69.7%`); `vendor-pdf` (`588.47 kB`) deferred; Preview `HTTP 200` | Passed | Medium | `vite build` & preview HTTP probe | Fixed 13 static `jspdf` imports | Passed |
+| `TC-13` | Interactive Browsers & Print | Chrome / Edge / Firefox / Safari | Visual layout @ `360px–1920px`, modal keyboard nav, interactive DOM flows, OS printer | Browser runner | Clean UI rendering without horizontal page scroll | Blocked (Browser QA subagent quota exhausted `429`) | Blocked | Medium | Phase 1–12 browser screenshots exist; Phase 14 re-run blocked | Quota limit | Not Run |
+| `TC-14` | Live Backend HTTP | ASP.NET Core Web API | Real network CRUD & JWT cookie refresh against SQL Server | Backend API deployed | Live server persistence & server-side numbering | Backend out of Phase 14 scope | Not Tested | Info | Prepared contracts in `docs/openapi-draft.yaml` | Backend unbuilt | N/A |

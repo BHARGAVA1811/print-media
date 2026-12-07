@@ -1,0 +1,148 @@
+.ui-rec-age-table__empty {
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-5);
+}
+
+.ui-rec-age-table__wrap {
+  width: 100%;
+  overflow-x: auto;
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.ui-rec-age-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.ui-rec-age-table th {
+  text-align: left;
+  padding: 10px;
+  background: var(--color-bg-subtle);
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  border-bottom: 1px solid var(--color-border);
+  white-space: nowrap;
+}
+
+.ui-rec-age-table th.is-dot-green {
+  border-top: 3px solid #16a34a;
+}
+
+.ui-rec-age-table th.is-dot-blue {
+  border-top: 3px solid #2563eb;
+}
+
+.ui-rec-age-table th.is-dot-amber {
+  border-top: 3px solid #d97706;
+}
+
+.ui-rec-age-table th.is-dot-orange {
+  border-top: 3px solid #ea580c;
+}
+
+.ui-rec-age-table th.is-dot-red {
+  border-top: 3px solid #dc2626;
+}
+
+.ui-rec-age-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-primary);
+  vertical-align: middle;
+}
+
+.ui-rec-age-table tfoot td {
+  background: var(--color-bg-subtle);
+  border-top: 2px solid var(--color-border-default);
+  white-space: nowrap;
+}
+
+.ui-rec-age-table th.is-num,
+.ui-rec-age-table td.is-num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ui-rec-age-table th.is-actions,
+.ui-rec-age-table td.is-actions {
+  text-align: right;
+}
+
+.ui-rec-age-table__link {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--color-primary);
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+
+.ui-rec-age-table__link.is-mono {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.ui-rec-age-table__link:hover {
+  text-decoration: underline;
+}
+
+.ui-rec-age-table__sub {
+  font-size: 11px;
+  color: var(--color-text-secondary);
+}
+
+.ui-rec-age-table__exp,
+.ui-rec-age-table__ibtn {
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-surface);
+  color: var(--color-text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.ui-rec-age-table__ibtn:hover {
+  color: var(--color-primary);
+  border-color: var(--color-primary-300);
+  background: var(--color-primary-50);
+}
+
+.ui-rec-age-table__subrow td {
+  background: #f8fafc;
+  padding: 10px 16px;
+}
+
+.ui-rec-age-table__nested {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  overflow-x: auto;
+}
+
+.ui-rec-age-table__nested table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.ui-rec-age-table__nested th,
+.ui-rec-age-table__nested td {
+  padding: 7px 10px;
+}
+
+.is-red-text {
+  color: #dc2626 !important;
+}

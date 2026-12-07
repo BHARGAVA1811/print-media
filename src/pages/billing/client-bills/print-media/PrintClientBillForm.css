@@ -1,0 +1,45 @@
+.screen-print-cb-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-bottom: 16px;
+}
+
+.screen-print-cb-form__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 16px;
+  align-items: start;
+}
+
+.screen-print-cb-form__main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.screen-print-cb-form__side {
+  min-width: 0;
+}
+
+.screen-print-cb-form__state,
+.screen-print-cb-form__blocked {
+  background: var(--color-bg-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 36px;
+  text-align: center;
+  color: var(--color-text-secondary);
+}
+
+.screen-print-cb-form__blocked h2 {
+  margin: 0 0 8px;
+  color: var(--color-text-primary);
+}
+
+@media (max-width: 1120px) {
+  .screen-print-cb-form__layout {
+    grid-template-columns: 1fr;
+  }
+}

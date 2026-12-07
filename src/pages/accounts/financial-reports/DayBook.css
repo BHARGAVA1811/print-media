@@ -1,0 +1,114 @@
+.screen-acc-daybook {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.screen-acc-daybook__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.screen-acc-daybook__head h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.screen-acc-daybook__head p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.screen-acc-daybook__list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.screen-acc-daybook__empty {
+  padding: 28px;
+  text-align: center;
+  border-radius: 12px;
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+}
+
+.screen-acc-daybook__tx {
+  border-radius: 12px;
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+  overflow: hidden;
+}
+
+.screen-acc-daybook__tx-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  flex-wrap: wrap;
+}
+
+.screen-acc-daybook__toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--color-text-primary);
+  cursor: pointer;
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+
+.screen-acc-daybook__badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--color-primary-50);
+  color: var(--color-primary-800);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.screen-acc-daybook__mod {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.screen-acc-daybook__tx-meta {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+
+.screen-acc-daybook__lines {
+  border-top: 1px solid var(--color-border);
+  background: var(--color-bg-subtle);
+  padding: 10px 16px;
+  overflow-x: auto;
+}
+
+.screen-acc-daybook__lines table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.screen-acc-daybook__lines th,
+.screen-acc-daybook__lines td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+}
+
+.screen-acc-daybook__lines tr:last-child td {
+  border-bottom: none;
+}

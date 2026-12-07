@@ -1,0 +1,65 @@
+.ui-sb-cancel-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ui-sb-cancel-modal__warn {
+  display: flex;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  color: #92400e;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.ui-sb-cancel-modal__warn svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.ui-sb-cancel-modal__block {
+  display: flex;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.ui-sb-cancel-modal__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ui-sb-cancel-modal__field span {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.ui-sb-cancel-modal__field span em {
+  color: #dc2626;
+  font-style: normal;
+}
+
+.ui-sb-cancel-modal__field textarea {
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-family: inherit;
+}
+
+.ui-sb-cancel-modal__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
