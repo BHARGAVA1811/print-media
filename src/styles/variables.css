@@ -1,69 +1,156 @@
 /* ==========================================================================
-   Design System Tokens - Billing Software for Print Media (Phase 2)
+   Design System Tokens - ROYAL AMETHYST PREMIUM ENTERPRISE ERP THEME
    Pure CSS3 Custom Properties (Colors, Spacing, Typography, Radii, Shadows)
    ========================================================================== */
 
 :root {
-  /* Brand & Primary Palette */
-  --color-primary: #2563eb;
-  --color-primary-hover: #1d4ed8;
-  --color-primary-50: #eff6ff;
-  --color-primary-100: #dbeafe;
-  --color-primary-200: #bfdbfe;
-  --color-primary-300: #93c5fd;
-  --color-primary-400: #60a5fa;
-  --color-primary-500: #3b82f6;
-  --color-primary-600: #2563eb;
-  --color-primary-700: #1d4ed8;
-  --color-primary-800: #1e40af;
-  --color-primary-900: #0f172a;
+  /* Royal Amethyst Brand & Primary Palette */
+  --color-primary: #7C3AED;
+  --color-primary-hover: #6D28D9;
+  --color-primary-active: #5B21B6;
+  --color-primary-light: #EDE4FC;
+  --color-primary-subtle: #F3EDFF;
+  --color-accent: #B794F6;
+  --color-accent-dark: #8054C7;
 
-  /* Neutral Surfaces & Text */
-  --color-bg-app: #f5f7fb;
-  --color-bg-surface: #ffffff;
-  --color-bg-subtle: #f8fafc;
-  --color-bg-muted: #e2e8f0;
-  --color-bg-sidebar: #0f172a;
-  --color-bg-sidebar-hover: #1e293b;
-  --color-bg-sidebar-active: #2563eb;
+  --color-primary-50: #F3EDFF;
+  --color-primary-100: #EDE4FC;
+  --color-primary-200: #D5C5E8;
+  --color-primary-300: #B794F6;
+  --color-primary-400: #9F7AEA;
+  --color-primary-500: #8054C7;
+  --color-primary-600: #7C3AED;
+  --color-primary-700: #6D28D9;
+  --color-primary-800: #5B21B6;
+  --color-primary-900: #251638;
 
-  --color-text-primary: #0f172a;
-  --color-text-secondary: #64748b;
-  --color-text-muted: #64748b;
-  --color-text-inverse: #ffffff;
-  --color-text-sidebar: #cbd5e1;
-  --color-text-sidebar-muted: #94a3b8;
+  /* Navigation & Sidebar Surfaces */
+  --sidebar-bg: #251638;
+  --sidebar-hover: #38244F;
+  --sidebar-active: #7C3AED;
+  --sidebar-text: #DBCEE9;
+  --sidebar-active-text: #FFFFFF;
+  --sidebar-icon: #B794F6;
+  --sidebar-muted: #AA94C4;
+  --sidebar-border: #422D58;
+
+  --color-bg-sidebar: #251638;
+  --color-bg-sidebar-hover: #38244F;
+  --color-bg-sidebar-active: #7C3AED;
+  --color-text-sidebar: #DBCEE9;
+  --color-text-sidebar-muted: #AA94C4;
+
+  /* Application Surfaces */
+  --page-bg: #F6F3FC;
+  --surface: #FFFFFF;
+  --surface-secondary: #FCFAFF;
+  --surface-selected: #EDE4FC;
+  --surface-hover: #F0E9FC;
+
+  --color-bg-app: #F6F3FC;
+  --color-bg-surface: #FFFFFF;
+  --color-bg-card: #FFFFFF;
+  --color-bg-subtle: #FCFAFF;
+  --color-bg-hover: #F0E9FC;
+  --color-bg-selected: #EDE4FC;
+  --color-bg-muted: #EDE4FC;
+
+  /* Typography Colors */
+  --text-primary: #251638;
+  --text-body: #483956;
+  --text-label: #51415F;
+  --text-secondary: #756582;
+  --text-muted: #756582;
+  --text-link: #6D28D9;
+
+  --color-text-primary: #251638;
+  --color-text-heading-section: #5B397F;
+  --color-text-body: #483956;
+  --color-text-label: #51415F;
+  --color-text-secondary: #756582;
+  --color-text-muted: #756582;
+  --color-text-link: #6D28D9;
+  --color-text-inverse: #FFFFFF;
 
   /* Borders */
-  --color-border: #e2e8f0;
-  --color-border-light: #e2e8f0;
-  --color-border-default: #cbd5e1;
-  --color-border-strong: #94a3b8;
-  --color-border-focus: #2563eb;
+  --border-color: #E5DAF2;
+  --border-light: #EEE7F7;
+  --border-strong: #D5C5E8;
 
-  /* Semantic Status Colors */
-  --color-success: #16a34a;
-  --color-success-bg: #f0fdf4;
-  --color-success-border: #bbf7d0;
-  --color-success-text: #15803d;
-  --color-success-solid: #16a34a;
+  --color-border: #E5DAF2;
+  --color-border-light: #EEE7F7;
+  --color-border-subtle: #EEE7F7;
+  --color-border-default: #E5DAF2;
+  --color-border-strong: #D5C5E8;
+  --color-border-focus: #7C3AED;
 
-  --color-warning: #d97706;
-  --color-warning-bg: #fffbeb;
-  --color-warning-border: #fde68a;
-  --color-warning-text: #b45309;
-  --color-warning-solid: #d97706;
+  /* Tables */
+  --table-header-bg: #F0E9FC;
+  --table-header-text: #5B397F;
+  --table-row-alt: #FCFAFF;
+  --table-row-hover: #F3EDFF;
 
-  --color-error: #dc2626;
-  --color-danger-bg: #fef2f2;
-  --color-danger-border: #fecaca;
-  --color-danger-text: #dc2626;
-  --color-danger-solid: #dc2626;
+  /* Semantic Status Colors (Preserved financial/operational meaning) */
+  --success: #047857;
+  --success-bg: #DCFCE7;
+  --success-text: #166534;
 
-  --color-info-bg: #eff6ff;
-  --color-info-border: #bfdbfe;
-  --color-info-text: #1d4ed8;
-  --color-info-solid: #2563eb;
+  --warning: #B45309;
+  --warning-bg: #FEF3C7;
+  --warning-text: #92400E;
+
+  --danger: #DC2626;
+  --danger-bg: #FEE2E2;
+  --danger-text: #991B1B;
+
+  --info: #1D4ED8;
+  --info-bg: #DBEAFE;
+  --info-text: #1E40AF;
+
+  --color-success: #047857;
+  --color-success-bg: #DCFCE7;
+  --color-success-border: #A7F3D0;
+  --color-success-text: #166534;
+  --color-success-solid: #047857;
+
+  --color-warning: #B45309;
+  --color-warning-bg: #FEF3C7;
+  --color-warning-border: #FDE68A;
+  --color-warning-text: #92400E;
+  --color-warning-solid: #B45309;
+
+  --color-error: #DC2626;
+  --color-danger: #DC2626;
+  --color-danger-bg: #FEE2E2;
+  --color-error-bg: #FEE2E2;
+  --color-danger-border: #FECACA;
+  --color-danger-text: #991B1B;
+  --color-danger-solid: #DC2626;
+
+  --color-info: #1D4ED8;
+  --color-info-bg: #DBEAFE;
+  --color-info-border: #BFDBFE;
+  --color-info-text: #1E40AF;
+  --color-info-solid: #1D4ED8;
+
+  /* Neutral Draft / Muted Status */
+  --color-draft-bg: #E2E8F0;
+  --color-draft-text: #475569;
+  --color-draft-border: #CBD5E1;
+
+  /* Chart Palette */
+  --chart-print: #7C3AED;
+  --chart-electronic: #B794F6;
+  --chart-deep-purple: #5B21B6;
+  --chart-amethyst: #8054C7;
+  --chart-orchid: #C084FC;
+  --chart-teal: #0D9488;
+  --chart-emerald: #047857;
+  --chart-amber: #D97706;
+  --chart-slate: #64748B;
+  --chart-grid: #EEE7F7;
+  --chart-axis-text: #756582;
+  --chart-axis-label: #251638;
 
   /* Typography */
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
@@ -83,6 +170,9 @@
   --font-medium: 500;
   --font-semibold: 600;
   --font-bold: 700;
+  --weight-normal: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
 
   --line-tight: 1.25;
   --line-normal: 1.5;
@@ -108,12 +198,16 @@
   --radius-xl: 16px;
   --radius-full: 9999px;
 
-  /* Elevation & Shadows */
-  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
-  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
-  --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08), 0 2px 4px rgba(15, 23, 42, 0.04);
-  --shadow-lg: 0 12px 28px rgba(15, 23, 42, 0.14), 0 4px 10px rgba(15, 23, 42, 0.06);
-  --shadow-focus: 0 0 0 3px rgba(37, 99, 235, 0.18);
+  /* Elevation, Focus & Gradients */
+  --focus-ring: rgba(124, 58, 237, 0.20);
+  --shadow-xs: 0 1px 2px rgba(37, 22, 56, 0.04);
+  --shadow-sm: 0 2px 8px rgba(37, 22, 56, 0.05);
+  --shadow-md: 0 6px 20px rgba(37, 22, 56, 0.08);
+  --shadow-lg: 0 12px 32px rgba(37, 22, 56, 0.12);
+  --shadow-focus: 0 0 0 3px rgba(124, 58, 237, 0.20);
+
+  --brand-gradient: linear-gradient(135deg, #7C3AED 0%, #6D28D9 100%);
+  --login-brand-gradient: linear-gradient(135deg, #251638 0%, #38244F 55%, #5B21B6 100%);
 
   /* Layout Dimensions */
   --header-height: 62px;
@@ -121,8 +215,8 @@
   --sidebar-collapsed-width: 72px;
 
   /* Transitions & Z-Index */
-  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-normal: 220ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-fast: 150ms ease;
+  --transition-normal: 200ms ease;
 
   --z-dropdown: 150;
   --z-sticky: 200;

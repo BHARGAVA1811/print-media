@@ -112,7 +112,7 @@ export function PublisherBillsList() {
       }),
       accountService.getSupplierAccounts({ companyId, mediaType: 'Print Media', includeInactive: true }),
       accountService.getAll({ companyId, accountCategory: 'Client', status: 'all' }),
-      locationService.getAll('states'),
+      locationService.getStates(),
     ])
       .then(([list, sups, clis, sts]) => {
         if (!active) return;

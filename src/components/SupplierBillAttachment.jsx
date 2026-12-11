@@ -138,7 +138,7 @@ export function SupplierBillAttachment({
             <iframe
               src={previewData.url}
               title={previewData.name}
-              style={{ width: '100%', height: '68vh', border: '1px solid #cbd5e1', borderRadius: 6 }}
+              style={{ width: '100%', height: '68vh', border: '1px solid #E5DAF2', borderRadius: 6 }}
             />
           ) : (
             <div style={{ textAlign: 'center' }}>

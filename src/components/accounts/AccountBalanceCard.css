@@ -9,8 +9,8 @@
 }
 
 .ui-acc-bal-card--warn {
-  border-color: #d97706;
-  background: rgba(245, 158, 11, 0.1);
+  border-color: var(--color-warning);
+  background: var(--color-warning-bg);
 }
 
 .ui-acc-bal-card__top {
@@ -40,17 +40,17 @@
 }
 
 .ui-acc-bal-card__tag--dr {
-  background: rgba(37, 99, 235, 0.12);
-  color: var(--color-primary);
+  background: var(--color-primary-light);
+  color: var(--color-primary-active);
 }
 
 .ui-acc-bal-card__tag--cr {
-  background: rgba(245, 158, 11, 0.16);
-  color: #b45309;
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
 }
 
 .ui-acc-bal-card__warn {
   margin: 4px 0 0;
   font-size: 12px;
-  color: #b45309;
+  color: var(--color-warning-text);
 }

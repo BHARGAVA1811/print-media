@@ -18,7 +18,7 @@ body {
   font-family: var(--font-sans);
   font-size: var(--text-base);
   line-height: var(--line-normal);
-  color: var(--color-text-primary);
+  color: var(--color-text-body);
   background-color: var(--color-bg-app);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;

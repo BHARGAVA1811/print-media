@@ -10,7 +10,7 @@
   margin: 0;
   font-size: 15px;
   font-weight: 700;
-  color: var(--color-text-primary);
+  color: var(--color-text-heading-section);
 }
 
 .ui-cb-tax-card__head p {
@@ -41,13 +41,13 @@
   border-radius: var(--radius-sm);
   font-size: 12.5px;
   cursor: pointer;
-  background: #ffffff;
+  background: var(--color-bg-surface);
 }
 
 .ui-cb-radio.is-active {
   border-color: var(--color-primary);
-  background: #eff6ff;
-  color: #1d4ed8;
+  background: var(--color-primary-light);
+  color: var(--color-primary-active);
   font-weight: 600;
 }
 

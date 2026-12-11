@@ -345,7 +345,7 @@ export const dashboardService = {
                 !e.publisherBillId &&
                 e.publisherBillingStatus !== 'Billed'
             )
-            .reduce((es, e) => es + Number(e.netSupplierCost ?? e.netCost ?? 0), 0),
+            .reduce((es, e) => es + Number(e.publisherValue ?? e.netSupplierCost ?? e.netCost ?? 0), 0),
         0
       );
     const unrecordedChannelCost = publisherBillsPendingROs
@@ -360,7 +360,7 @@ export const dashboardService = {
                 !e.publisherBillId &&
                 e.publisherBillingStatus !== 'Billed'
             )
-            .reduce((es, e) => es + Number(e.netSupplierCost ?? e.netCost ?? 0), 0),
+            .reduce((es, e) => es + Number(e.mediaCompanyValue ?? e.netSupplierCost ?? e.netCost ?? 0), 0),
         0
       );
 
@@ -481,13 +481,13 @@ export const dashboardService = {
                 name: 'Print Media',
                 value: printBilling,
                 percentage: Number(((printBilling / totalMediaBilling) * 100).toFixed(1)),
-                color: '#2563EB',
+                color: '#7C3AED',
               },
               {
                 name: 'Electronic Media',
                 value: electronicBilling,
                 percentage: Number(((electronicBilling / totalMediaBilling) * 100).toFixed(1)),
-                color: '#0D9488',
+                color: '#B794F6',
               },
             ],
     };

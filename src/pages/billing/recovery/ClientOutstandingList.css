@@ -203,5 +203,5 @@
 }
 
 .is-red {
-  color: #dc2626;
+  color: var(--color-danger);
 }

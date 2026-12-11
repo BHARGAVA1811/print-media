@@ -76,7 +76,7 @@
 }
 
 .screen-elec-diary__stat.is-purple {
-  border-left: 3px solid #6d28d9;
+  border-left: 3px solid var(--color-primary-hover);
 }
 
 .screen-elec-diary__filters {
@@ -148,7 +148,7 @@
 .screen-elec-diary__tab.is-active {
   background-color: var(--color-primary);
   border-color: var(--color-primary);
-  color: #ffffff;
+  color: var(--color-text-inverse);
 }
 
 .screen-elec-diary__table-card {

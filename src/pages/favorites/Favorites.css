@@ -70,7 +70,7 @@
 .screen-favorites__filter-pill--active {
   background-color: var(--color-primary);
   border-color: var(--color-primary);
-  color: #ffffff;
+  color: var(--color-text-inverse);
   font-weight: var(--font-semibold);
 }
 

@@ -14,7 +14,7 @@
 
 .ui-hub-card:hover {
   transform: translateY(-2px);
-  border-color: var(--color-primary-300);
+  border-color: var(--color-accent);
   box-shadow: var(--shadow-md);
 }
 
@@ -37,8 +37,8 @@
   width: 36px;
   height: 36px;
   border-radius: var(--radius-md);
-  background-color: var(--color-primary-50);
-  color: var(--color-primary-600);
+  background-color: var(--color-primary-light);
+  color: var(--color-primary);
   display: flex;
   align-items: center;
   justify-content: center;

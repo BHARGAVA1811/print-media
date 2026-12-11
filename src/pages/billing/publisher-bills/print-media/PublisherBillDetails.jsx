@@ -206,7 +206,18 @@ export function PublisherBillDetails() {
               Download PDF
             </Button>
             {bill.lifecycleStatus === 'Recorded' ? (
-              <Button variant="danger" size="sm" icon={Ban} onClick={() => setCancelOpen(true)}>
+              <Button
+                variant="danger"
+                size="sm"
+                icon={Ban}
+                disabled={Number(bill.paidAmount || 0) > 0}
+                title={
+                  Number(bill.paidAmount || 0) > 0
+                    ? 'Reverse allocated supplier payments before cancelling this bill.'
+                    : 'Cancel Publisher Bill'
+                }
+                onClick={() => setCancelOpen(true)}
+              >
                 Cancel Bill
               </Button>
             ) : null}

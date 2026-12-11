@@ -98,8 +98,8 @@
 }
 
 .screen-rec-dash__tooltip {
-  background: #0f172a;
-  color: #ffffff;
+  background: var(--sidebar-bg);
+  color: var(--color-text-inverse);
   padding: 8px 10px;
   border-radius: var(--radius-sm);
   font-size: 12px;
@@ -189,13 +189,21 @@
 .screen-rec-dash__table th {
   text-align: left;
   padding: 10px 12px;
-  background: var(--color-bg-subtle);
-  color: var(--color-text-secondary);
+  background: var(--table-header-bg);
+  color: var(--table-header-text);
   font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border-strong);
   white-space: nowrap;
+}
+
+.screen-rec-dash__table tbody tr:nth-child(even) {
+  background: var(--table-row-alt);
+}
+
+.screen-rec-dash__table tbody tr:hover {
+  background: var(--table-row-hover);
 }
 
 .screen-rec-dash__table td {
@@ -249,7 +257,7 @@
 }
 
 .is-danger-txt {
-  color: #dc2626;
+  color: var(--color-danger);
 }
 
 @media (max-width: 1180px) {

@@ -319,12 +319,12 @@ export function AccountsDashboard() {
           <div className="screen-acc-dash__chart-box">
             <ResponsiveContainer width="100%" height={240}>
               <BarChart data={data?.monthlySeries || []}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="month" tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#EEE7F7" />
+                <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#756582' }} />
+                <YAxis tick={{ fontSize: 11, fill: '#756582' }} />
                 <Tooltip />
-                <Bar dataKey="receipts" name="Receipts" fill="#10b981" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="payments" name="Payments" fill="#2563eb" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="receipts" name="Receipts" fill="#047857" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="payments" name="Payments" fill="#7C3AED" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -334,11 +334,11 @@ export function AccountsDashboard() {
           <div className="screen-acc-dash__chart-box">
             <ResponsiveContainer width="100%" height={240}>
               <LineChart data={data?.monthlySeries || []}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="month" tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#EEE7F7" />
+                <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#756582' }} />
+                <YAxis tick={{ fontSize: 11, fill: '#756582' }} />
                 <Tooltip />
-                <Line type="monotone" dataKey="netCashFlow" name="Net Cash Flow" stroke="#2563eb" strokeWidth={2} />
+                <Line type="monotone" dataKey="netCashFlow" name="Net Cash Flow" stroke="#7C3AED" strokeWidth={2} />
               </LineChart>
             </ResponsiveContainer>
           </div>

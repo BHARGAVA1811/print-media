@@ -10,7 +10,7 @@
   margin: 0;
   font-size: 15px;
   font-weight: 700;
-  color: var(--color-text-primary);
+  color: var(--color-text-heading-section);
 }
 
 .ui-cb-charges-card__head p {
@@ -25,9 +25,9 @@
   gap: 10px;
   padding: 10px 12px;
   border-radius: var(--radius-sm);
-  background: #fffbeb;
-  border: 1px solid #fcd34d;
-  color: #92400e;
+  background: var(--color-warning-bg);
+  border: 1px solid var(--color-warning-border);
+  color: var(--color-warning-text);
   font-size: 12.5px;
   margin-bottom: 14px;
 }
@@ -44,7 +44,7 @@
 
 .ui-cb-charges-grid .is-emphasis {
   font-weight: 700;
-  color: #1e40af;
+  color: var(--color-primary-active);
 }
 
 @media (max-width: 900px) {

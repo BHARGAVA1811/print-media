@@ -71,11 +71,11 @@ export function BillingCollectionsChart({ data = [], loading = false }) {
         <div className="ui-bc-chart__box">
           <ResponsiveContainer width="100%" height={275}>
             <BarChart data={data} margin={{ top: 8, right: 12, left: 4, bottom: 4 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-              <XAxis dataKey="period" tick={{ fontSize: 12, fill: '#64748B' }} />
+              <CartesianGrid strokeDasharray="3 3" stroke="#EEE7F7" vertical={false} />
+              <XAxis dataKey="period" tick={{ fontSize: 12, fill: '#756582' }} />
               <YAxis
                 tickFormatter={formatAxisLakhs}
-                tick={{ fontSize: 12, fill: '#64748B' }}
+                tick={{ fontSize: 12, fill: '#756582' }}
                 width={62}
               />
               <Tooltip content={<CustomTooltip />} />
@@ -83,14 +83,14 @@ export function BillingCollectionsChart({ data = [], loading = false }) {
               <Bar
                 dataKey="billing"
                 name="Client Billing"
-                fill="#2563EB"
+                fill="#7C3AED"
                 radius={[4, 4, 0, 0]}
                 maxBarSize={28}
               />
               <Bar
                 dataKey="collections"
                 name="Collections"
-                fill="#93C5FD"
+                fill="#047857"
                 radius={[4, 4, 0, 0]}
                 maxBarSize={28}
               />

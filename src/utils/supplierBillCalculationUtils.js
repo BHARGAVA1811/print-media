@@ -79,9 +79,9 @@ export function calculateSupplierTaxBreakdown({
     return {
       taxType: safeTaxType,
       taxPercentage: defaultRate,
-      cgstRate: 0,
-      sgstRate: 0,
-      igstRate: 0,
+      cgstRate: safeTaxType === 'GST' ? roundCurrency(defaultRate / 2) : 0,
+      sgstRate: safeTaxType === 'GST' ? roundCurrency(defaultRate / 2) : 0,
+      igstRate: safeTaxType === 'IGST' ? defaultRate : 0,
       cgstAmount: 0,
       sgstAmount: 0,
       igstAmount: 0,

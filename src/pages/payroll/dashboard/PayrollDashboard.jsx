@@ -288,11 +288,11 @@ export function PayrollDashboard() {
           <div className="screen-pay-dash__chart">
             <ResponsiveContainer width="100%" height={240}>
               <BarChart data={summary?.departmentDistribution || []}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="department" tick={{ fontSize: 12 }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#EEE7F7" />
+                <XAxis dataKey="department" tick={{ fontSize: 12, fill: '#251638' }} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: '#756582' }} />
                 <Tooltip />
-                <Bar dataKey="count" name="Active Staff" fill="#2563eb" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="count" name="Active Staff" fill="#7C3AED" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>

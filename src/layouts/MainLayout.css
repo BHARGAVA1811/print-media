@@ -11,6 +11,28 @@
   flex-direction: column;
 }
 
+@media (min-width: 1025px) {
+  .layout-main {
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  .layout-main__shell {
+    height: 100vh;
+    overflow-y: auto;
+    overflow-x: clip;
+  }
+}
+
+@media print {
+  .layout-main,
+  .layout-main__shell {
+    height: auto !important;
+    min-height: auto !important;
+    overflow: visible !important;
+  }
+}
+
 .layout-main__breadcrumb-bar {
   padding: var(--space-3) var(--space-6) 0;
 }

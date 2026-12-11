@@ -159,13 +159,13 @@
 }
 
 .screen-acc-details__drcr.is-dr {
-  background-color: rgba(37, 99, 235, 0.1);
-  color: var(--color-primary);
+  background-color: var(--color-primary-light);
+  color: var(--color-primary-active);
 }
 
 .screen-acc-details__drcr.is-cr {
-  background-color: rgba(22, 163, 74, 0.1);
-  color: var(--color-success);
+  background-color: var(--color-success-bg);
+  color: var(--color-success-text);
 }
 
 .screen-acc-details__rec-head {

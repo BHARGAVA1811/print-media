@@ -494,19 +494,28 @@ export const documentAdapterService = {
       });
 
       const f = model.financials;
+      const extraChargesTotal =
+        Number(f.boxAndPostage || 0) +
+        Number(f.miscellaneousCharges || 0) +
+        Number(f.otherCharges || 0);
+      const paidAmount = Number(bill.paidAmount || 0);
+      const outstandingPayable = Number(
+        bill.outstandingPayable ?? Math.max(0, Number(f.netPayable || 0) - paidAmount)
+      );
       const financialSummary = [
-        { label: 'Gross Cost Amount', value: f.grossAmount },
+        { label: 'Gross Cost Amount', value: f.actualGrossAmount },
         ...(f.tradeDiscountAmount > 0 ? [{ label: 'Trade Discount', value: -f.tradeDiscountAmount, isDiscount: true }] : []),
         ...(f.additionalDiscountAmount > 0 ? [{ label: 'Additional Discount', value: -f.additionalDiscountAmount, isDiscount: true }] : []),
-        ...(f.extraChargesTotal > 0 ? [{ label: 'Box / Misc / Other Charges', value: f.extraChargesTotal }] : []),
+        ...(extraChargesTotal > 0 ? [{ label: 'Box / Misc / Other Charges', value: extraChargesTotal }] : []),
         { label: 'Taxable Value', value: f.taxableAmount },
-        ...(f.cgstAmount > 0 ? [{ label: 'CGST', value: f.cgstAmount }] : []),
-        ...(f.sgstAmount > 0 ? [{ label: 'SGST', value: f.sgstAmount }] : []),
-        ...(f.igstAmount > 0 ? [{ label: 'IGST', value: f.igstAmount }] : []),
-        ...(f.cessAmount > 0 ? [{ label: 'Education Cess', value: f.cessAmount }] : []),
+        ...(f.taxLines || []).map((t) => ({ label: t.label, value: t.amount })),
+        ...(f.legacyCessAmount > 0 ? [{ label: 'Education Cess', value: f.legacyCessAmount }] : []),
+        ...(f.roundOff ? [{ label: 'Round Off', value: f.roundOff }] : []),
         { label: 'Net Payable', value: f.netPayable, highlight: true },
-        ...(f.paidAmount > 0 ? [{ label: 'Paid to Supplier', value: f.paidAmount }] : []),
-        ...(f.outstandingAmount > 0 ? [{ label: 'Remaining Payable', value: f.outstandingAmount, isBalance: true }] : []),
+        ...(paidAmount > 0 ? [{ label: 'Paid to Supplier', value: paidAmount }] : []),
+        ...(outstandingPayable > 0 && bill.lifecycleStatus !== 'Cancelled'
+          ? [{ label: 'Remaining Payable', value: outstandingPayable, isBalance: true }]
+          : []),
       ];
 
       return {

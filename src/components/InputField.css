@@ -10,7 +10,7 @@
   gap: 4px;
   font-size: var(--text-xs);
   font-weight: var(--font-semibold);
-  color: var(--color-text-secondary);
+  color: var(--color-text-label);
 }
 
 .ui-field__required {
@@ -38,7 +38,12 @@
 
 .ui-field--disabled .ui-field__control {
   background-color: var(--color-bg-subtle);
-  opacity: 0.7;
+  border-color: var(--color-border-light);
+}
+
+.ui-field--disabled .ui-field__input {
+  color: var(--color-text-label);
+  cursor: not-allowed;
 }
 
 .ui-field__icon {
@@ -73,10 +78,15 @@
   height: 38px;
   padding: 0 var(--space-3);
   font-size: var(--text-sm);
-  color: var(--color-text-primary);
+  color: var(--color-text-body);
   background: transparent;
   border: none;
   outline: none;
+}
+
+.ui-field__input[readonly] {
+  background-color: var(--color-primary-subtle);
+  color: var(--color-text-primary);
 }
 
 .ui-field__textarea {

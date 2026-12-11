@@ -33,9 +33,9 @@
   font-weight: 600;
   padding: 4px 10px;
   border-radius: 6px;
-  background: #f5f3ff;
-  color: #5b21b6;
-  border: 1px solid #ddd6fe;
+  background: var(--color-primary-light);
+  color: var(--color-primary-active);
+  border: 1px solid var(--color-border-strong);
 }
 
 .ui-sb-details-grid {
@@ -57,11 +57,11 @@
 .ui-sb-field > span {
   font-size: 12px;
   font-weight: 600;
-  color: var(--color-text-secondary);
+  color: var(--color-text-label);
 }
 
 .ui-sb-field > span em {
-  color: #dc2626;
+  color: var(--color-danger);
   font-style: normal;
 }
 
@@ -72,15 +72,15 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   font-size: 13px;
-  color: var(--color-text-primary);
-  background: #ffffff;
+  color: var(--color-text-body);
+  background: var(--color-bg-surface);
 }
 
 .ui-sb-field input:disabled,
 .ui-sb-field select:disabled,
 .ui-sb-field input[readonly] {
-  background: #f8fafc;
-  color: #475569;
+  background: var(--color-primary-subtle);
+  color: var(--color-text-body);
   cursor: not-allowed;
 }
 
@@ -91,13 +91,13 @@
 
 .ui-sb-warn {
   font-size: 11px;
-  color: #b45309;
+  color: var(--color-warning-text);
   font-weight: 600;
 }
 
 .ui-sb-err {
   font-size: 11px;
-  color: #dc2626;
+  color: var(--color-danger);
   font-weight: 600;
 }
 

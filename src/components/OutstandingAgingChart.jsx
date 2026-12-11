@@ -18,8 +18,8 @@ import { formatShortINR } from '../utils/financialUtils';
 import './OutstandingAgingChart.css';
 
 const BAR_COLORS = {
-  not_due: '#2563EB',
-  '0_30': '#16A34A',
+  not_due: '#7C3AED',
+  '0_30': '#047857',
   '31_60': '#D97706',
   '61_90': '#EA580C',
   above_90: '#DC2626',
@@ -80,22 +80,22 @@ export function OutstandingAgingChart({
                 layout="vertical"
                 margin={{ top: 4, right: 16, left: 10, bottom: 4 }}
               >
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" horizontal={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#EEE7F7" horizontal={false} />
                 <XAxis
                   type="number"
                   tickFormatter={(v) => (v >= 100000 ? `₹${(v / 100000).toFixed(1)}L` : `₹${v}`)}
-                  tick={{ fontSize: 11, fill: '#64748B' }}
+                  tick={{ fontSize: 11, fill: '#756582' }}
                 />
                 <YAxis
                   type="category"
                   dataKey="label"
                   width={134}
-                  tick={{ fontSize: 11, fill: '#0F172A' }}
+                  tick={{ fontSize: 11, fill: '#251638' }}
                 />
                 <Tooltip content={<CustomTooltip />} />
                 <Bar dataKey="amount" radius={[0, 4, 4, 0]} maxBarSize={22}>
                   {buckets.map((b) => (
-                    <Cell key={b.key} fill={BAR_COLORS[b.key] || '#2563EB'} />
+                    <Cell key={b.key} fill={BAR_COLORS[b.key] || '#7C3AED'} />
                   ))}
                 </Bar>
               </BarChart>

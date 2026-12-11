@@ -74,7 +74,7 @@ export function ChannelBillsRegister() {
     let active = true;
     if (!companyId) return undefined;
     Promise.all([
-      locationService.getAll('states'),
+      locationService.getStates(),
       accountService.getSupplierAccounts({ companyId, mediaType: 'Electronic Media', includeInactive: true }),
       publicationService.getAll({ companyId, mediaType: 'Electronic Media' }),
       accountService.getAll({ companyId, accountCategory: 'Client', status: 'all' }),

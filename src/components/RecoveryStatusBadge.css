@@ -24,43 +24,43 @@
 }
 
 .ui-rec-badge.is-success {
-  background: #dcfce7;
-  color: #166534;
-  border-color: #bbf7d0;
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+  border-color: var(--color-success-border);
 }
 
 .ui-rec-badge.is-info {
-  background: #dbeafe;
-  color: #1e40af;
-  border-color: #bfdbfe;
+  background: var(--color-info-bg);
+  color: var(--color-info-text);
+  border-color: var(--color-info-border);
 }
 
 .ui-rec-badge.is-warning {
-  background: #fef3c7;
-  color: #92400e;
-  border-color: #fde68a;
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+  border-color: var(--color-warning-border);
 }
 
 .ui-rec-badge.is-orange {
-  background: #ffedd5;
-  color: #9a3412;
-  border-color: #fed7aa;
+  background: #FFEDD5;
+  color: #9A3412;
+  border-color: #FED7AA;
 }
 
 .ui-rec-badge.is-danger {
-  background: #fee2e2;
-  color: #991b1b;
-  border-color: #fecaca;
+  background: var(--color-danger-bg);
+  color: var(--color-danger-text);
+  border-color: var(--color-danger-border);
 }
 
 .ui-rec-badge.is-neutral {
-  background: #f1f5f9;
-  color: #334155;
-  border-color: #e2e8f0;
+  background: var(--color-draft-bg);
+  color: var(--color-draft-text);
+  border-color: var(--color-draft-border);
 }
 
 .ui-rec-badge.is-muted {
-  background: #f8fafc;
-  color: #64748b;
-  border-color: #e2e8f0;
+  background: var(--color-bg-subtle);
+  color: var(--color-text-secondary);
+  border-color: var(--color-border);
 }

@@ -46,19 +46,19 @@ export function CollectionTrendChart({ data = [], loading = false }) {
         <div className="ui-rec-trend__chart">
           <ResponsiveContainer width="100%" height={260}>
             <BarChart data={data} margin={{ top: 10, right: 16, left: 6, bottom: 4 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-              <XAxis dataKey="period" tick={{ fontSize: 11, fill: '#64748B' }} />
+              <CartesianGrid strokeDasharray="3 3" stroke="#EEE7F7" vertical={false} />
+              <XAxis dataKey="period" tick={{ fontSize: 11, fill: '#756582' }} />
               <YAxis
                 tickFormatter={(v) =>
                   v >= 100000 ? `₹${(v / 100000).toFixed(1)}L` : `₹${Math.round(v / 1000)}k`
                 }
-                tick={{ fontSize: 11, fill: '#64748B' }}
+                tick={{ fontSize: 11, fill: '#756582' }}
               />
               <Tooltip content={<CustomTooltip />} />
               <Bar
                 dataKey="collectedAmount"
                 name="Collected"
-                fill="#16A34A"
+                fill="#047857"
                 radius={[4, 4, 0, 0]}
                 maxBarSize={36}
               />

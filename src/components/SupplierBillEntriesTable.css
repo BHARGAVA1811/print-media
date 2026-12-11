@@ -48,8 +48,8 @@
 }
 
 .ui-sb-entries-table th {
-  background: #f8fafc;
-  color: var(--color-text-secondary);
+  background: var(--table-header-bg);
+  color: var(--table-header-text);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -106,8 +106,8 @@
 }
 
 .ui-sb-reason-input.is-missing {
-  border-color: #f59e0b;
-  background: #fffbeb;
+  border-color: var(--color-warning);
+  background: var(--color-warning-bg);
 }
 
 .ui-sb-diff {
@@ -115,11 +115,11 @@
 }
 
 .ui-sb-diff.is-up {
-  color: #b91c1c;
+  color: var(--color-danger-text);
 }
 
 .ui-sb-diff.is-down {
-  color: #047857;
+  color: var(--color-success-text);
 }
 
 .ui-sb-entry-acts {
@@ -135,13 +135,13 @@
   height: 28px;
   border-radius: 6px;
   border: 1px solid var(--color-border);
-  background: #ffffff;
-  color: var(--color-text-secondary);
+  background: var(--color-bg-surface);
+  color: var(--color-primary-hover);
   cursor: pointer;
 }
 
 .ui-sb-icon-btn.is-danger:hover {
-  background: #fef2f2;
-  color: #dc2626;
-  border-color: #fecaca;
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+  border-color: var(--color-danger-border);
 }

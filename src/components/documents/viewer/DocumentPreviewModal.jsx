@@ -4,6 +4,8 @@ import { DocumentViewer } from './DocumentViewer';
 import { documentService } from '../../../services/documents/documentService';
 import './DocumentPreviewModal.css';
 
+const EMPTY_QUERY = {};
+
 export function DocumentPreviewModal({
   isOpen = false,
   onClose,
@@ -12,7 +14,7 @@ export function DocumentPreviewModal({
   companyId = 'KCPL',
   branchId = 'ALL',
   financialYearId = '2026-2027',
-  query = {},
+  query = EMPTY_QUERY,
   rawRecord = null,
   reportData = null,
   extraHeaderControls = null,
@@ -80,6 +82,7 @@ export function DocumentPreviewModal({
     >
       <div className="ui-doc-preview-modal">
         <DocumentViewer
+          key={state.document ? `${state.document.documentType}-${state.document.documentNumber}` : 'pending'}
           document={state.document}
           settings={state.settings}
           initialTemplateId={state.templateId}

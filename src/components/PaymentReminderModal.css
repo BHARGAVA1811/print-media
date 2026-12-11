@@ -73,9 +73,9 @@
 }
 
 .ui-rec-reminder__ext-link.is-wa {
-  border-color: #16a34a;
-  background: #f0fdf4;
-  color: #15803d;
+  border-color: var(--color-success);
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
 }
 
 @media (max-width: 720px) {

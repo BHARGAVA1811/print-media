@@ -111,7 +111,7 @@ export function ChannelBillsList() {
       accountService.getSupplierAccounts({ companyId, mediaType: 'Electronic Media', includeInactive: true }),
       publicationService.getAll({ companyId, mediaType: 'Electronic Media' }),
       accountService.getAll({ companyId, accountCategory: 'Client', status: 'all' }),
-      locationService.getAll('states'),
+      locationService.getStates(),
     ])
       .then(([list, sups, chns, clis, sts]) => {
         if (!active) return;

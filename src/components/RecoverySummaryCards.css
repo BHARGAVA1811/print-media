@@ -28,19 +28,19 @@
 }
 
 .ui-rec-card.is-info {
-  border-left-color: #2563eb;
+  border-left-color: var(--color-primary);
 }
 
 .ui-rec-card.is-success {
-  border-left-color: #16a34a;
+  border-left-color: var(--color-success);
 }
 
 .ui-rec-card.is-warning {
-  border-left-color: #d97706;
+  border-left-color: var(--color-warning);
 }
 
 .ui-rec-card.is-danger {
-  border-left-color: #dc2626;
+  border-left-color: var(--color-danger);
 }
 
 .ui-rec-card__head {
@@ -60,8 +60,8 @@
   width: 26px;
   height: 26px;
   border-radius: var(--radius-sm);
-  background: var(--color-bg-subtle);
-  color: var(--color-primary);
+  background: var(--color-primary-light);
+  color: var(--color-primary-hover);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -69,18 +69,18 @@
 }
 
 .ui-rec-card.is-danger .ui-rec-card__icon {
-  background: #fef2f2;
-  color: #dc2626;
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
 }
 
 .ui-rec-card.is-success .ui-rec-card__icon {
-  background: #f0fdf4;
-  color: #16a34a;
+  background: var(--color-success-bg);
+  color: var(--color-success);
 }
 
 .ui-rec-card.is-warning .ui-rec-card__icon {
-  background: #fffbeb;
-  color: #d97706;
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
 }
 
 .ui-rec-card__value {

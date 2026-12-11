@@ -6,8 +6,8 @@
 }
 
 .ui-rec-branch-chart__tooltip {
-  background: #0f172a;
-  color: #ffffff;
+  background: var(--sidebar-bg);
+  color: var(--color-text-inverse);
   border-radius: var(--radius-sm);
   padding: 8px 10px;
   font-size: 12px;

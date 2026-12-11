@@ -22,13 +22,13 @@
 .ui-rec-inv-table th {
   text-align: left;
   padding: 10px 12px;
-  background: var(--color-bg-subtle);
-  color: var(--color-text-secondary);
+  background: var(--table-header-bg);
+  color: var(--table-header-text);
   font-size: 11.5px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border-strong);
   white-space: nowrap;
 }
 
@@ -72,8 +72,8 @@
   padding: 1px 6px;
   font-size: 10px;
   font-weight: 600;
-  background: #fef3c7;
-  color: #92400e;
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
   border-radius: 999px;
 }
 

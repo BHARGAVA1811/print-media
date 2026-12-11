@@ -74,7 +74,7 @@ export function PublisherBillsPending() {
       accountService.getSupplierAccounts({ companyId, mediaType: 'Print Media' }),
       accountService.getAll({ companyId, accountCategory: 'Client', status: 'all' }),
       publicationService.getAll({ companyId, mediaType: 'Print Media' }),
-      editionService.getAll({ companyId }),
+      editionService.getAll({ companyId, mediaType: 'Print Media' }),
     ]).then(([s, c, p, e]) => {
       if (!active) return;
       setSuppliers(s);

@@ -38,8 +38,8 @@
 }
 
 .layout-breadcrumb__link:hover {
-  color: var(--color-primary);
-  background-color: var(--color-primary-50);
+  color: var(--color-primary-hover);
+  background-color: var(--color-bg-hover);
 }
 
 .layout-breadcrumb__sep {

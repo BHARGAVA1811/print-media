@@ -79,15 +79,15 @@
 }
 
 .screen-pbr__table th {
-  background: #f8fafc;
-  color: var(--color-text-secondary);
+  background: var(--table-header-bg);
+  color: var(--table-header-text);
   font-weight: 600;
   white-space: nowrap;
 }
 
 .screen-pbr__table tfoot td {
-  background: #f1f5f9;
-  border-top: 2px solid #cbd5e1;
+  background: var(--color-primary-subtle);
+  border-top: 2px solid var(--color-border-strong);
 }
 
 .screen-pbr__table .is-num {
@@ -108,7 +108,8 @@
   height: 28px;
   border: 1px solid var(--color-border);
   border-radius: 6px;
-  background: #ffffff;
+  background: var(--color-bg-surface);
+  color: var(--color-primary-hover);
   cursor: pointer;
 }
 

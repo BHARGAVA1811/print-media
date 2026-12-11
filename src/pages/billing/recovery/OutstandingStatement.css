@@ -106,7 +106,7 @@
 
 .screen-rec-stmt__tabs button.is-active {
   background: var(--color-primary);
-  color: #ffffff;
+  color: var(--color-text-inverse);
 }
 
 .screen-rec-stmt__print-acts {

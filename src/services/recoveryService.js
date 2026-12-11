@@ -426,10 +426,10 @@ export const recoveryService = {
         branchWiseOutstanding,
         topClients: clientSummaryRows.slice(0, 8),
         followUpSummary: [
-          { key: 'dueToday', label: 'Due Today', count: fuSummary.dueToday, color: '#2563EB' },
+          { key: 'dueToday', label: 'Due Today', count: fuSummary.dueToday, color: '#7C3AED' },
           { key: 'overdue', label: 'Overdue', count: fuSummary.overdue, color: '#DC2626' },
           { key: 'upcoming', label: 'Upcoming', count: fuSummary.upcoming, color: '#D97706' },
-          { key: 'completed', label: 'Completed', count: fuSummary.completed, color: '#16A34A' },
+          { key: 'completed', label: 'Completed', count: fuSummary.completed, color: '#047857' },
         ],
         outstandingClients: clientSummaryRows,
         lastUpdated: new Date().toISOString(),

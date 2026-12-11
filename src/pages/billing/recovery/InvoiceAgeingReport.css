@@ -67,7 +67,7 @@
 
 .screen-rec-ageing__tabs button.is-active {
   background: var(--color-primary);
-  color: #ffffff;
+  color: var(--color-text-inverse);
 }
 
 @media print {

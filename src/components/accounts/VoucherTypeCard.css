@@ -18,7 +18,7 @@
   width: 40px;
   height: 40px;
   border-radius: 10px;
-  background: rgba(37, 99, 235, 0.12);
+  background: var(--color-primary-light);
   color: var(--color-primary);
   display: inline-flex;
   align-items: center;

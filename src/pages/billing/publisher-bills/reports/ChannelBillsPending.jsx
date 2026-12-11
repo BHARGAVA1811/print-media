@@ -62,7 +62,7 @@ export function ChannelBillsPending() {
       accountService.getSupplierAccounts({ companyId, mediaType: 'Electronic Media' }),
       publicationService.getAll({ companyId, mediaType: 'Electronic Media' }),
       accountService.getAll({ companyId, accountCategory: 'Client', status: 'all' }),
-      editionService.getAll({ companyId }),
+      editionService.getAll({ companyId, mediaType: 'Electronic Media' }),
     ]).then(([s, ch, c, p]) => {
       if (!active) return;
       setSuppliers(s);

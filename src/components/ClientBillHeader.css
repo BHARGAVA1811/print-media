@@ -25,13 +25,14 @@
   border-radius: 999px;
   font-size: 11px;
   font-weight: 600;
-  background-color: #dbeafe;
-  color: #1e40af;
+  background-color: var(--color-primary-light);
+  color: var(--color-primary-active);
 }
 
 .ui-cb-header__media.is-elec {
-  background-color: #ccfbf1;
-  color: #0f766e;
+  background-color: #F3EDFF;
+  color: #6D28D9;
+  border: 1px solid var(--color-border-strong);
 }
 
 .ui-cb-header__doc {
@@ -39,9 +40,9 @@
   border-radius: 6px;
   font-size: 11px;
   font-weight: 600;
-  background-color: #f1f5f9;
-  color: #475569;
-  border: 1px solid #cbd5e1;
+  background-color: var(--color-primary-subtle);
+  color: var(--color-text-label);
+  border: 1px solid var(--color-border);
 }
 
 .ui-cb-header__sub {

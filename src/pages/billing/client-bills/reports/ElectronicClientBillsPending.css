@@ -17,7 +17,7 @@
 }
 
 .screen-ecbp__field > span em {
-  color: #dc2626;
+  color: var(--color-danger);
   font-style: normal;
 }
 
@@ -36,9 +36,9 @@
   gap: 10px;
   padding: 10px 14px;
   border-radius: var(--radius-sm);
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
-  color: #1e3a8a;
+  background: var(--color-primary-subtle);
+  border: 1px solid var(--color-border-strong);
+  color: var(--color-primary-active);
   font-size: 12.5px;
 }
 
@@ -96,8 +96,8 @@
 }
 
 .screen-ecbp__table th {
-  background: #f8fafc;
-  color: var(--color-text-secondary);
+  background: var(--table-header-bg);
+  color: var(--table-header-text);
   font-weight: 600;
 }
 
@@ -129,15 +129,15 @@
   height: 28px;
   border: 1px solid var(--color-border);
   border-radius: 6px;
-  background: #ffffff;
-  color: var(--color-text-secondary);
+  background: var(--color-bg-surface);
+  color: var(--color-primary-hover);
   cursor: pointer;
 }
 
 .screen-ecbp__ibtn.is-primary {
-  border-color: #bfdbfe;
-  background: #eff6ff;
-  color: #1d4ed8;
+  border-color: var(--color-border-strong);
+  background: var(--color-primary-light);
+  color: var(--color-primary-active);
 }
 
 .screen-ecbp__state {

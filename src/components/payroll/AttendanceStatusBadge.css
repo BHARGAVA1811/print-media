@@ -20,39 +20,46 @@
 }
 
 .ui-att-badge--present {
-  background: rgba(16, 185, 129, 0.14);
-  color: #047857;
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+  border-color: var(--color-success-border);
 }
 
 .ui-att-badge--absent {
-  background: rgba(239, 68, 68, 0.14);
-  color: #b91c1c;
+  background: var(--color-danger-bg);
+  color: var(--color-danger-text);
+  border-color: var(--color-danger-border);
 }
 
 .ui-att-badge--halfday {
-  background: rgba(245, 158, 11, 0.16);
-  color: #b45309;
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+  border-color: var(--color-warning-border);
 }
 
 .ui-att-badge--late {
-  background: rgba(234, 88, 12, 0.15);
-  color: #c2410c;
+  background: #FFEDD5;
+  color: #9A3412;
+  border-color: #FED7AA;
 }
 
 .ui-att-badge--leave {
-  background: rgba(59, 130, 246, 0.14);
-  color: #1d4ed8;
+  background: var(--color-info-bg);
+  color: var(--color-info-text);
+  border-color: var(--color-info-border);
 }
 
 .ui-att-badge--holiday,
 .ui-att-badge--optholiday {
-  background: rgba(139, 92, 246, 0.14);
-  color: #6d28d9;
+  background: var(--color-primary-light);
+  color: var(--color-primary-active);
+  border-color: var(--color-border-strong);
 }
 
 .ui-att-badge--weekoff {
-  background: var(--color-bg-subtle);
-  color: var(--color-text-secondary);
+  background: var(--color-draft-bg);
+  color: var(--color-draft-text);
+  border-color: var(--color-draft-border);
 }
 
 .ui-att-badge--unmarked {
@@ -62,10 +69,10 @@
 }
 
 .ui-att-badge--conflict {
-  box-shadow: 0 0 0 1px #d97706;
+  box-shadow: 0 0 0 1px var(--color-warning);
 }
 
 .ui-att-badge__conflict {
   font-weight: 800;
-  color: #b45309;
+  color: var(--color-warning-text);
 }

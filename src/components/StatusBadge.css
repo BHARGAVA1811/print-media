@@ -43,7 +43,7 @@
 }
 
 .ui-badge--neutral {
-  background-color: var(--color-bg-subtle);
-  border-color: var(--color-border-light);
-  color: var(--color-text-secondary);
+  background-color: var(--color-draft-bg);
+  border-color: var(--color-draft-border);
+  color: var(--color-draft-text);
 }

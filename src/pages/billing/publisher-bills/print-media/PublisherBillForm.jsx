@@ -131,7 +131,7 @@ export function PublisherBillForm() {
           accountService.getSupplierAccounts({ companyId, mediaType: 'Print Media' }),
           accountService.getAll({ companyId, accountCategory: 'Client', status: 'Active' }),
           publicationService.getAll({ companyId, mediaType: 'Print Media' }),
-          editionService.getAll({ companyId }),
+          editionService.getAll({ companyId, mediaType: 'Print Media' }),
           releaseOrderService.getReleaseOrders({ companyId, financialYearId, mediaType: 'Print' }),
         ]);
         if (!active) return;

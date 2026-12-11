@@ -12,7 +12,7 @@
   backdrop-filter: blur(6px);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.08);
+  box-shadow: 0 -4px 16px rgba(37, 22, 56, 0.08);
 }
 
 .ui-sb-form-actions__left,
@@ -26,8 +26,8 @@
 .ui-sb-dirty-pill {
   padding: 3px 8px;
   border-radius: 999px;
-  background: #fef3c7;
-  color: #92400e;
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
   font-size: 11px;
   font-weight: 600;
 }

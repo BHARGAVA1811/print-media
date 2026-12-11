@@ -2,7 +2,7 @@
   position: fixed;
   inset: 0;
   z-index: var(--z-modal);
-  background-color: rgba(15, 23, 42, 0.55);
+  background-color: rgba(37, 22, 56, 0.56);
   backdrop-filter: blur(2px);
   display: flex;
   align-items: center;
@@ -18,7 +18,7 @@
   background-color: var(--color-bg-surface);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
-  border: 1px solid var(--color-border-light);
+  border: 1px solid var(--color-border);
   overflow: hidden;
 }
 
@@ -32,6 +32,10 @@
 
 .ui-modal--lg {
   max-width: 820px;
+}
+
+.ui-modal--xl {
+  max-width: 1140px;
 }
 
 .ui-modal__header {
@@ -66,8 +70,8 @@
 }
 
 .ui-modal__close:hover {
-  background-color: var(--color-bg-muted);
-  color: var(--color-text-primary);
+  background-color: var(--color-bg-hover);
+  color: var(--color-primary-hover);
 }
 
 .ui-modal__body {

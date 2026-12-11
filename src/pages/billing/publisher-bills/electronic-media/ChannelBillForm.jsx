@@ -134,7 +134,7 @@ export function ChannelBillForm() {
           accountService.getSupplierAccounts({ companyId, mediaType: 'Electronic Media' }),
           accountService.getAll({ companyId, accountCategory: 'Client', status: 'Active' }),
           publicationService.getAll({ companyId, mediaType: 'Electronic Media' }),
-          editionService.getAll({ companyId }),
+          editionService.getAll({ companyId, mediaType: 'Electronic Media' }),
           releaseOrderService.getReleaseOrders({ companyId, financialYearId, mediaType: 'Electronic' }),
         ]);
         if (!active) return;

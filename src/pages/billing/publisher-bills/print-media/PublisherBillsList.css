@@ -38,15 +38,15 @@
 }
 
 .screen-pb-list__card.is-ok strong {
-  color: #047857;
+  color: var(--color-success-text);
 }
 
 .screen-pb-list__card.is-warn strong {
-  color: #b45309;
+  color: var(--color-warning-text);
 }
 
 .screen-pb-list__card.is-danger strong {
-  color: #b91c1c;
+  color: var(--color-danger-text);
 }
 
 .screen-pb-list__filters {
@@ -140,10 +140,18 @@
 }
 
 .screen-pb-list__table th {
-  background: #f8fafc;
-  color: var(--color-text-secondary);
+  background: var(--table-header-bg);
+  color: var(--table-header-text);
   font-weight: 600;
   white-space: nowrap;
+}
+
+.screen-pb-list__table tbody tr:nth-child(even) {
+  background: var(--table-row-alt);
+}
+
+.screen-pb-list__table tbody tr:hover {
+  background: var(--table-row-hover);
 }
 
 .screen-pb-list__sort {
@@ -198,9 +206,14 @@
   height: 28px;
   border: 1px solid var(--color-border);
   border-radius: 6px;
-  background: #ffffff;
-  color: var(--color-text-secondary);
+  background: var(--color-bg-surface);
+  color: var(--color-primary-hover);
   cursor: pointer;
+}
+
+.screen-pb-list__ibtn:hover {
+  background: var(--color-bg-hover);
+  color: var(--color-primary-active);
 }
 
 .screen-pb-list__menu-wrap {
@@ -212,10 +225,10 @@
   right: 0;
   top: 32px;
   min-width: 185px;
-  background: #ffffff;
+  background: var(--color-bg-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14);
+  box-shadow: var(--shadow-lg);
   z-index: 30;
   padding: 4px;
   display: flex;
@@ -237,11 +250,11 @@
 }
 
 .screen-pb-list__menu button:hover {
-  background: #f1f5f9;
+  background: var(--color-bg-hover);
 }
 
 .screen-pb-list__menu button.is-danger {
-  color: #b91c1c;
+  color: var(--color-danger-text);
 }
 
 .screen-pb-list__state,

@@ -10,15 +10,15 @@
 }
 
 .ui-ro-badge.is-muted {
-  background-color: var(--color-bg-subtle);
-  color: var(--color-text-secondary);
-  border-color: var(--color-border-default);
+  background-color: var(--color-draft-bg);
+  color: var(--color-draft-text);
+  border-color: var(--color-draft-border);
 }
 
 .ui-ro-badge.is-info {
-  background-color: var(--color-primary-50);
-  color: var(--color-primary-700);
-  border-color: var(--color-primary-200);
+  background-color: var(--color-info-bg);
+  color: var(--color-info-text);
+  border-color: var(--color-info-border);
 }
 
 .ui-ro-badge.is-warn,
@@ -41,7 +41,7 @@
 }
 
 .ui-ro-badge.is-purple {
-  background-color: #f5f3ff;
-  color: #6d28d9;
-  border-color: #ddd6fe;
+  background-color: var(--color-primary-light);
+  color: var(--color-primary-active);
+  border-color: var(--color-border-strong);
 }

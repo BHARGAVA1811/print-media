@@ -17,21 +17,21 @@
 }
 
 .ui-acc-status--success {
-  background: rgba(16, 185, 129, 0.14);
-  color: #047857;
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
 }
 
 .ui-acc-status--warning {
-  background: rgba(245, 158, 11, 0.16);
-  color: #b45309;
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
 }
 
 .ui-acc-status--danger {
-  background: rgba(239, 68, 68, 0.14);
-  color: #b91c1c;
+  background: var(--color-danger-bg);
+  color: var(--color-danger-text);
 }
 
 .ui-acc-status--neutral {
-  background: var(--color-bg-subtle);
-  color: var(--color-text-secondary);
+  background: var(--color-draft-bg);
+  color: var(--color-draft-text);
 }

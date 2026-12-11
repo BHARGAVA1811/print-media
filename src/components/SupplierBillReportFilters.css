@@ -35,9 +35,9 @@
   border-radius: 6px;
   font-size: 11px;
   font-weight: 600;
-  background: #f1f5f9;
-  color: #475569;
-  border: 1px solid #cbd5e1;
+  background: var(--color-primary-subtle);
+  color: var(--color-text-label);
+  border: 1px solid var(--color-border);
 }
 
 .ui-sb-rep-filters__sub {

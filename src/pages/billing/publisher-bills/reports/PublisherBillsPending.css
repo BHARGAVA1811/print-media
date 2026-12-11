@@ -17,7 +17,7 @@
 }
 
 .screen-pbp__field > span em {
-  color: #dc2626;
+  color: var(--color-danger);
   font-style: normal;
 }
 
@@ -84,8 +84,8 @@
 }
 
 .screen-pbp__table th {
-  background: #f8fafc;
-  color: var(--color-text-secondary);
+  background: var(--table-header-bg);
+  color: var(--table-header-text);
   font-weight: 600;
 }
 
@@ -117,15 +117,15 @@
   height: 28px;
   border: 1px solid var(--color-border);
   border-radius: 6px;
-  background: #ffffff;
-  color: var(--color-text-secondary);
+  background: var(--color-bg-surface);
+  color: var(--color-primary-hover);
   cursor: pointer;
 }
 
 .screen-pbp__ibtn.is-primary {
-  border-color: #ddd6fe;
-  background: #f5f3ff;
-  color: #5b21b6;
+  border-color: var(--color-border-strong);
+  background: var(--color-primary-light);
+  color: var(--color-primary-active);
 }
 
 .screen-pbp__state {

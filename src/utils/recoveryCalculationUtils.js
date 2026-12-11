@@ -13,8 +13,8 @@ import { fromPaise, roundCurrency, toPaise, toSafeNumber } from './clientBillCal
 import { diffDays } from './financialUtils.js';
 
 export const RECOVERY_AGEING_BUCKETS = [
-  { key: 'not_due', label: 'Not Due / Due Today', shortLabel: 'Not Due', color: '#16A34A', tone: 'success' },
-  { key: '1_30', label: '1–30 Days', shortLabel: '1–30d', color: '#2563EB', tone: 'info' },
+  { key: 'not_due', label: 'Not Due / Due Today', shortLabel: 'Not Due', color: '#047857', tone: 'success' },
+  { key: '1_30', label: '1–30 Days', shortLabel: '1–30d', color: '#7C3AED', tone: 'info' },
   { key: '31_60', label: '31–60 Days', shortLabel: '31–60d', color: '#D97706', tone: 'warning' },
   { key: '61_90', label: '61–90 Days', shortLabel: '61–90d', color: '#EA580C', tone: 'orange' },
   { key: 'above_90', label: 'Above 90 Days', shortLabel: '90+d', color: '#DC2626', tone: 'danger' },
@@ -341,8 +341,8 @@ export function calculateAgeingBuckets(
 ) {
   const bucketLabels = ranges
     ? [
-        { key: 'not_due', label: 'Not Due / Due Today', shortLabel: 'Not Due', color: '#16A34A', tone: 'success' },
-        { key: '1_30', label: `1–${ranges.d1End} Days`, shortLabel: `1–${ranges.d1End}d`, color: '#2563EB', tone: 'info' },
+        { key: 'not_due', label: 'Not Due / Due Today', shortLabel: 'Not Due', color: '#047857', tone: 'success' },
+        { key: '1_30', label: `1–${ranges.d1End} Days`, shortLabel: `1–${ranges.d1End}d`, color: '#7C3AED', tone: 'info' },
         { key: '31_60', label: `${ranges.d1End + 1}–${ranges.d2End} Days`, shortLabel: `${ranges.d1End + 1}–${ranges.d2End}d`, color: '#D97706', tone: 'warning' },
         { key: '61_90', label: `${ranges.d2End + 1}–${ranges.d3End} Days`, shortLabel: `${ranges.d2End + 1}–${ranges.d3End}d`, color: '#EA580C', tone: 'orange' },
         { key: 'above_90', label: `Above ${ranges.d3End} Days`, shortLabel: `${ranges.d3End}+d`, color: '#DC2626', tone: 'danger' },

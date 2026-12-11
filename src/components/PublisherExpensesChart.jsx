@@ -80,11 +80,11 @@ export function PublisherExpensesChart({
           <div className="ui-pub-chart__box">
             <ResponsiveContainer width="100%" height={235}>
               <BarChart data={series} margin={{ top: 8, right: 12, left: 4, bottom: 4 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                <XAxis dataKey="period" tick={{ fontSize: 12, fill: '#64748B' }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#EEE7F7" vertical={false} />
+                <XAxis dataKey="period" tick={{ fontSize: 12, fill: '#756582' }} />
                 <YAxis
                   tickFormatter={(v) => (v >= 100000 ? `₹${(v / 100000).toFixed(1)}L` : `₹${v}`)}
-                  tick={{ fontSize: 11, fill: '#64748B' }}
+                  tick={{ fontSize: 11, fill: '#756582' }}
                   width={58}
                 />
                 <Tooltip content={<CustomTooltip />} />
@@ -92,14 +92,14 @@ export function PublisherExpensesChart({
                 <Bar
                   dataKey="printExpense"
                   name="Print Publishers"
-                  fill="#2563EB"
+                  fill="#7C3AED"
                   radius={[4, 4, 0, 0]}
                   maxBarSize={26}
                 />
                 <Bar
                   dataKey="electronicExpense"
                   name="Electronic Channels"
-                  fill="#0D9488"
+                  fill="#B794F6"
                   radius={[4, 4, 0, 0]}
                   maxBarSize={26}
                 />

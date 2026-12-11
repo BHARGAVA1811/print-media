@@ -18,7 +18,7 @@
   gap: 4px;
   font-size: var(--text-xs);
   font-weight: var(--font-semibold);
-  color: var(--color-text-secondary);
+  color: var(--color-text-label);
 }
 
 .ui-select__add-new {
@@ -27,7 +27,7 @@
   gap: 3px;
   font-size: 11px;
   font-weight: var(--font-semibold);
-  color: var(--color-primary);
+  color: var(--color-text-link);
 }
 
 .ui-select__add-new:hover {
@@ -75,7 +75,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--color-text-primary);
+  color: var(--color-text-body);
 }
 
 .ui-select__value--placeholder {
@@ -109,7 +109,7 @@
   right: 0;
   z-index: var(--z-dropdown);
   background-color: var(--color-bg-surface);
-  border: 1px solid var(--color-border-light);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-lg);
   overflow: hidden;
@@ -147,6 +147,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--space-3);
   width: 100%;
   padding: var(--space-2) var(--space-3);
   font-size: var(--text-sm);
@@ -156,16 +157,18 @@
 }
 
 .ui-select__option:hover {
-  background-color: var(--color-bg-subtle);
+  background-color: var(--color-bg-hover);
 }
 
 .ui-select__option--selected {
-  background-color: var(--color-primary-50);
-  color: var(--color-primary-700);
-  font-weight: var(--font-medium);
+  background-color: var(--color-bg-selected);
+  color: var(--color-primary-active);
+  font-weight: var(--font-semibold);
 }
 
 .ui-select__option-meta {
+  flex-shrink: 0;
+  white-space: nowrap;
   font-size: var(--text-xs);
   color: var(--color-text-muted);
 }

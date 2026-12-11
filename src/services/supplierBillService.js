@@ -76,7 +76,13 @@ export function enrichSupplierBill(bill, db) {
   const allocations = db.paymentAllocations || [];
   const pay = deriveSupplierBillPaymentSummary(bill, allocations);
 
-  const entries = (bill.entries || []).map((e) => normalizeSupplierBillEntry(e));
+  const entries = (bill.entries || []).map((e) => {
+    const norm = normalizeSupplierBillEntry(e);
+    return {
+      ...norm,
+      clientName: norm.clientName || clientMap[norm.clientId]?.name || norm.clientId || '—',
+    };
+  });
   const distinctRoNumbers = Array.from(
     new Set(entries.map((e) => e.releaseOrderNumber).filter(Boolean))
   );

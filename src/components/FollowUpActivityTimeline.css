@@ -35,28 +35,28 @@
 }
 
 .ui-rec-timeline__marker.is-info {
-  background: #dbeafe;
-  color: #1d4ed8;
+  background: var(--color-info-bg);
+  color: var(--color-info-text);
 }
 
 .ui-rec-timeline__marker.is-warning {
-  background: #fef3c7;
-  color: #b45309;
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
 }
 
 .ui-rec-timeline__marker.is-success {
-  background: #dcfce7;
-  color: #15803d;
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
 }
 
 .ui-rec-timeline__marker.is-danger {
-  background: #fee2e2;
-  color: #dc2626;
+  background: var(--color-danger-bg);
+  color: var(--color-danger-text);
 }
 
 .ui-rec-timeline__marker.is-neutral {
-  background: #f1f5f9;
-  color: #475569;
+  background: var(--color-draft-bg);
+  color: var(--color-draft-text);
 }
 
 .ui-rec-timeline__content {

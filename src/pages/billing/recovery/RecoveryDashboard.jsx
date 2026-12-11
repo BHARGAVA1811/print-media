@@ -332,22 +332,22 @@ export function RecoveryDashboard() {
                   layout="vertical"
                   margin={{ top: 6, right: 16, left: 6, bottom: 4 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" horizontal={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#EEE7F7" horizontal={false} />
                   <XAxis
                     type="number"
                     tickFormatter={(v) =>
                       v >= 100000 ? `₹${(v / 100000).toFixed(1)}L` : `₹${Math.round(v / 1000)}k`
                     }
-                    tick={{ fontSize: 11, fill: '#64748B' }}
+                    tick={{ fontSize: 11, fill: '#756582' }}
                   />
                   <YAxis
                     type="category"
                     dataKey="clientName"
                     width={132}
-                    tick={{ fontSize: 11, fill: '#0F172A' }}
+                    tick={{ fontSize: 11, fill: '#251638' }}
                   />
                   <Tooltip content={<TopClientsTooltip />} />
-                  <Bar dataKey="outstandingAmount" fill="#2563EB" radius={[0, 4, 4, 0]} maxBarSize={20} />
+                  <Bar dataKey="outstandingAmount" fill="#7C3AED" radius={[0, 4, 4, 0]} maxBarSize={20} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -380,9 +380,9 @@ export function RecoveryDashboard() {
             <div className="screen-rec-dash__fu-wrap">
               <ResponsiveContainer width="100%" height={180}>
                 <BarChart data={data?.followUpSummary || []} margin={{ top: 8, right: 10, left: -16, bottom: 4 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#0F172A' }} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748B' }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#EEE7F7" vertical={false} />
+                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#251638' }} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#756582' }} />
                   <Tooltip />
                   <Bar dataKey="count" radius={[4, 4, 0, 0]} maxBarSize={36}>
                     {(data?.followUpSummary || []).map((entry) => (

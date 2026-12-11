@@ -7,10 +7,10 @@
 .ui-sro-modal__banner {
   padding: 10px 12px;
   border-radius: var(--radius-sm);
-  background: #f5f3ff;
-  border: 1px solid #ddd6fe;
+  background: var(--color-primary-subtle);
+  border: 1px solid var(--color-border-strong);
   font-size: 12.5px;
-  color: #4c1d95;
+  color: var(--color-primary-active);
 }
 
 .ui-sro-modal__filters {
@@ -59,14 +59,14 @@
 .ui-sro-modal__table th {
   position: sticky;
   top: 0;
-  background: #f8fafc;
-  color: var(--color-text-secondary);
+  background: var(--table-header-bg);
+  color: var(--table-header-text);
   font-weight: 600;
   z-index: 1;
 }
 
 .ui-sro-modal__table tr.is-selected {
-  background: #eff6ff;
+  background: var(--color-bg-selected);
 }
 
 .ui-sro-modal__table .is-num {
@@ -99,7 +99,7 @@
   padding: 5px 10px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
-  background: #f8fafc;
+  background: var(--color-bg-subtle);
   cursor: pointer;
   font-size: 12px;
   font-weight: 600;

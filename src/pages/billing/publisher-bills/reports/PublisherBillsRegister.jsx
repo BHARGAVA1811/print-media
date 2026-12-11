@@ -72,7 +72,7 @@ export function PublisherBillsRegister() {
     let active = true;
     if (!companyId) return undefined;
     Promise.all([
-      locationService.getAll('states'),
+      locationService.getStates(),
       accountService.getSupplierAccounts({ companyId, mediaType: 'Print Media', includeInactive: true }),
       accountService.getAll({ companyId, accountCategory: 'Client', status: 'all' }),
     ]).then(([st, s, c]) => {

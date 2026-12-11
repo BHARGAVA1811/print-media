@@ -105,19 +105,19 @@ export function AgeingDistributionChart({
                   layout="vertical"
                   margin={{ top: 4, right: 16, left: 6, bottom: 4 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" horizontal={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#EEE7F7" horizontal={false} />
                   <XAxis
                     type="number"
                     tickFormatter={(v) =>
                       v >= 100000 ? `₹${(v / 100000).toFixed(1)}L` : `₹${Math.round(v / 1000)}k`
                     }
-                    tick={{ fontSize: 11, fill: '#64748B' }}
+                    tick={{ fontSize: 11, fill: '#756582' }}
                   />
                   <YAxis
                     type="category"
                     dataKey="label"
                     width={140}
-                    tick={{ fontSize: 11, fill: '#0F172A' }}
+                    tick={{ fontSize: 11, fill: '#251638' }}
                   />
                   <Tooltip content={<CustomTooltip />} />
                   <Bar dataKey="amount" radius={[0, 4, 4, 0]} maxBarSize={20}>

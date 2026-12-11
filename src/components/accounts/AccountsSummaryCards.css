@@ -36,27 +36,27 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--color-bg-subtle);
+  background: var(--color-primary-light);
   color: var(--color-primary);
 }
 
 .ui-acc-kpi-card--success .ui-acc-kpi-card__icon {
-  background: rgba(16, 185, 129, 0.14);
-  color: #047857;
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
 }
 
 .ui-acc-kpi-card--warning .ui-acc-kpi-card__icon {
-  background: rgba(245, 158, 11, 0.16);
-  color: #b45309;
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
 }
 
 .ui-acc-kpi-card--danger .ui-acc-kpi-card__icon {
-  background: rgba(239, 68, 68, 0.14);
-  color: #b91c1c;
+  background: var(--color-danger-bg);
+  color: var(--color-danger-text);
 }
 
 .ui-acc-kpi-card--info .ui-acc-kpi-card__icon {
-  background: rgba(37, 99, 235, 0.12);
+  background: var(--color-primary-light);
   color: var(--color-primary);
 }
 

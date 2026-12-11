@@ -154,7 +154,7 @@
 .screen-print-diary__tab.is-active {
   background-color: var(--color-primary);
   border-color: var(--color-primary);
-  color: #ffffff;
+  color: var(--color-text-inverse);
 }
 
 .screen-print-diary__table-card {
