@@ -16,14 +16,12 @@ const lazyPage = (importer, exportName) =>
 
 const Dashboard = lazyPage(() => import('../pages/dashboard/Dashboard'), 'Dashboard');
 const Favorites = lazyPage(() => import('../pages/favorites/Favorites'), 'Favorites');
-const OrderFormsHubPage = lazyPage(() => import('../pages/billing/order-forms/OrderFormsHubPage'), 'OrderFormsHubPage');
 const PrintOrdersList = lazyPage(() => import('../pages/billing/order-forms/print-media/PrintOrdersList'), 'PrintOrdersList');
 const PrintOrderForm = lazyPage(() => import('../pages/billing/order-forms/print-media/PrintOrderForm'), 'PrintOrderForm');
 const PrintOrderDetails = lazyPage(() => import('../pages/billing/order-forms/print-media/PrintOrderDetails'), 'PrintOrderDetails');
 const ElectronicOrdersList = lazyPage(() => import('../pages/billing/order-forms/electronic-media/ElectronicOrdersList'), 'ElectronicOrdersList');
 const ElectronicOrderForm = lazyPage(() => import('../pages/billing/order-forms/electronic-media/ElectronicOrderForm'), 'ElectronicOrderForm');
 const ElectronicOrderDetails = lazyPage(() => import('../pages/billing/order-forms/electronic-media/ElectronicOrderDetails'), 'ElectronicOrderDetails');
-const ReleaseOrdersHubPage = lazyPage(() => import('../pages/billing/release-orders/ReleaseOrdersHubPage'), 'ReleaseOrdersHubPage');
 const PrintROList = lazyPage(() => import('../pages/billing/release-orders/print-media/PrintROList'), 'PrintROList');
 const PrintROForm = lazyPage(() => import('../pages/billing/release-orders/print-media/PrintROForm'), 'PrintROForm');
 const PrintRODetails = lazyPage(() => import('../pages/billing/release-orders/print-media/PrintRODetails'), 'PrintRODetails');
@@ -35,7 +33,6 @@ const ElectronicMediaDiary = lazyPage(() => import('../pages/billing/release-ord
 const PrintRODiaryReport = lazyPage(() => import('../pages/billing/release-orders/reports/PrintRODiaryReport'), 'PrintRODiaryReport');
 const ElectronicRODiaryReport = lazyPage(() => import('../pages/billing/release-orders/reports/ElectronicRODiaryReport'), 'ElectronicRODiaryReport');
 const ElectronicRORegister = lazyPage(() => import('../pages/billing/release-orders/reports/ElectronicRORegister'), 'ElectronicRORegister');
-const ClientBillsHubPage = lazyPage(() => import('../pages/billing/client-bills/ClientBillsHubPage'), 'ClientBillsHubPage');
 const PrintClientBillsList = lazyPage(() => import('../pages/billing/client-bills/print-media/PrintClientBillsList'), 'PrintClientBillsList');
 const PrintClientBillForm = lazyPage(() => import('../pages/billing/client-bills/print-media/PrintClientBillForm'), 'PrintClientBillForm');
 const PrintClientBillDetails = lazyPage(() => import('../pages/billing/client-bills/print-media/PrintClientBillDetails'), 'PrintClientBillDetails');
@@ -45,7 +42,6 @@ const ElectronicClientBillDetails = lazyPage(() => import('../pages/billing/clie
 const PrintBillsForClient = lazyPage(() => import('../pages/billing/client-bills/reports/PrintBillsForClient'), 'PrintBillsForClient');
 const PrintClientBillsPending = lazyPage(() => import('../pages/billing/client-bills/reports/PrintClientBillsPending'), 'PrintClientBillsPending');
 const ElectronicClientBillsPending = lazyPage(() => import('../pages/billing/client-bills/reports/ElectronicClientBillsPending'), 'ElectronicClientBillsPending');
-const PublisherBillsHubPage = lazyPage(() => import('../pages/billing/publisher-bills/PublisherBillsHubPage'), 'PublisherBillsHubPage');
 const PublisherBillsList = lazyPage(() => import('../pages/billing/publisher-bills/print-media/PublisherBillsList'), 'PublisherBillsList');
 const PublisherBillForm = lazyPage(() => import('../pages/billing/publisher-bills/print-media/PublisherBillForm'), 'PublisherBillForm');
 const PublisherBillDetails = lazyPage(() => import('../pages/billing/publisher-bills/print-media/PublisherBillDetails'), 'PublisherBillDetails');
@@ -64,7 +60,6 @@ const InvoiceAgeingReport = lazyPage(() => import('../pages/billing/recovery/Inv
 const CollectionFollowUps = lazyPage(() => import('../pages/billing/recovery/CollectionFollowUps'), 'CollectionFollowUps');
 const CollectionFollowUpDetails = lazyPage(() => import('../pages/billing/recovery/CollectionFollowUpDetails'), 'CollectionFollowUpDetails');
 const CollectionHistory = lazyPage(() => import('../pages/billing/recovery/CollectionHistory'), 'CollectionHistory');
-const BillingMastersHubPage = lazyPage(() => import('../pages/billing/masters/BillingMastersHubPage'), 'BillingMastersHubPage');
 const PublicationChannelList = lazyPage(() => import('../pages/billing/masters/publications/PublicationChannelList'), 'PublicationChannelList');
 const PublicationChannelForm = lazyPage(() => import('../pages/billing/masters/publications/PublicationChannelForm'), 'PublicationChannelForm');
 const PositionsList = lazyPage(() => import('../pages/billing/masters/positions/PositionsList'), 'PositionsList');
@@ -100,7 +95,6 @@ const PayslipList = lazyPage(() => import('../pages/payroll/payslips/PayslipList
 const PayslipDetails = lazyPage(() => import('../pages/payroll/payslips/PayslipDetails'), 'PayslipDetails');
 const PayrollReports = lazyPage(() => import('../pages/payroll/reports/PayrollReports'), 'PayrollReports');
 const AccountsDashboard = lazyPage(() => import('../pages/accounts/dashboard/AccountsDashboard'), 'AccountsDashboard');
-const VouchersDashboard = lazyPage(() => import('../pages/accounts/vouchers/VouchersDashboard'), 'VouchersDashboard');
 const VoucherList = lazyPage(() => import('../pages/accounts/vouchers/VoucherList'), 'VoucherList');
 const VoucherDetails = lazyPage(() => import('../pages/accounts/vouchers/VoucherDetails'), 'VoucherDetails');
 const CashReceiptList = lazyPage(() => import('../pages/accounts/vouchers/cash-receipts/CashReceiptList'), 'CashReceiptList');
@@ -111,7 +105,6 @@ const CashPaymentList = lazyPage(() => import('../pages/accounts/vouchers/cash-p
 const CashPaymentForm = lazyPage(() => import('../pages/accounts/vouchers/cash-payments/CashPaymentForm'), 'CashPaymentForm');
 const BankPaymentList = lazyPage(() => import('../pages/accounts/vouchers/bank-payments/BankPaymentList'), 'BankPaymentList');
 const BankPaymentForm = lazyPage(() => import('../pages/accounts/vouchers/bank-payments/BankPaymentForm'), 'BankPaymentForm');
-const FinancialReportsDashboard = lazyPage(() => import('../pages/accounts/financial-reports/FinancialReportsDashboard'), 'FinancialReportsDashboard');
 const BankBook = lazyPage(() => import('../pages/accounts/financial-reports/BankBook'), 'BankBook');
 const CashBook = lazyPage(() => import('../pages/accounts/financial-reports/CashBook'), 'CashBook');
 const DayBook = lazyPage(() => import('../pages/accounts/financial-reports/DayBook'), 'DayBook');
@@ -119,10 +112,8 @@ const TrialBalance = lazyPage(() => import('../pages/accounts/financial-reports/
 const ProfitAndLoss = lazyPage(() => import('../pages/accounts/financial-reports/ProfitAndLoss'), 'ProfitAndLoss');
 const BalanceSheet = lazyPage(() => import('../pages/accounts/financial-reports/BalanceSheet'), 'BalanceSheet');
 const BankReconciliation = lazyPage(() => import('../pages/accounts/financial-reports/BankReconciliation'), 'BankReconciliation');
-const LedgersDashboard = lazyPage(() => import('../pages/accounts/ledgers/LedgersDashboard'), 'LedgersDashboard');
 const AccountsLedger = lazyPage(() => import('../pages/accounts/ledgers/AccountsLedger'), 'AccountsLedger');
 const GroupAccountsLedger = lazyPage(() => import('../pages/accounts/ledgers/GroupAccountsLedger'), 'GroupAccountsLedger');
-const RegistersDashboard = lazyPage(() => import('../pages/accounts/registers/RegistersDashboard'), 'RegistersDashboard');
 const GSTRegisterPrintMedia = lazyPage(() => import('../pages/accounts/registers/GSTRegisterPrintMedia'), 'GSTRegisterPrintMedia');
 const GSTRegisterElectronicMedia = lazyPage(() => import('../pages/accounts/registers/GSTRegisterElectronicMedia'), 'GSTRegisterElectronicMedia');
 const AccountsMastersDashboard = lazyPage(() => import('../pages/accounts/masters/AccountsMastersDashboard'), 'AccountsMastersDashboard');
@@ -133,7 +124,6 @@ const AccountForm = lazyPage(() => import('../pages/accounts/masters/accounts/Ac
 const AccountDetails = lazyPage(() => import('../pages/accounts/masters/accounts/AccountDetails'), 'AccountDetails');
 const GSTINUpdation = lazyPage(() => import('../pages/accounts/masters/gstin-updation/GSTINUpdation'), 'GSTINUpdation');
 const GSTINUpdateHistory = lazyPage(() => import('../pages/accounts/masters/gstin-updation/GSTINUpdateHistory'), 'GSTINUpdateHistory');
-const PlacesHubPage = lazyPage(() => import('../pages/admin/places/PlacesHubPage'), 'PlacesHubPage');
 const CountriesList = lazyPage(() => import('../pages/admin/places/countries/CountriesList'), 'CountriesList');
 const CountryForm = lazyPage(() => import('../pages/admin/places/countries/CountryForm'), 'CountryForm');
 const StatesList = lazyPage(() => import('../pages/admin/places/states/StatesList'), 'StatesList');
@@ -208,11 +198,11 @@ export function AppRouter() {
             <Route path="/favorites" element={<Favorites />} />
 
             {/* Module Default Redirects */}
-            <Route path="/billing" element={<Navigate to="/billing/order-forms" replace />} />
+            <Route path="/billing" element={<Navigate to="/billing/order-forms/print" replace />} />
             <Route path="/accounts" element={<AccountsDashboard />} />
-            <Route path="/admin" element={<Navigate to="/admin/places" replace />} />
+            <Route path="/admin" element={<Navigate to="/admin/places/countries" replace />} />
 
-            <Route path="/billing/order-forms" element={<OrderFormsHubPage />} />
+            <Route path="/billing/order-forms" element={<Navigate to="/billing/order-forms/print" replace />} />
             <Route path="/billing/order-forms/print" element={<PrintOrdersList />} />
             <Route path="/billing/order-forms/print/create" element={<PrintOrderForm />} />
             <Route path="/billing/order-forms/print/:id" element={<PrintOrderDetails />} />
@@ -225,7 +215,7 @@ export function AppRouter() {
             <Route path="/billing/order-forms/print-media/create" element={<Navigate to="/billing/order-forms/print/create" replace />} />
             <Route path="/billing/order-forms/electronic-media" element={<Navigate to="/billing/order-forms/electronic" replace />} />
             <Route path="/billing/order-forms/electronic-media/create" element={<Navigate to="/billing/order-forms/electronic/create" replace />} />
-            <Route path="/billing/release-orders" element={<ReleaseOrdersHubPage />} />
+            <Route path="/billing/release-orders" element={<Navigate to="/billing/release-orders/print" replace />} />
             <Route path="/billing/release-orders/print" element={<PrintROList />} />
             <Route path="/billing/release-orders/print/create" element={<PrintROForm />} />
             <Route path="/billing/release-orders/print/:id" element={<PrintRODetails />} />
@@ -249,7 +239,7 @@ export function AppRouter() {
             <Route path="/billing/release-orders/reports/print-ro-diary" element={<Navigate to="/billing/release-orders/print-ro-diary" replace />} />
             <Route path="/billing/release-orders/reports/electronic-ro-diary" element={<Navigate to="/billing/release-orders/electronic-ro-diary" replace />} />
             <Route path="/billing/release-orders/reports/electronic-ro-register" element={<Navigate to="/billing/release-orders/electronic-register" replace />} />
-            <Route path="/billing/client-bills" element={<ClientBillsHubPage />} />
+            <Route path="/billing/client-bills" element={<Navigate to="/billing/client-bills/print" replace />} />
             <Route path="/billing/client-bills/print" element={<PrintClientBillsList />} />
             <Route path="/billing/client-bills/print/create" element={<PrintClientBillForm />} />
             <Route path="/billing/client-bills/print/:id" element={<PrintClientBillDetails />} />
@@ -269,7 +259,7 @@ export function AppRouter() {
             <Route path="/billing/client-bills/reports/print-bills-for-client" element={<Navigate to="/billing/client-bills/print-bills-for-client" replace />} />
             <Route path="/billing/client-bills/reports/print-bills-pending" element={<Navigate to="/billing/client-bills/print-pending" replace />} />
             <Route path="/billing/client-bills/reports/electronic-bills-pending" element={<Navigate to="/billing/client-bills/electronic-pending" replace />} />
-            <Route path="/billing/publisher-bills" element={<PublisherBillsHubPage />} />
+            <Route path="/billing/publisher-bills" element={<Navigate to="/billing/publisher-bills/print" replace />} />
             <Route path="/billing/publisher-bills/print" element={<PublisherBillsList />} />
             <Route path="/billing/publisher-bills/print/create" element={<PublisherBillForm />} />
             <Route path="/billing/publisher-bills/print/:id" element={<PublisherBillDetails />} />
@@ -291,7 +281,7 @@ export function AppRouter() {
             <Route path="/billing/publisher-bills/reports/publisher-bills-register" element={<Navigate to="/billing/publisher-bills/print-register" replace />} />
             <Route path="/billing/publisher-bills/reports/channel-bills-pending" element={<Navigate to="/billing/publisher-bills/channel-pending" replace />} />
             <Route path="/billing/publisher-bills/reports/channel-bills-register" element={<Navigate to="/billing/publisher-bills/channel-register" replace />} />
-            <Route path="/billing/recovery" element={<RecoveryDashboard />} />
+            <Route path="/billing/recovery" element={<Navigate to="/billing/recovery/dashboard" replace />} />
             <Route path="/billing/recovery/dashboard" element={<RecoveryDashboard />} />
             <Route path="/billing/recovery/outstanding-statement" element={<OutstandingStatement />} />
             <Route path="/billing/recovery/clients" element={<ClientOutstandingList />} />
@@ -300,7 +290,7 @@ export function AppRouter() {
             <Route path="/billing/recovery/follow-ups" element={<CollectionFollowUps />} />
             <Route path="/billing/recovery/follow-ups/:id" element={<CollectionFollowUpDetails />} />
             <Route path="/billing/recovery/collection-history" element={<CollectionHistory />} />
-            <Route path="/billing/masters" element={<BillingMastersHubPage />} />
+            <Route path="/billing/masters" element={<Navigate to="/billing/masters/publications" replace />} />
             <Route path="/billing/masters/publications" element={<PublicationChannelList />} />
             <Route path="/billing/masters/publications/new" element={<PublicationChannelForm mode="create" />} />
             <Route path="/billing/masters/publications/:id" element={<PublicationChannelForm mode="view" />} />
@@ -322,7 +312,7 @@ export function AppRouter() {
             <Route path="/payroll/employees/new" element={<EmployeeForm />} />
             <Route path="/payroll/employees/:id" element={<EmployeeDetails />} />
             <Route path="/payroll/employees/:id/edit" element={<EmployeeForm />} />
-            <Route path="/payroll/attendance" element={<DailyAttendance />} />
+            <Route path="/payroll/attendance" element={<Navigate to="/payroll/attendance/daily" replace />} />
             <Route path="/payroll/attendance/daily" element={<DailyAttendance />} />
             <Route path="/payroll/attendance/monthly" element={<MonthlyAttendance />} />
             <Route path="/payroll/attendance/report" element={<AttendanceReport />} />
@@ -354,7 +344,7 @@ export function AppRouter() {
             <Route path="/payroll/salary/payslips" element={<Navigate to="/payroll/payslips" replace />} />
             <Route path="/payroll/payslips/:id" element={<PayslipDetails />} />
             <Route path="/payroll/reports" element={<PayrollReports />} />
-            <Route path="/accounts/vouchers" element={<VouchersDashboard />} />
+            <Route path="/accounts/vouchers" element={<Navigate to="/accounts/vouchers/all" replace />} />
             <Route path="/accounts/vouchers/all" element={<VoucherList />} />
             <Route path="/accounts/vouchers/cash-receipts" element={<CashReceiptList />} />
             <Route path="/accounts/vouchers/cash-receipts/create" element={<CashReceiptForm />} />
@@ -370,8 +360,8 @@ export function AppRouter() {
             <Route path="/accounts/vouchers/bank-payments/:id/edit" element={<BankPaymentForm />} />
             <Route path="/accounts/vouchers/:id" element={<VoucherDetails />} />
 
-            <Route path="/accounts/financial-reports" element={<FinancialReportsDashboard />} />
-            <Route path="/accounts/reports" element={<FinancialReportsDashboard />} />
+            <Route path="/accounts/financial-reports" element={<Navigate to="/accounts/reports/bank-book" replace />} />
+            <Route path="/accounts/reports" element={<Navigate to="/accounts/reports/bank-book" replace />} />
             <Route path="/accounts/financial-reports/bank-book" element={<BankBook />} />
             <Route path="/accounts/reports/bank-book" element={<BankBook />} />
             <Route path="/accounts/reports/cash-book" element={<CashBook />} />
@@ -381,11 +371,11 @@ export function AppRouter() {
             <Route path="/accounts/reports/balance-sheet" element={<BalanceSheet />} />
             <Route path="/accounts/reports/bank-reconciliation" element={<BankReconciliation />} />
 
-            <Route path="/accounts/ledgers" element={<LedgersDashboard />} />
+            <Route path="/accounts/ledgers" element={<Navigate to="/accounts/ledgers/accounts-ledger" replace />} />
             <Route path="/accounts/ledgers/accounts-ledger" element={<AccountsLedger />} />
             <Route path="/accounts/ledgers/group-ledger" element={<GroupAccountsLedger />} />
 
-            <Route path="/accounts/registers" element={<RegistersDashboard />} />
+            <Route path="/accounts/registers" element={<Navigate to="/accounts/registers/gst-print-media" replace />} />
             <Route path="/accounts/registers/gst-print" element={<GSTRegisterPrintMedia />} />
             <Route path="/accounts/registers/gst-print-media" element={<GSTRegisterPrintMedia />} />
             <Route path="/accounts/registers/gst-electronic" element={<GSTRegisterElectronicMedia />} />
@@ -402,7 +392,7 @@ export function AppRouter() {
             <Route path="/accounts/masters/accounts/:id/edit" element={<AccountForm mode="edit" />} />
             <Route path="/accounts/masters/gstin-updation" element={<GSTINUpdation />} />
             <Route path="/accounts/masters/gstin-history" element={<GSTINUpdateHistory />} />
-            <Route path="/admin/places" element={<PlacesHubPage />} />
+            <Route path="/admin/places" element={<Navigate to="/admin/places/countries" replace />} />
             <Route path="/admin/places/countries" element={<CountriesList />} />
             <Route path="/admin/places/countries/new" element={<CountryForm mode="create" />} />
             <Route path="/admin/places/countries/:id" element={<CountryForm mode="view" />} />

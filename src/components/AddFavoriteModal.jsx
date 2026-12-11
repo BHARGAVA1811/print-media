@@ -51,7 +51,6 @@ export function AddFavoriteModal({
       isOpen={isOpen}
       onClose={onClose}
       title="Add Screen to Favorites"
-      subtitle="Select any registered screen grouped by module"
       size="md"
       footer={
         <Button variant="outline" onClick={onClose}>

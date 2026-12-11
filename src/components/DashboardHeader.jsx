@@ -22,17 +22,9 @@ export function DashboardHeader({
       <div className="ui-dash-header__left">
         <div className="ui-dash-header__title-row">
           <h1 className="ui-dash-header__title">Executive Dashboard</h1>
-          {company && (
-            <span className="ui-dash-header__company-pill">
-              <Building2 size={13} />
-              <span>{company.name}</span>
-              <span className="ui-dash-header__code">{company.code}</span>
-            </span>
-          )}
         </div>
         <p className="ui-dash-header__welcome">
-          Welcome back, <strong>{userName}</strong> &mdash; Monitor your media billing
-          and financial operations.
+          Welcome back, <strong>{userName}</strong>  
         </p>
       </div>
 

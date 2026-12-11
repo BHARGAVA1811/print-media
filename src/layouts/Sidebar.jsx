@@ -257,10 +257,15 @@ export function Sidebar() {
                               <button
                                 type="button"
                                 className="layout-sidebar__subgroup-link"
+                                aria-expanded={!sub.path ? subExpanded : undefined}
                                 onClick={() => {
-                                  if (sub.path) navigate(sub.path);
-                                  setExpandedIds((prev) => new Set(prev).add(sub.id));
-                                  handleLeafClick();
+                                  if (sub.path) {
+                                    navigate(sub.path);
+                                    setExpandedIds((prev) => new Set(prev).add(sub.id));
+                                    handleLeafClick();
+                                  } else {
+                                    toggleGroup(sub.id);
+                                  }
                                 }}
                               >
                                 {sub.label}

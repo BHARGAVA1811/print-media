@@ -83,10 +83,7 @@ export function Favorites() {
             <h1 className="screen-favorites__title">Favorites</h1>
             <StatusBadge status={`${favorites.length} Pinned`} tone="info" />
           </div>
-          <p className="screen-favorites__subtitle">
-            Manage personal quick-access shortcuts across Billing, Payroll, Accounts, and
-            Administration.
-          </p>
+          
         </div>
 
         <Button

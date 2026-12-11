@@ -27,7 +27,6 @@ export const SIDEBAR_NAVIGATION = [
       {
         id: 'billing-order-forms',
         label: 'Order Forms',
-        path: '/billing/order-forms',
         children: [
           { id: 'order-form-print', label: 'Print Media Order Form', path: '/billing/order-forms/print' },
           { id: 'order-form-electronic', label: 'Electronic Media Order Form', path: '/billing/order-forms/electronic' },
@@ -36,7 +35,6 @@ export const SIDEBAR_NAVIGATION = [
       {
         id: 'billing-release-orders',
         label: 'Release Orders',
-        path: '/billing/release-orders',
         children: [
           { id: 'ro-print', label: 'RO – Print Media', path: '/billing/release-orders/print' },
           { id: 'ro-electronic', label: 'RO – Electronic Media', path: '/billing/release-orders/electronic' },
@@ -50,7 +48,6 @@ export const SIDEBAR_NAVIGATION = [
       {
         id: 'billing-client-bills',
         label: 'Client Bills',
-        path: '/billing/client-bills',
         children: [
           { id: 'client-bill-print', label: 'Client Bill – Print Media', path: '/billing/client-bills/print' },
           { id: 'client-bill-electronic', label: 'Client Bill – Electronic Media', path: '/billing/client-bills/electronic' },
@@ -62,7 +59,6 @@ export const SIDEBAR_NAVIGATION = [
       {
         id: 'billing-publisher-bills',
         label: 'Publisher Bills',
-        path: '/billing/publisher-bills',
         children: [
           { id: 'publisher-bill', label: 'Publisher Bill', path: '/billing/publisher-bills/print' },
           { id: 'channel-bill', label: 'Channel Bill', path: '/billing/publisher-bills/channel' },
@@ -75,7 +71,6 @@ export const SIDEBAR_NAVIGATION = [
       {
         id: 'billing-recovery',
         label: 'Recovery',
-        path: '/billing/recovery',
         children: [
           { id: 'recovery-dashboard', label: 'Recovery Dashboard', path: '/billing/recovery/dashboard' },
           { id: 'outstanding-statement', label: 'Outstanding Statement (Ranges)', path: '/billing/recovery/outstanding-statement' },
@@ -88,7 +83,6 @@ export const SIDEBAR_NAVIGATION = [
       {
         id: 'billing-masters',
         label: 'Billing Masters',
-        path: '/billing/masters',
         children: [
           { id: 'master-pub-channel', label: 'Publication / Channel', path: '/billing/masters/publications' },
           { id: 'master-positions', label: 'Positions', path: '/billing/masters/positions' },
@@ -109,7 +103,6 @@ export const SIDEBAR_NAVIGATION = [
       {
         id: 'payroll-attendance',
         label: 'Attendance',
-        path: '/payroll/attendance/daily',
         children: [
           { id: 'att-daily', label: 'Daily Attendance', path: '/payroll/attendance/daily' },
           { id: 'att-monthly', label: 'Monthly Matrix', path: '/payroll/attendance/monthly' },
@@ -161,7 +154,6 @@ export const SIDEBAR_NAVIGATION = [
       {
         id: 'accounts-vouchers',
         label: 'Vouchers',
-        path: '/accounts/vouchers',
         children: [
           { id: 'all-vouchers', label: 'All Vouchers', path: '/accounts/vouchers/all' },
           { id: 'cash-receipts', label: 'Cash Receipts', path: '/accounts/vouchers/cash-receipts' },
@@ -173,7 +165,6 @@ export const SIDEBAR_NAVIGATION = [
       {
         id: 'accounts-reports',
         label: 'Financial Reports',
-        path: '/accounts/financial-reports',
         children: [
           { id: 'bank-book', label: 'Bank Book', path: '/accounts/reports/bank-book' },
           { id: 'cash-book', label: 'Cash Book', path: '/accounts/reports/cash-book' },
@@ -202,7 +193,6 @@ export const SIDEBAR_NAVIGATION = [
       {
         id: 'accounts-ledgers',
         label: 'Ledgers',
-        path: '/accounts/ledgers',
         children: [
           { id: 'accounts-ledger', label: 'Accounts Ledger', path: '/accounts/ledgers/accounts-ledger' },
           { id: 'accounts-ledger-group', label: 'Accounts Ledger – Group', path: '/accounts/ledgers/group-ledger' },
@@ -211,7 +201,6 @@ export const SIDEBAR_NAVIGATION = [
       {
         id: 'accounts-registers',
         label: 'Registers',
-        path: '/accounts/registers',
         children: [
           { id: 'gst-register-print', label: 'GST Register – Print Media', path: '/accounts/registers/gst-print-media' },
           { id: 'gst-register-elec', label: 'GST Register – Electronic Media', path: '/accounts/registers/gst-electronic-media' },
@@ -239,7 +228,6 @@ export const SIDEBAR_NAVIGATION = [
       {
         id: 'admin-places',
         label: 'Places',
-        path: '/admin/places',
         children: [
           { id: 'places-countries', label: 'Countries', path: '/admin/places/countries' },
           { id: 'places-states', label: 'States', path: '/admin/places/states' },
