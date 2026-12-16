@@ -174,7 +174,6 @@ export function CashReceiptList() {
       <div className="screen-acc-cr-list__header">
         <div>
           <h1>Cash Receipts Register</h1>
-          <p>Client recoveries, direct cash/cheque collections, and invoice allocations.</p>
         </div>
         <div className="screen-acc-cr-list__head-actions">
           <Button

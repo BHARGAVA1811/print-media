@@ -117,10 +117,6 @@ export function LeaveApproval() {
       <div className="screen-pay-leave-appr__header">
         <div>
           <h1>Leave Approval</h1>
-          <p>
-            Review pending employee leave applications, deduct ledger balances on approval, or
-            reject with mandatory remarks.
-          </p>
         </div>
         <div className="screen-pay-leave-appr__actions">
           <Button

@@ -64,10 +64,6 @@ export function LeaveManagementDashboard() {
       <div className="screen-pay-leave-hub__header">
         <div>
           <h1>Leave &amp; Holiday Management Hub</h1>
-          <p>
-            Manage leave applications, optional holidays, approval queues, ledger balances, and
-            company leave policies.
-          </p>
         </div>
         <div className="screen-pay-leave-hub__actions">
           <Button

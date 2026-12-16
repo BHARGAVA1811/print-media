@@ -4,7 +4,7 @@ import './MasterPageHeader.css';
 
 export function MasterPageHeader({
   title,
-  description = '',
+  description: _description = '',
   docRef = '',
   addLabel = 'Add New',
   onAddNew,
@@ -23,7 +23,6 @@ export function MasterPageHeader({
             <h1 className="ui-master-header__title">{title}</h1>
             {docRef && <span className="ui-master-header__doc">{docRef}</span>}
           </div>
-          {description && <p className="ui-master-header__desc">{description}</p>}
         </div>
 
         <div className="ui-master-header__actions">

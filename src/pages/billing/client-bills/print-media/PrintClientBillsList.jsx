@@ -268,7 +268,6 @@ export function PrintClientBillsList() {
     <div className="screen-print-cb-list">
       <ClientBillHeader
         title="Client Bills — Print Media"
-        subtitle="Manage Print Media GST client invoices, receipts status, and A4 PDF billing documents."
         mediaType="Print"
         docPage="Doc p.9"
         actions={

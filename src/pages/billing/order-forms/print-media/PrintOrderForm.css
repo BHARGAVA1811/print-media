@@ -1,7 +1,15 @@
 .screen-print-form {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-3);
+}
+
+.screen-print-form .ui-form-section__header {
+  padding: var(--space-3) var(--space-4);
+}
+
+.screen-print-form .ui-form-section__body {
+  padding: var(--space-3) var(--space-4);
 }
 
 .screen-print-form__entries {

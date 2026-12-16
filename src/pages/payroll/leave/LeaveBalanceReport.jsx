@@ -97,10 +97,6 @@ export function LeaveBalanceReport() {
       <div className="screen-pay-leave-bal__header">
         <div>
           <h1>Leave Balance Report</h1>
-          <p>
-            Ledger-computed opening, accrual, adjustment, deduction, and reversal balances as on{' '}
-            {asOnDate}.
-          </p>
         </div>
         <div className="screen-pay-leave-bal__actions">
           <Button

@@ -216,9 +216,6 @@ export function LeaveApplicationForm() {
       <div className="screen-pay-leave-form__header">
         <div>
           <h1>{isEdit ? 'Edit Leave Application' : 'Leave Creation'}</h1>
-          <p>
-            Applies against live leave balances without deducting until HR/Manager approval.
-          </p>
         </div>
         <Button
           variant="outline"

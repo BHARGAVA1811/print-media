@@ -87,10 +87,6 @@ export function PayrollReports() {
       <div className="screen-pay-reports__header">
         <div>
           <h1>{activeTitle}</h1>
-          <p>
-            Export workforce rosters, attendance summaries, leave &amp; optional holiday registers, and
-            holiday schedules.
-          </p>
         </div>
         <div className="screen-pay-reports__actions">
           <Button

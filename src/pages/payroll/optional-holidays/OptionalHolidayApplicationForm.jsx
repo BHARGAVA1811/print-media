@@ -112,7 +112,6 @@ export function OptionalHolidayApplicationForm() {
       <div className="screen-pay-oh-form__header">
         <div>
           <h1>Optional Holiday Application</h1>
-          <p>Apply for an optional restricted holiday against the employee&rsquo;s annual quota.</p>
         </div>
         <Button
           variant="outline"

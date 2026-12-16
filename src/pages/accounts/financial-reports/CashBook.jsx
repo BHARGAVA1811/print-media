@@ -133,7 +133,6 @@ export function CashBook() {
       <div className="screen-acc-cashbook__head">
         <div>
           <h1>Cash Book</h1>
-          <p>Posted branch Cash-in-Hand receipts, cash expenses, and contra bank deposits.</p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <Button variant="outline" icon={Download} onClick={() => data && cashBookService.exportCsv(data, filters.branchId)}>

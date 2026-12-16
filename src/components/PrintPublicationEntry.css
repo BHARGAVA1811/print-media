@@ -1,10 +1,18 @@
+.ui-print-entry__stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
 .ui-print-entry__grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-4);
+  grid-template-columns: minmax(140px, 1.05fr) minmax(165px, 1.45fr) minmax(165px, 1.45fr) minmax(125px, 1fr) minmax(165px, 1.35fr);
+  gap: var(--space-3);
+  align-items: start;
 }
 
 .ui-print-entry__input {
+  width: 100%;
   height: 38px;
   padding: 0 var(--space-3);
   border: 1px solid var(--color-border-default);
@@ -21,13 +29,13 @@
 }
 
 .ui-print-entry__subcard {
-  padding: var(--space-4);
+  padding: var(--space-3) var(--space-4);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   background-color: var(--color-bg-subtle);
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
 
 .ui-print-entry__subhead {
@@ -47,18 +55,44 @@
 .ui-print-entry__hint {
   font-size: var(--text-xs);
   color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
-.ui-print-entry__calc-grid {
+.ui-print-entry__calc-grid,
+.ui-print-entry__supplier-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-3);
+  align-items: start;
 }
 
-.ui-print-entry__supplier-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-3);
+.ui-print-entry__total-field .ui-field__control {
+  background-color: var(--color-primary-50);
+  border-color: var(--color-primary-200);
+}
+
+.ui-print-entry__total-field .ui-field__input {
+  color: var(--color-primary-700);
+  font-weight: var(--font-bold);
+}
+
+.ui-print-entry__margin-field .ui-field__control {
+  background-color: var(--color-success-bg);
+  border-color: var(--color-success-border);
+}
+
+.ui-print-entry__margin-field .ui-field__input {
+  color: var(--color-success-text);
+  font-weight: var(--font-bold);
+}
+
+.ui-print-entry__margin-field.is-negative .ui-field__control {
+  background-color: var(--color-danger-bg);
+  border-color: var(--color-danger-border);
+}
+
+.ui-print-entry__margin-field.is-negative .ui-field__input {
+  color: var(--color-danger-text);
 }
 
 .ui-print-entry__actions {
@@ -67,9 +101,16 @@
   gap: var(--space-2);
 }
 
+@media (max-width: 1120px) {
+  .ui-print-entry__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 1024px) {
   .ui-print-entry__grid,
-  .ui-print-entry__calc-grid {
+  .ui-print-entry__calc-grid,
+  .ui-print-entry__supplier-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

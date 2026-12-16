@@ -186,9 +186,6 @@ export function RecoveryDashboard() {
             <h1>Recovery Dashboard</h1>
             <span className="screen-rec-dash__tag">Accounts Receivable · Doc p.15</span>
           </div>
-          <p className="screen-rec-dash__desc">
-            Monitor client receivables, invoice overdue ageing, actual collections, and scheduled payment follow-ups strictly separated from supplier payables.
-          </p>
         </div>
 
         <div className="screen-rec-dash__controls">

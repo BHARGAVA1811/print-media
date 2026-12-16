@@ -100,7 +100,6 @@ export function TrialBalance() {
       <div className="screen-acc-tb__head">
         <div>
           <h1>Trial Balance</h1>
-          <p>Opening, movement, and closing Dr/Cr totals across posted ledger entries.</p>
         </div>
         <div className="screen-acc-tb__head-actions">
           <Button variant="outline" icon={Download} onClick={() => data && financialReportService.exportTrialBalanceCsv(data)}>

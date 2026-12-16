@@ -80,7 +80,7 @@ export function OrderBasicDetails({
       ) : null}
 
       <div className="ui-order-basic__grid">
-        <div className="ui-field">
+        <div className="ui-field ui-order-basic__col-4">
           <label className="ui-field__label">
             <span>Branch</span>
             <span className="ui-field__required">*</span>
@@ -100,30 +100,33 @@ export function OrderBasicDetails({
           {errors.branchId ? <span className="ui-field__error">{errors.branchId}</span> : null}
         </div>
 
-        <div className="ui-order-basic__number-wrap">
-          <InputField
-            label="Order Number"
-            value={form.orderNumber}
-            onChange={(e) => onChangeField('orderNumber', e.target.value.toUpperCase())}
-            placeholder="Auto-generated (e.g., BHM-26-27-P-0001)"
-            error={errors.orderNumber}
-            helperText="Final sequential numbering will be controlled by the backend API."
-            disabled={isEdit}
-            required
-          />
-          {!isEdit && onRegenerateNumber ? (
-            <button
-              type="button"
-              className="ui-order-basic__regen-btn"
-              title="Refresh next sequence number"
-              onClick={onRegenerateNumber}
-            >
-              <RefreshCw size={14} />
-            </button>
-          ) : null}
-        </div>
+        <InputField
+          className="ui-order-basic__col-4"
+          label="Order Number"
+          value={form.orderNumber}
+          onChange={(e) => onChangeField('orderNumber', e.target.value.toUpperCase())}
+          placeholder="Auto-generated (e.g., BHM-26-27-P-0001)"
+          title="Final sequential numbering will be controlled by the backend API."
+          error={errors.orderNumber}
+          disabled={isEdit}
+          rightAction={
+            !isEdit && onRegenerateNumber ? (
+              <button
+                type="button"
+                className="ui-order-basic__regen-btn"
+                title="Refresh next sequence number (final sequence controlled by API)"
+                aria-label="Refresh next sequence number"
+                onClick={onRegenerateNumber}
+              >
+                <RefreshCw size={14} />
+              </button>
+            ) : null
+          }
+          required
+        />
 
         <DatePicker
+          className="ui-order-basic__col-4"
           label="Order Date"
           value={form.orderDate}
           onChange={(e) => onChangeField('orderDate', e.target.value)}
@@ -132,6 +135,7 @@ export function OrderBasicDetails({
         />
 
         <SearchableDropdown
+          className="ui-order-basic__col-3"
           label="Client"
           options={clientOptions}
           value={form.clientId}
@@ -146,7 +150,8 @@ export function OrderBasicDetails({
         />
 
         <SearchableDropdown
-          label={isElectronic ? 'Channel Account (Media Company)' : 'Publisher'}
+          className="ui-order-basic__col-3"
+          label={isElectronic ? 'Channel Account' : 'Publisher'}
           options={supplierOptions}
           value={form.supplierAccountId}
           onChange={(val) => onSupplierChange?.(val)}
@@ -167,6 +172,7 @@ export function OrderBasicDetails({
 
         {!isElectronic ? (
           <SearchableDropdown
+            className="ui-order-basic__col-3"
             label="Publication"
             options={pubOptions}
             value={form.publicationId}
@@ -183,7 +189,8 @@ export function OrderBasicDetails({
           />
         ) : (
           <SearchableDropdown
-            label="Programme (Optional Order Header)"
+            className="ui-order-basic__col-3"
+            label="Programme (Optional)"
             options={programmeOptions}
             value={form.programmeId}
             onChange={(val) => onChangeField('programmeId', val)}
@@ -201,6 +208,7 @@ export function OrderBasicDetails({
         )}
 
         <SearchableDropdown
+          className="ui-order-basic__col-3"
           label="Executive"
           options={execOptions}
           value={form.executiveId}
@@ -211,6 +219,7 @@ export function OrderBasicDetails({
         />
 
         <InputField
+          className="ui-order-basic__col-6"
           label="Caption"
           value={form.caption}
           onChange={(e) => onChangeField('caption', e.target.value)}
@@ -221,12 +230,14 @@ export function OrderBasicDetails({
         {!isElectronic ? (
           <>
             <InputField
+              className="ui-order-basic__col-3"
               label="Scheme"
               value={form.scheme}
               onChange={(e) => onChangeField('scheme', e.target.value)}
               placeholder="e.g., Festive 2+1, Annual Contract"
             />
             <InputField
+              className="ui-order-basic__col-3"
               label="Request"
               value={form.request}
               onChange={(e) => onChangeField('request', e.target.value)}
@@ -236,12 +247,14 @@ export function OrderBasicDetails({
         ) : (
           <>
             <InputField
+              className="ui-order-basic__col-3"
               label="Product"
               value={form.product}
               onChange={(e) => onChangeField('product', e.target.value)}
               placeholder="Product or brand name featured in spot"
             />
             <InputField
+              className="ui-order-basic__col-3"
               label="Key Number"
               value={form.keyNumber}
               onChange={(e) => onChangeField('keyNumber', e.target.value)}

@@ -217,9 +217,6 @@ export function CollectionFollowUps() {
       <header className="screen-rec-fus__header">
         <div>
           <h1>Collection Follow-ups</h1>
-          <p>
-            Manage client calls, reminders, payment commitments, and reschedules without altering receivable or receipt balances.
-          </p>
         </div>
 
         <div className="screen-rec-fus__acts">

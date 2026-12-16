@@ -167,7 +167,6 @@ export function BankPaymentList() {
       <div className="screen-acc-bp-list__header">
         <div>
           <h1>Bank Payments Register</h1>
-          <p>Publisher &amp; TV channel bill settlements, Cheque/NEFT/RTGS disbursements, and statutory payouts.</p>
         </div>
         <div className="screen-acc-bp-list__head-actions">
           <Button

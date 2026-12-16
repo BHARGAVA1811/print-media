@@ -200,7 +200,6 @@ export function VoucherList() {
       <div className="screen-acc-vlist__header">
         <div>
           <h1>All Accounts Vouchers Register</h1>
-          <p>Unified searchable register across Cash Receipts, Bank Deposits, Cash Payments &amp; Bank Payments.</p>
         </div>
         <div className="screen-acc-vlist__header-actions">
           <Button variant="outline" icon={Download} onClick={() => voucherService.exportVouchersCsv(vouchers)}>

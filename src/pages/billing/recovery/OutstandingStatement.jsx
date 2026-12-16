@@ -263,9 +263,6 @@ export function OutstandingStatement() {
             <h1>Bills Outstanding Statement (Ranges)</h1>
             <span className="screen-rec-stmt__doc">Doc p.15–16</span>
           </div>
-          <p className="screen-rec-stmt__desc">
-            Original Branch &amp; As-On-Date receivable statement enhanced with client-wise ageing buckets, invoice-wise drilldown, and A4 PDF/CSV export.
-          </p>
         </div>
 
         <div className="screen-rec-stmt__header-acts">

@@ -258,7 +258,6 @@ export function ElectronicClientBillsList() {
     <div className="screen-elec-cb-list">
       <ClientBillHeader
         title="Client Bills — Electronic Media"
-        subtitle="Manage Electronic/Broadcast client GST invoices, telecast billing, collections status, and PDF exports."
         mediaType="Electronic"
         docPage="Doc p.10"
         actions={

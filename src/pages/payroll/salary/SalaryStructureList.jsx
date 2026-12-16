@@ -107,7 +107,6 @@ export function SalaryStructureList() {
       <div className="screen-pay-sal-list__header">
         <div>
           <h1>Salary Structure Templates (Demo)</h1>
-          <p>Define fixed, % of Basic, and % of Gross earning/deduction component formulas.</p>
         </div>
         <Button variant="primary" icon={Plus} onClick={() => navigate('/payroll/salary/structures/new')}>
           New Structure

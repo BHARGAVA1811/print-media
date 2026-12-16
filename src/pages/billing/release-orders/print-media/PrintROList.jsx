@@ -319,9 +319,6 @@ export function PrintROList() {
               <h1>Print Media Release Orders</h1>
               <span className="screen-print-ro-list__doc">Doc p.4</span>
             </div>
-            <p className="screen-print-ro-list__desc">
-              Issue Print Release Orders from confirmed Order Forms or direct bookings, track entry execution, and print publisher-facing A4 documents.
-            </p>
           </div>
           <div className="screen-print-ro-list__actions">
             <Button

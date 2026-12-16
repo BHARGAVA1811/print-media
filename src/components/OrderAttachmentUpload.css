@@ -4,7 +4,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-4);
+  padding: var(--space-2) var(--space-3);
   border: 1.5px dashed var(--color-border-strong);
   border-radius: var(--radius-md);
   background-color: var(--color-bg-subtle);
@@ -44,6 +44,7 @@
 }
 
 .ui-order-upload__list {
+  margin-top: var(--space-2);
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -107,10 +108,11 @@
 }
 
 .ui-order-upload__disclaimer {
+  margin-top: var(--space-2);
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: var(--text-xs);
+  font-size: 11px;
   color: var(--color-text-secondary);
 }
 

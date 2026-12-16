@@ -89,7 +89,6 @@ export function AccountsLedger() {
       <div className="screen-acc-ledger__head">
         <div>
           <h1>Accounts Ledger</h1>
-          <p>Separate running Dr/Cr account statements generated strictly from posted journal entries.</p>
         </div>
         <div className="screen-acc-ledger__head-actions">
           <Button variant="outline" icon={Download} onClick={() => data && ledgerService.exportLedgerCsv(data, 'accounts-ledger')}>

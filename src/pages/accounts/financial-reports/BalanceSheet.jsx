@@ -79,7 +79,6 @@ export function BalanceSheet() {
       <div className="screen-acc-bs__head">
         <div>
           <h1>Balance Sheet (Optional)</h1>
-          <p>Assets, Liabilities, Capital, and current period earnings as on {asOnDate}.</p>
         </div>
         <Button variant="outline" onClick={() => navigate('/accounts/financial-reports')}>Back</Button>
       </div>

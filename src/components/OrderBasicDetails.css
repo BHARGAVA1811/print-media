@@ -13,12 +13,25 @@
 
 .ui-order-basic__grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-4);
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--space-3);
   align-items: start;
 }
 
+.ui-order-basic__col-3 {
+  grid-column: span 3;
+}
+
+.ui-order-basic__col-4 {
+  grid-column: span 4;
+}
+
+.ui-order-basic__col-6 {
+  grid-column: span 6;
+}
+
 .ui-order-basic__select {
+  width: 100%;
   height: 38px;
   padding: 0 var(--space-3);
   border: 1px solid var(--color-border-default);
@@ -39,16 +52,9 @@
   opacity: 0.7;
 }
 
-.ui-order-basic__number-wrap {
-  position: relative;
-}
-
 .ui-order-basic__regen-btn {
-  position: absolute;
-  top: 29px;
-  right: 8px;
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -57,6 +63,7 @@
   background-color: var(--color-bg-subtle);
   color: var(--color-text-secondary);
   cursor: pointer;
+  transition: color var(--transition-fast), border-color var(--transition-fast);
 }
 
 .ui-order-basic__regen-btn:hover {
@@ -67,6 +74,12 @@
 @media (max-width: 1024px) {
   .ui-order-basic__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ui-order-basic__col-3,
+  .ui-order-basic__col-4,
+  .ui-order-basic__col-6 {
+    grid-column: span 1;
   }
 }
 

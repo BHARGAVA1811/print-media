@@ -34,7 +34,6 @@ export function AccountsMastersDashboard() {
       <div className="screen-acc-mst-hub__head">
         <div>
           <h1>Accounts Masters &amp; Tax Controls</h1>
-          <p>Chart of Accounts groups, party ledgers, opening balances, GSTIN registry, and posting controls.</p>
         </div>
       </div>
 

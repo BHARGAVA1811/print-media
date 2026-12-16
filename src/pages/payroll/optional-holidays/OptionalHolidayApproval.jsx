@@ -113,7 +113,6 @@ export function OptionalHolidayApproval() {
       <div className="screen-pay-oh-appr__header">
         <div>
           <h1>Optional Holiday Approval</h1>
-          <p>Approve employee restricted-holiday requests (deducts Optional Holiday balance only for approved applicants).</p>
         </div>
         <Button
           variant="outline"

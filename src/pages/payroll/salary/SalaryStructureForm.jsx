@@ -111,7 +111,6 @@ export function SalaryStructureForm() {
       <div className="screen-pay-sal-form__header">
         <div>
           <h1>{isEdit ? 'Edit Salary Structure' : 'Create Salary Structure'}</h1>
-          <p>Circular component dependencies are automatically blocked before saving.</p>
         </div>
         <Button variant="outline" icon={ArrowLeft} onClick={() => navigate('/payroll/salary/structures')}>
           Back

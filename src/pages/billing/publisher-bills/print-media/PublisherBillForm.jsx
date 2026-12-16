@@ -517,7 +517,6 @@ export function PublisherBillForm() {
             ? `Edit Draft Publisher Bill — ${form.internalReferenceNumber}`
             : 'Record Publisher Bill — Print Media'
         }
-        subtitle="Match vendor print invoice against Published Release Order expected costs, verify variance & GST, and record payable."
         mediaType="Print"
         lifecycleStatus={form.lifecycleStatus}
         docPage="Doc p.12"

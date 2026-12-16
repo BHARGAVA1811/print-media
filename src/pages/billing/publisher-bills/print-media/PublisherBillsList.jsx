@@ -293,7 +293,6 @@ export function PublisherBillsList() {
     <div className="screen-pb-list">
       <SupplierBillHeader
         title="Publisher Bills — Print Media"
-        subtitle="Record and verify Print Publisher vendor invoices independently from Client Bills."
         mediaType="Print"
         docPage="Doc p.12"
         actions={

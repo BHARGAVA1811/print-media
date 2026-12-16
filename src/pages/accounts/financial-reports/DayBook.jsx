@@ -78,7 +78,6 @@ export function DayBook() {
       <div className="screen-acc-daybook__head">
         <div>
           <h1>Day Book (Chronological Journal)</h1>
-          <p>Grouped posted transactions across Vouchers, Client Billing, Publisher Bills, and Payroll.</p>
         </div>
         <ReportDocumentActions
           documentType="day-book"

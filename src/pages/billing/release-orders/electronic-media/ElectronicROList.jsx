@@ -327,9 +327,6 @@ export function ElectronicROList() {
               <h1>Electronic Media Release Orders</h1>
               <span className="screen-elec-ro-list__doc">Doc p.5, 7</span>
             </div>
-            <p className="screen-elec-ro-list__desc">
-              Issue broadcast Release Orders with scheduled From–To telecast windows, channel spot assignments, and media company copy controls.
-            </p>
           </div>
           <div className="screen-elec-ro-list__actions">
             <Button

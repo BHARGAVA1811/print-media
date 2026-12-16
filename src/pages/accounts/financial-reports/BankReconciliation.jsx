@@ -131,7 +131,6 @@ export function BankReconciliation() {
       <div className="screen-acc-brs__head">
         <div>
           <h1>Manual Bank Reconciliation (Optional)</h1>
-          <p>Match imported/manual bank statement lines against posted Cash Receipts, Bank Deposits, and Bank Payments.</p>
         </div>
         <Button variant="outline" onClick={() => navigate('/accounts/financial-reports')}>Back</Button>
       </div>

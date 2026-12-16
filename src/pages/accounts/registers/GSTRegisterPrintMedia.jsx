@@ -80,7 +80,6 @@ export function GSTRegisterPrintMedia() {
       <div className="screen-acc-gst-print__head">
         <div>
           <h1>GST Register — Print Media</h1>
-          <p>Compiled strictly from issued Print Media client billing tax snapshots and credit note adjustments.</p>
         </div>
         <div className="screen-acc-gst-print__head-actions">
           <Button variant="outline" icon={Download} onClick={() => data && gstRegisterService.exportCsv(data, 'Print')}>

@@ -175,9 +175,6 @@ export function InvoiceAgeingReport() {
       <header className="screen-rec-ageing__header">
         <div>
           <h1>Invoice Ageing Report</h1>
-          <p>
-            Analyze overdue and current receivables by Due Date or Invoice Date across configurable ageing ranges.
-          </p>
         </div>
 
         <div className="screen-rec-ageing__acts no-print">

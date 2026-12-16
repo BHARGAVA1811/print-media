@@ -63,222 +63,232 @@ export function ElectronicTelecastEntry({
       subtitle="Dependent hierarchy: Channel Account → Channel → Spot. Duration unit is seconds with configurable rate basis."
       badge={editingEntryId ? 'Editing Row' : 'Multi-Entry'}
     >
-      <div className="ui-elec-entry__grid">
-        <DatePicker
-          label="Telecast Date"
-          value={draftEntry.telecastDate}
-          onChange={(e) => onChangeField('telecastDate', e.target.value)}
-          error={errors.telecastDate}
-          required
-        />
+      <div className="ui-elec-entry__stack">
+        <div className="ui-elec-entry__grid">
+          <DatePicker
+            label="Telecast Date"
+            value={draftEntry.telecastDate}
+            onChange={(e) => onChangeField('telecastDate', e.target.value)}
+            error={errors.telecastDate}
+            required
+          />
 
-        <div className="ui-field">
-          <label className="ui-field__label">
-            <span>Telecast Time</span>
-            <span className="ui-field__required">*</span>
-          </label>
-          <div className="ui-elec-entry__time-wrap">
+          <div className="ui-field">
+            <label className="ui-field__label">
+              <span>Telecast Time</span>
+              <span className="ui-field__required">*</span>
+            </label>
+            <div className="ui-elec-entry__time-wrap">
+              <input
+                type="time"
+                className="ui-elec-entry__input"
+                value={draftEntry.telecastTime || ''}
+                onChange={(e) => onChangeField('telecastTime', e.target.value)}
+              />
+              <span className="ui-elec-entry__time-pill">
+                <Clock size={12} />
+                {formatTime12Hour(draftEntry.telecastTime)}
+              </span>
+            </div>
+            {errors.telecastTime ? <span className="ui-field__error">{errors.telecastTime}</span> : null}
+          </div>
+
+          <SearchableDropdown
+            label="Channel"
+            options={channelOptions}
+            value={draftEntry.channelId}
+            onChange={(val) => onChannelChange?.(val)}
+            placeholder={supplierAccountId ? 'Select Channel...' : 'Select Channel Account first'}
+            emptyMessage="No active Channels under this Media Company."
+            disabled={!supplierAccountId}
+            error={errors.channelId}
+            onAddNew={supplierAccountId ? onAddNewChannel : null}
+            addNewLabel="Add Channel"
+            required
+          />
+
+          <SearchableDropdown
+            label="Spot"
+            options={spotOptions}
+            value={draftEntry.spotId}
+            onChange={(val) => onChangeField('spotId', val)}
+            placeholder={draftEntry.channelId ? 'Select Spot...' : 'Select Channel first'}
+            emptyMessage="No active Spots found for this Channel."
+            disabled={!draftEntry.channelId}
+            error={errors.spotId}
+            onAddNew={draftEntry.channelId ? onAddNewSpot : null}
+            addNewLabel="Add Spot"
+            required
+          />
+
+          <div className="ui-field">
+            <label className="ui-field__label">Category</label>
             <input
-              type="time"
+              type="text"
+              list="elec-category-suggestions"
               className="ui-elec-entry__input"
-              value={draftEntry.telecastTime || ''}
-              onChange={(e) => onChangeField('telecastTime', e.target.value)}
+              value={draftEntry.category || ''}
+              onChange={(e) => onChangeField('category', e.target.value)}
+              placeholder="e.g., Commercial Spot, Aston Band"
             />
-            <span className="ui-elec-entry__time-pill">
-              <Clock size={12} />
-              {formatTime12Hour(draftEntry.telecastTime)}
+            <datalist id="elec-category-suggestions">
+              {ELECTRONIC_CATEGORY_SUGGESTIONS.map((cat) => (
+                <option key={cat} value={cat} />
+              ))}
+            </datalist>
+          </div>
+        </div>
+
+        {/* Client Telecast Pricing */}
+        <div className="ui-elec-entry__subcard">
+          <div className="ui-elec-entry__subhead">
+            <h4>Client Telecast Duration &amp; Pricing</h4>
+            <span className="ui-elec-entry__hint">
+              Basis: {draftEntry.clientRateBasis} · Base = {formatCurrencyINR(computed.baseValue)} · Client Value = Base + Design
             </span>
           </div>
-          {errors.telecastTime ? <span className="ui-field__error">{errors.telecastTime}</span> : null}
+
+          <div className="ui-elec-entry__calc-grid">
+            <InputField
+              label="Client Duration (Sec)"
+              type="number"
+              min="1"
+              step="1"
+              value={draftEntry.durationSeconds}
+              onChange={(e) => onChangeField('durationSeconds', e.target.value)}
+              error={errors.durationSeconds}
+              required
+            />
+
+            <div className="ui-field">
+              <label className="ui-field__label">Client Rate Basis</label>
+              <select
+                className="ui-elec-entry__input"
+                value={draftEntry.clientRateBasis}
+                onChange={(e) => onChangeField('clientRateBasis', e.target.value)}
+              >
+                {ELECTRONIC_RATE_BASIS_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <InputField
+              label={`Client Rate (₹ / ${draftEntry.clientRateBasis})`}
+              type="number"
+              min="0"
+              step="0.01"
+              value={draftEntry.clientRate}
+              onChange={(e) => onChangeField('clientRate', e.target.value)}
+              error={errors.clientRate}
+              required
+            />
+
+            <InputField
+              label="Design Charges (₹)"
+              type="number"
+              min="0"
+              step="0.01"
+              value={draftEntry.designCharges}
+              onChange={(e) => onChangeField('designCharges', e.target.value)}
+              error={errors.designCharges}
+            />
+
+            <InputField
+              className="ui-elec-entry__total-field"
+              label="Client Value (Est. ₹)"
+              value={formatCurrencyINR(computed.clientValue)}
+              disabled
+            />
+          </div>
         </div>
 
-        <SearchableDropdown
-          label="Channel"
-          options={channelOptions}
-          value={draftEntry.channelId}
-          onChange={(val) => onChannelChange?.(val)}
-          placeholder={supplierAccountId ? 'Select Channel...' : 'Select Channel Account first'}
-          emptyMessage="No active Channels under this Media Company."
-          disabled={!supplierAccountId}
-          error={errors.channelId}
-          onAddNew={supplierAccountId ? onAddNewChannel : null}
-          addNewLabel="Add Channel"
-          required
-        />
-
-        <SearchableDropdown
-          label="Spot"
-          options={spotOptions}
-          value={draftEntry.spotId}
-          onChange={(val) => onChangeField('spotId', val)}
-          placeholder={draftEntry.channelId ? 'Select Spot...' : 'Select Channel first'}
-          emptyMessage="No active Spots found for this Channel."
-          disabled={!draftEntry.channelId}
-          error={errors.spotId}
-          onAddNew={draftEntry.channelId ? onAddNewSpot : null}
-          addNewLabel="Add Spot"
-          required
-        />
-
-        <div className="ui-field">
-          <label className="ui-field__label">Category (Configurable)</label>
-          <input
-            type="text"
-            list="elec-category-suggestions"
-            className="ui-elec-entry__input"
-            value={draftEntry.category || ''}
-            onChange={(e) => onChangeField('category', e.target.value)}
-            placeholder="e.g., Commercial Spot, Aston Band"
-          />
-          <datalist id="elec-category-suggestions">
-            {ELECTRONIC_CATEGORY_SUGGESTIONS.map((cat) => (
-              <option key={cat} value={cat} />
-            ))}
-          </datalist>
-        </div>
-      </div>
-
-      {/* Client Telecast Pricing */}
-      <div className="ui-elec-entry__subcard">
-        <div className="ui-elec-entry__subhead">
-          <h4>Client Telecast Duration &amp; Pricing</h4>
-          <span className="ui-elec-entry__hint">
-            Provisional basis: {draftEntry.clientRateBasis} · 1 spot per entry
-          </span>
-        </div>
-
-        <div className="ui-elec-entry__calc-grid">
-          <InputField
-            label="Client Duration (Seconds)"
-            type="number"
-            min="1"
-            step="1"
-            value={draftEntry.durationSeconds}
-            onChange={(e) => onChangeField('durationSeconds', e.target.value)}
-            error={errors.durationSeconds}
-            required
-          />
-
-          <div className="ui-field">
-            <label className="ui-field__label">Client Rate Basis</label>
-            <select
-              className="ui-elec-entry__input"
-              value={draftEntry.clientRateBasis}
-              onChange={(e) => onChangeField('clientRateBasis', e.target.value)}
+        {/* Independent Media Company Cost */}
+        <div className="ui-elec-entry__subcard">
+          <div className="ui-elec-entry__subhead">
+            <h4>Media Company Cost (Independent Duration &amp; Rate Basis)</h4>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              icon={ArrowRightLeft}
+              onClick={() => onCopyClientDuration?.(computed.durationSeconds)}
             >
-              {ELECTRONIC_RATE_BASIS_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+              Copy Client Duration ({computed.durationSeconds}s)
+            </Button>
           </div>
 
-          <InputField
-            label={`Client Rate (₹ / ${draftEntry.clientRateBasis})`}
-            type="number"
-            min="0"
-            step="0.01"
-            value={draftEntry.clientRate}
-            onChange={(e) => onChangeField('clientRate', e.target.value)}
-            error={errors.clientRate}
-            required
-          />
+          <div className="ui-elec-entry__supplier-grid">
+            <InputField
+              label="Media Co. Duration (Sec)"
+              type="number"
+              min="0"
+              step="1"
+              value={draftEntry.mediaCompanyDurationSeconds}
+              onChange={(e) => onChangeField('mediaCompanyDurationSeconds', e.target.value)}
+              error={errors.mediaCompanyDurationSeconds}
+            />
 
-          <InputField
-            label="Design Charges (₹)"
-            type="number"
-            min="0"
-            step="0.01"
-            value={draftEntry.designCharges}
-            onChange={(e) => onChangeField('designCharges', e.target.value)}
-            error={errors.designCharges}
-          />
+            <div className="ui-field">
+              <label className="ui-field__label">Media Co. Rate Basis</label>
+              <select
+                className="ui-elec-entry__input"
+                value={draftEntry.mediaCompanyRateBasis}
+                onChange={(e) => onChangeField('mediaCompanyRateBasis', e.target.value)}
+              >
+                {ELECTRONIC_RATE_BASIS_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-          <InputField
-            label="Client Value (Est. ₹)"
-            value={formatCurrencyINR(computed.clientValue)}
-            disabled
-            helperText={`Base ${formatCurrencyINR(computed.baseValue)} + Design`}
-          />
-        </div>
-      </div>
+            <InputField
+              label={`Media Co. Rate (₹ / ${draftEntry.mediaCompanyRateBasis})`}
+              type="number"
+              min="0"
+              step="0.01"
+              value={draftEntry.mediaCompanyRate}
+              onChange={(e) => onChangeField('mediaCompanyRate', e.target.value)}
+              error={errors.mediaCompanyRate}
+            />
 
-      {/* Independent Media Company Cost */}
-      <div className="ui-elec-entry__subcard">
-        <div className="ui-elec-entry__subhead">
-          <h4>Media Company Cost (Independent Duration &amp; Rate Basis)</h4>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            icon={ArrowRightLeft}
-            onClick={() => onCopyClientDuration?.(computed.durationSeconds)}
-          >
-            Copy Client Duration ({computed.durationSeconds}s)
-          </Button>
-        </div>
+            <InputField
+              label="Media Co. Value (Est. ₹)"
+              value={formatCurrencyINR(computed.mediaCompanyValue)}
+              disabled
+            />
 
-        <div className="ui-elec-entry__supplier-grid">
-          <InputField
-            label="Media Co. Duration (Seconds)"
-            type="number"
-            min="0"
-            step="1"
-            value={draftEntry.mediaCompanyDurationSeconds}
-            onChange={(e) => onChangeField('mediaCompanyDurationSeconds', e.target.value)}
-            error={errors.mediaCompanyDurationSeconds}
-          />
-
-          <div className="ui-field">
-            <label className="ui-field__label">Media Co. Rate Basis</label>
-            <select
-              className="ui-elec-entry__input"
-              value={draftEntry.mediaCompanyRateBasis}
-              onChange={(e) => onChangeField('mediaCompanyRateBasis', e.target.value)}
-            >
-              {ELECTRONIC_RATE_BASIS_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+            <InputField
+              className={`ui-elec-entry__margin-field ${
+                computed.estimatedGrossMargin < 0 ? 'is-negative' : ''
+              }`}
+              label="Est. Gross Margin (₹)"
+              value={formatCurrencyINR(computed.estimatedGrossMargin)}
+              disabled
+            />
           </div>
-
-          <InputField
-            label={`Media Co. Rate (₹ / ${draftEntry.mediaCompanyRateBasis})`}
-            type="number"
-            min="0"
-            step="0.01"
-            value={draftEntry.mediaCompanyRate}
-            onChange={(e) => onChangeField('mediaCompanyRate', e.target.value)}
-            error={errors.mediaCompanyRate}
-          />
-
-          <InputField
-            label="Media Company Value (Est. ₹)"
-            value={formatCurrencyINR(computed.mediaCompanyValue)}
-            disabled
-            helperText={`Est. Gross Margin: ${formatCurrencyINR(computed.estimatedGrossMargin)}`}
-          />
         </div>
-      </div>
 
-      <div className="ui-elec-entry__actions">
-        {editingEntryId ? (
-          <>
-            <Button type="button" variant="outline" icon={RotateCcw} onClick={onCancelEdit}>
-              Cancel Edit
+        <div className="ui-elec-entry__actions">
+          {editingEntryId ? (
+            <>
+              <Button type="button" variant="outline" icon={RotateCcw} onClick={onCancelEdit}>
+                Cancel Edit
+              </Button>
+              <Button type="button" variant="primary" icon={Save} onClick={onSubmitEntry}>
+                Update Telecast Entry
+              </Button>
+            </>
+          ) : (
+            <Button type="button" variant="primary" icon={Plus} onClick={onSubmitEntry}>
+              Add Telecast Entry
             </Button>
-            <Button type="button" variant="primary" icon={Save} onClick={onSubmitEntry}>
-              Update Telecast Entry
-            </Button>
-          </>
-        ) : (
-          <Button type="button" variant="primary" icon={Plus} onClick={onSubmitEntry}>
-            Add Telecast Entry
-          </Button>
-        )}
+          )}
+        </div>
       </div>
     </FormSection>
   );

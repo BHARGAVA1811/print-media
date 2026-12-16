@@ -92,7 +92,6 @@ export function LeavePolicyForm() {
       <div className="screen-pay-leave-pol-form__header">
         <div>
           <h1>{isEdit ? 'Configure Leave Policy' : 'New Leave Policy'}</h1>
-          <p>Define entitlement rules used by leave validation and payroll proration.</p>
         </div>
         <Button variant="outline" icon={ArrowLeft} onClick={() => navigate('/payroll/leave/policies')}>
           Back to Policies

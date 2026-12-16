@@ -221,10 +221,6 @@ export function AccountsDashboard() {
       <div className="screen-acc-dash__header">
         <div>
           <h1>Accounts &amp; Financial Control Dashboard</h1>
-          <p>
-            Double-entry vouchers, cash/bank books, ledgers &amp; GST registers for{' '}
-            <strong>{selectedCompany.name}</strong> ({financialYearId}).
-          </p>
         </div>
         <div className="screen-acc-dash__header-actions">
           <Button variant="outline" icon={RefreshCw} onClick={() => setRefreshTick((t) => t + 1)}>

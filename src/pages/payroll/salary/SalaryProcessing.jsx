@@ -185,10 +185,6 @@ export function SalaryProcessing() {
       <div className="screen-pay-sal-proc__header">
         <div>
           <h1>Monthly Salary Processing (Demo)</h1>
-          <p>
-            Single-pass integer-paise calculation from attendance &amp; approved leaves. Never alters
-            Accounts Ledgers or initiates real payouts.
-          </p>
         </div>
       </div>
 

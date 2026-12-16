@@ -204,10 +204,6 @@ export function DailyAttendance() {
       <div className="screen-pay-daily-att__header">
         <div>
           <h1>Daily Attendance Register</h1>
-          <p>
-            Explicit punch tracking for {date}. Unmarked records stay &ldquo;Not Marked&rdquo; until
-            explicitly recorded; approved leaves and holidays are protected from bulk overwrite.
-          </p>
         </div>
         <div className="screen-pay-daily-att__header-actions">
           <Button variant="outline" icon={CalendarDays} onClick={() => navigate('/payroll/attendance/monthly')}>

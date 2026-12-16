@@ -219,9 +219,6 @@ export function PrintMediaDiary() {
             <h1>Diary — Print Media Execution</h1>
             <span className="screen-print-diary__doc">Doc p.5–6</span>
           </div>
-          <p className="screen-print-diary__desc">
-            Track daily publication status of issued Print Release Orders, record publication proof, and stage verified entries for Client Billing.
-          </p>
         </div>
 
         <div className="screen-print-diary__top-actions">

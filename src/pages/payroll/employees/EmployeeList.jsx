@@ -193,10 +193,6 @@ export function EmployeeList() {
       <div className="screen-pay-emp-list__header">
         <div>
           <h1>Employee Master Directory</h1>
-          <p>
-            Single shared workforce registry used across Order Forms, Release Orders, Recovery
-            Follow-ups, Attendance, and Leave Management.
-          </p>
         </div>
         <div className="screen-pay-emp-list__header-actions">
           <Button

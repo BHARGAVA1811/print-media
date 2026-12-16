@@ -197,9 +197,6 @@ export function ElectronicMediaDiary() {
             <h1>Diary — Electronic Media Execution</h1>
             <span className="screen-elec-diary__doc">Doc p.7–8</span>
           </div>
-          <p className="screen-elec-diary__desc">
-            Track broadcast telecast logs, confirm Telecast / Not Telecast status with proof, or reschedule missed spots without losing scheduling history.
-          </p>
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>

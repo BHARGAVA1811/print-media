@@ -143,7 +143,6 @@ export function BankBook() {
       <div className="screen-acc-bankbook__head">
         <div>
           <h1>Bank Book</h1>
-          <p>Bank-wise deposits, withdrawals, cheque/UTR instruments, and running balance from posted ledger entries.</p>
         </div>
         <div className="screen-acc-bankbook__head-actions">
           <Button variant="outline" icon={Download} onClick={() => data && bankBookService.exportCsv(data, filters.branchId)}>

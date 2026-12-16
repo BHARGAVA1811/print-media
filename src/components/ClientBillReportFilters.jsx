@@ -4,7 +4,7 @@ import './ClientBillReportFilters.css';
 
 export function ClientBillReportFilters({
   title,
-  subtitle = '',
+  subtitle: _subtitle = '',
   docPage = '',
   onRun,
   onReset,
@@ -24,7 +24,6 @@ export function ClientBillReportFilters({
             <h1>{title}</h1>
             {docPage ? <span className="ui-cb-rep-filters__doc">{docPage}</span> : null}
           </div>
-          {subtitle ? <p className="ui-cb-rep-filters__sub">{subtitle}</p> : null}
         </div>
 
         <div className="ui-cb-rep-filters__top-btns">

@@ -95,10 +95,6 @@ export function OptionalHolidayApplicationList() {
       <div className="screen-pay-oh-list__header">
         <div>
           <h1>Optional Holiday Applications</h1>
-          <p>
-            Track employee-opted restricted holidays (balance deducts only after approval; never
-            auto-applied globally).
-          </p>
         </div>
         <Button variant="primary" icon={Plus} onClick={() => navigate('/payroll/optional-holidays/apply')}>
           Apply Optional Holiday

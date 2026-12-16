@@ -85,7 +85,6 @@ export function GroupAccountsLedger() {
       <div className="screen-acc-grp-ledger__head">
         <div>
           <h1>Accounts Ledger — Group</h1>
-          <p>Group-level consolidation with optional nested subgroup traversal and expandable account transactions.</p>
         </div>
         <div className="screen-acc-grp-ledger__head-actions">
           <Button variant="outline" icon={Download} onClick={() => data && ledgerService.exportLedgerCsv(data, 'group-accounts-ledger')}>

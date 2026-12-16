@@ -81,10 +81,6 @@ export function LeavePolicyList() {
       <div className="screen-pay-leave-pol__header">
         <div>
           <h1>Leave Policy Master</h1>
-          <p>
-            Configure annual quotas, accrual cadence, carry-forward caps, half-day rules, and LOP
-            classification.
-          </p>
         </div>
         <Button variant="primary" icon={Plus} onClick={() => navigate('/payroll/leave/policies/new')}>
           New Leave Policy

@@ -5,7 +5,7 @@ import './VoucherFormHeader.css';
 
 export function VoucherFormHeader({
   title,
-  subtitle,
+  subtitle: _subtitle,
   voucherNumber = 'DRAFT',
   status = 'Draft',
   isFavorited = false,
@@ -20,7 +20,6 @@ export function VoucherFormHeader({
           <span className="ui-acc-vform-header__num">{voucherNumber}</span>
           <VoucherStatusBadge status={status} />
         </div>
-        {subtitle && <p>{subtitle}</p>}
       </div>
       <div className="ui-acc-vform-header__actions">
         {onToggleFavorite && (

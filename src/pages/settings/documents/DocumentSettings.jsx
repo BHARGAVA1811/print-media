@@ -142,10 +142,6 @@ export function DocumentSettings({ initialTab = 'branding' }) {
       <div className="screen-doc-settings__head">
         <div>
           <h1>Document Templates &amp; Print Settings</h1>
-          <p>
-            Configure branding, layout templates, paper geometry, bank remittance details, and legal terms for{' '}
-            <strong>{selectedCompany?.name || companyId}</strong>.
-          </p>
         </div>
         <div className="screen-doc-settings__head-actions">
           <Button variant="outline" icon={RotateCcw} onClick={() => setResetOpen(true)}>

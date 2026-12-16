@@ -96,7 +96,6 @@ export function ProfitAndLoss() {
       <div className="screen-acc-pnl__head">
         <div>
           <h1>Profit &amp; Loss Statement (Optional)</h1>
-          <p>Computed from posted income and expense journal lines only.</p>
         </div>
       </div>
 

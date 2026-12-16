@@ -165,7 +165,6 @@ export function BankDepositList() {
       <div className="screen-acc-bd-list__header">
         <div>
           <h1>Bank Deposits Entry (Contra)</h1>
-          <p>Internal cash-to-bank deposits, cheque deposits, and inter-bank transfers.</p>
         </div>
         <div className="screen-acc-bd-list__head-actions">
           <Button

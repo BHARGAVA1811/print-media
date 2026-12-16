@@ -13,20 +13,18 @@ export function OrderFinancialSummary({ mediaType = 'Print', totals = {} }) {
   return (
     <section className="ui-order-summary" aria-label="Order Financial Summary">
       <div className="ui-order-summary__head">
-        <div>
-          <h3 className="ui-order-summary__title">
-            {isElectronic
-              ? 'Electronic Media Booking Financial Summary'
-              : 'Print Media Booking Financial Summary'}
-          </h3>
-          <p className="ui-order-summary__disclaimer">
-            <Info size={13} />
-            <span>
-              Estimated booking values before GST and unconfirmed adjustments. Confirming an order
-              does not generate billing invoices or accounting entries.
-            </span>
-          </p>
-        </div>
+        <h3 className="ui-order-summary__title">
+          {isElectronic
+            ? 'Electronic Media Booking Financial Summary'
+            : 'Print Media Booking Financial Summary'}
+        </h3>
+        <p className="ui-order-summary__disclaimer">
+          <Info size={13} />
+          <span>
+            Estimated booking values before GST and unconfirmed adjustments. Confirming an order
+            does not generate billing invoices or accounting entries.
+          </span>
+        </p>
       </div>
 
       <div className="ui-order-summary__grid">
@@ -75,8 +73,8 @@ export function OrderFinancialSummary({ mediaType = 'Print', totals = {} }) {
 
         <div
           className={`ui-order-summary__item ui-order-summary__item--margin ${
-            margin < 0 ? 'is-negative' : ''
-          }`}
+            !isElectronic ? 'ui-order-summary__item--span2' : ''
+          } ${margin < 0 ? 'is-negative' : ''}`}
         >
           <span>Estimated Gross Margin</span>
           <strong className="tabular-nums">

@@ -119,7 +119,6 @@ export function PayslipList() {
       <div className="screen-pay-slips__header">
         <div>
           <h1>Employee Payslips (Demo)</h1>
-          <p>View and download printable demonstration payslips from finalized or draft runs.</p>
         </div>
       </div>
 

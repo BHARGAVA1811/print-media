@@ -134,7 +134,6 @@ export function LeaveApplicationList() {
       <div className="screen-pay-leave-list__header">
         <div>
           <h1>Leave Applications</h1>
-          <p>Search, inspect, edit, withdraw, or cancel employee leave requests.</p>
         </div>
         <div className="screen-pay-leave-list__actions">
           <Button

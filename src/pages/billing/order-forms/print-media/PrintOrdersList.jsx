@@ -276,7 +276,6 @@ export function PrintOrdersList() {
     <div className="screen-print-orders">
       <OrderPageHeader
         title="Print Media Order Forms"
-        description="Manage print campaign bookings, publication schedules, artwork references, and estimated booking values."
         docRef="Doc p.2–3"
         createLabel="Create Print Order"
         onCreateNew={() => navigate('/billing/order-forms/print/create')}

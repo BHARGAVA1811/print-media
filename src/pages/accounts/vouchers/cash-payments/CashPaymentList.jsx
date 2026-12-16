@@ -164,7 +164,6 @@ export function CashPaymentList() {
       <div className="screen-acc-cp-list__header">
         <div>
           <h1>Cash Payments Register</h1>
-          <p>Branch petty cash expenses, supplier cash settlements, and cash advances.</p>
         </div>
         <div className="screen-acc-cp-list__head-actions">
           <Button

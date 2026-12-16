@@ -142,10 +142,6 @@ export function MonthlyAttendance() {
       <div className="screen-pay-monthly-att__header">
         <div>
           <h1>Monthly Attendance Matrix</h1>
-          <p>
-            Click any eligible calendar cell to record or regularize attendance. Unmarked days stay
-            &ldquo;NM&rdquo; until explicitly recorded.
-          </p>
         </div>
         <div className="screen-pay-monthly-att__actions">
           <Button variant="outline" icon={CalendarCheck2} onClick={() => navigate('/payroll/attendance/daily')}>

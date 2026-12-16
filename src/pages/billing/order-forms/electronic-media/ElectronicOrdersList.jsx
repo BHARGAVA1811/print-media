@@ -275,7 +275,6 @@ export function ElectronicOrdersList() {
     <div className="screen-elec-orders">
       <OrderPageHeader
         title="Electronic Media Order Forms"
-        description="Manage television and broadcast spot bookings, programme linkages, duration pricing, and estimated margin."
         docRef="Doc p.2–3"
         createLabel="Create Electronic Order"
         onCreateNew={() => navigate('/billing/order-forms/electronic/create')}

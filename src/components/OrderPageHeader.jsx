@@ -5,7 +5,7 @@ import './OrderPageHeader.css';
 
 export function OrderPageHeader({
   title,
-  description,
+  description: _description,
   docRef = 'Doc p.3',
   createLabel = 'Create Order',
   onCreateNew,
@@ -23,7 +23,6 @@ export function OrderPageHeader({
             <h1 className="ui-order-header__title">{title}</h1>
             {docRef && <span className="ui-order-header__doc">{docRef}</span>}
           </div>
-          {description && <p className="ui-order-header__desc">{description}</p>}
         </div>
 
         <div className="ui-order-header__actions">

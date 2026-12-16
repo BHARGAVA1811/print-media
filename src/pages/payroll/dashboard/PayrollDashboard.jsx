@@ -189,10 +189,6 @@ export function PayrollDashboard() {
       <div className="screen-pay-dash__header">
         <div>
           <h1>Payroll, Attendance &amp; Leave Hub</h1>
-          <p>
-            Workforce roster, daily attendance register, leave approvals, and holiday calendar for{' '}
-            <strong>{selectedCompany.name}</strong>.
-          </p>
         </div>
         <div className="screen-pay-dash__header-actions">
           <Button

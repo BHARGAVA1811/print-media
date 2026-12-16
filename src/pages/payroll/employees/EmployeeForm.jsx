@@ -143,10 +143,6 @@ export function EmployeeForm() {
       <div className="screen-pay-emp-form__header">
         <div>
           <h1>{isEdit ? 'Edit Employee Profile' : 'Create Employee Profile'}</h1>
-          <p>
-            Changes update the shared Employee Master used across Order Forms, Release Orders,
-            Recovery, Attendance, and Leave.
-          </p>
         </div>
         <Button variant="outline" icon={ArrowLeft} onClick={() => navigate('/payroll/employees')}>
           Back to Directory

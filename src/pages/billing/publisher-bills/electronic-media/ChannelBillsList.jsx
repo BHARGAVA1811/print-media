@@ -282,7 +282,6 @@ export function ChannelBillsList() {
     <div className="screen-cb-list">
       <SupplierBillHeader
         title="Channel Bills — Electronic Media"
-        subtitle="Record and reconcile TV / broadcast Media Company bills independently from Client Bills."
         mediaType="Electronic"
         docPage="Doc p.13–14"
         actions={

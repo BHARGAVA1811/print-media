@@ -1,7 +1,14 @@
+.ui-elec-entry__stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
 .ui-elec-entry__grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-4);
+  grid-template-columns: minmax(135px, 1fr) minmax(175px, 1.35fr) minmax(160px, 1.3fr) minmax(150px, 1.2fr) minmax(155px, 1.2fr);
+  gap: var(--space-3);
+  align-items: start;
 }
 
 .ui-elec-entry__input {
@@ -14,6 +21,7 @@
   color: var(--color-text-primary);
   outline: none;
   width: 100%;
+  min-width: 0;
 }
 
 .ui-elec-entry__input:focus {
@@ -39,16 +47,17 @@
   font-size: var(--text-xs);
   color: var(--color-text-secondary);
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .ui-elec-entry__subcard {
-  padding: var(--space-4);
+  padding: var(--space-3) var(--space-4);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   background-color: var(--color-bg-subtle);
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
 
 .ui-elec-entry__subhead {
@@ -68,18 +77,44 @@
 .ui-elec-entry__hint {
   font-size: var(--text-xs);
   color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
-.ui-elec-entry__calc-grid {
+.ui-elec-entry__calc-grid,
+.ui-elec-entry__supplier-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: var(--space-3);
+  align-items: start;
 }
 
-.ui-elec-entry__supplier-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-3);
+.ui-elec-entry__total-field .ui-field__control {
+  background-color: var(--color-primary-50);
+  border-color: var(--color-primary-200);
+}
+
+.ui-elec-entry__total-field .ui-field__input {
+  color: var(--color-primary-700);
+  font-weight: var(--font-bold);
+}
+
+.ui-elec-entry__margin-field .ui-field__control {
+  background-color: var(--color-success-bg);
+  border-color: var(--color-success-border);
+}
+
+.ui-elec-entry__margin-field .ui-field__input {
+  color: var(--color-success-text);
+  font-weight: var(--font-bold);
+}
+
+.ui-elec-entry__margin-field.is-negative .ui-field__control {
+  background-color: var(--color-danger-bg);
+  border-color: var(--color-danger-border);
+}
+
+.ui-elec-entry__margin-field.is-negative .ui-field__input {
+  color: var(--color-danger-text);
 }
 
 .ui-elec-entry__actions {
@@ -88,15 +123,21 @@
   gap: var(--space-2);
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1120px) {
+  .ui-elec-entry__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
   .ui-elec-entry__calc-grid,
   .ui-elec-entry__supplier-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 900px) {
-  .ui-elec-entry__grid {
+  .ui-elec-entry__grid,
+  .ui-elec-entry__calc-grid,
+  .ui-elec-entry__supplier-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

@@ -4,7 +4,7 @@ import './SupplierBillReportFilters.css';
 
 export function SupplierBillReportFilters({
   title,
-  subtitle = '',
+  subtitle: _subtitle = '',
   docPage = '',
   onRun,
   onReset,
@@ -25,7 +25,6 @@ export function SupplierBillReportFilters({
             <h1>{title}</h1>
             {docPage ? <span className="ui-sb-rep-filters__doc">{docPage}</span> : null}
           </div>
-          {subtitle ? <p className="ui-sb-rep-filters__sub">{subtitle}</p> : null}
         </div>
 
         <div className="ui-sb-rep-filters__btns">

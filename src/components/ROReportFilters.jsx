@@ -15,7 +15,7 @@ const DATE_PRESETS = [
 
 export function ROReportFilters({
   title,
-  description,
+  description: _description,
   docRef = 'Doc p.6–8',
   dateBasisLabel = 'Publish Date',
   branchId = 'ALL',
@@ -44,7 +44,6 @@ export function ROReportFilters({
             <span className="ui-ro-report-filters__doc">{docRef}</span>
             <span className="ui-ro-report-filters__basis">Date Basis: {dateBasisLabel}</span>
           </div>
-          {description && <p className="ui-ro-report-filters__desc">{description}</p>}
         </div>
 
         <div className="ui-ro-report-filters__actions">

@@ -441,7 +441,6 @@ export function PrintClientBillForm() {
     <div className="screen-print-cb-form">
       <ClientBillHeader
         title={isEdit ? `Edit Draft Print Client Bill — ${form.billNumber}` : 'Create Client Bill — Print Media'}
-        subtitle="Select published Print Release Order entries, configure charges & GST, preview A4 Tax Invoice, and issue."
         mediaType="Print"
         lifecycleStatus={form.lifecycleStatus}
         docPage="Doc p.9"

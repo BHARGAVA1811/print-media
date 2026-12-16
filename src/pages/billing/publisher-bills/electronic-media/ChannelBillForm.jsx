@@ -518,7 +518,6 @@ export function ChannelBillForm() {
             ? `Edit Draft Channel Bill — ${form.internalReferenceNumber}`
             : 'Record Channel Bill — Electronic Media'
         }
-        subtitle="Match broadcast Media Company invoice against Telecast Release Order airtime costs and verify GST."
         mediaType="Electronic"
         lifecycleStatus={form.lifecycleStatus}
         docPage="Doc p.13–14"

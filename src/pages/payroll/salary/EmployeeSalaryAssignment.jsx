@@ -128,7 +128,6 @@ export function EmployeeSalaryAssignment() {
       <div className="screen-pay-sal-assign__header">
         <div>
           <h1>Employee Salary Assignment (Demo)</h1>
-          <p>Assign salary structures and optional BASIC overrides for demonstration runs.</p>
         </div>
       </div>
 

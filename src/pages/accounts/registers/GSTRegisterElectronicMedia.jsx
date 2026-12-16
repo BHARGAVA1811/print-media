@@ -80,7 +80,6 @@ export function GSTRegisterElectronicMedia() {
       <div className="screen-acc-gst-elec__head">
         <div>
           <h1>GST Register — Electronic Media</h1>
-          <p>Broadcast, radio, and digital media client tax register sourced from stored Electronic Media invoice snapshots.</p>
         </div>
         <div className="screen-acc-gst-elec__head-actions">
           <Button variant="outline" icon={Download} onClick={() => data && gstRegisterService.exportCsv(data, 'Electronic')}>

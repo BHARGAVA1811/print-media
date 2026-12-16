@@ -128,10 +128,6 @@ export function HolidayCalendar() {
       <div className="screen-pay-holidays__header">
         <div>
           <h1>Company &amp; Branch Holiday Calendar</h1>
-          <p>
-            Public/Company holidays mark eligible staff automatically; Optional holidays require an
-            approved Optional Holiday Application.
-          </p>
         </div>
         <Button variant="primary" icon={Plus} onClick={openCreate}>
           Add Holiday

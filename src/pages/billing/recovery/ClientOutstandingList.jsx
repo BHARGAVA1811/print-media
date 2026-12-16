@@ -171,9 +171,6 @@ export function ClientOutstandingList() {
       <header className="screen-rec-clients__header">
         <div>
           <h1>Client Outstanding List</h1>
-          <p>
-            Search and monitor clients with open receivables, oldest unpaid balances, and follow-up dates across authorized branches.
-          </p>
         </div>
 
         <div className="screen-rec-clients__acts">

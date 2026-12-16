@@ -190,9 +190,6 @@ export function CollectionHistory() {
       <header className="screen-rec-history__header">
         <div>
           <h1>Collection History</h1>
-          <p>
-            Read-only ledger of actual client receipt vouchers and invoice allocations shared with Accounts (future Receipt Voucher module).
-          </p>
         </div>
 
         <div className="screen-rec-history__acts no-print">

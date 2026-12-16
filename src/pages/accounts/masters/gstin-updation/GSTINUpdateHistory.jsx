@@ -66,7 +66,6 @@ export function GSTINUpdateHistory() {
       <div className="screen-acc-gstin-hist__head">
         <div>
           <h1>GSTIN Update Audit History</h1>
-          <p>Chronological record of GSTIN and HSN/SAC changes across clients, publishers, and accounts.</p>
         </div>
         <Button variant="outline" icon={ArrowLeft} onClick={() => navigate('/accounts/masters/gstin-updation')}>
           Back to GSTIN Updation

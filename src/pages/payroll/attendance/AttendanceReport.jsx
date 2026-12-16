@@ -120,7 +120,6 @@ export function AttendanceReport() {
       <div className="screen-pay-att-report__header">
         <div>
           <h1>{activeTitle}</h1>
-          <p>Export daily registers, monthly muster rolls, late logs, or unmarked registers.</p>
         </div>
         <div className="screen-pay-att-report__actions">
           <Button

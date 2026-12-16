@@ -71,9 +71,6 @@ export function ModuleScreenShell({
                 </span>
               )}
             </div>
-            {description && (
-              <p className="ui-screen-shell__desc">{description}</p>
-            )}
           </div>
           <div className="ui-screen-shell__header-actions">
             <Button

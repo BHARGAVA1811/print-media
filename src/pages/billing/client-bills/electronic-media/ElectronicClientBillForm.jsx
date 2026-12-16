@@ -473,7 +473,6 @@ export function ElectronicClientBillForm() {
     <div className="screen-elec-cb-form">
       <ClientBillHeader
         title={isEdit ? `Edit Draft Electronic Client Bill — ${form.billNumber}` : 'Create Client Bill — Electronic Media'}
-        subtitle="Select telecast Electronic Release Order entries, review client Previous Due separately, configure GST, and issue."
         mediaType="Electronic"
         lifecycleStatus={form.lifecycleStatus}
         docPage="Doc p.10"
