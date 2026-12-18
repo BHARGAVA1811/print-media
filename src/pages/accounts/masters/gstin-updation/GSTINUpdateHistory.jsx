@@ -11,14 +11,14 @@ import {
 } from '../../../../components';
 import { ACCOUNT_CATEGORIES } from '../../../../services/accountService';
 import { gstinUpdateService } from '../../../../services/gstinUpdateService';
-import { MOCK_BRANCHES } from '../../../../mock/branches';
+import { getBranchOperationalKey } from '../../../../models/branchModel';
 import { formatDateDDMMYYYY } from '../../../../utils/dateUtils';
 import { useCompany } from '../../../../hooks/useCompany';
 import './GSTINUpdateHistory.css';
 
 export function GSTINUpdateHistory() {
   const navigate = useNavigate();
-  const { selectedCompany } = useCompany();
+  const { selectedCompany, companyBranches } = useCompany();
   const companyId = selectedCompany?.id || '';
 
   const [branchId, setBranchId] = useState('ALL');
@@ -76,7 +76,14 @@ export function GSTINUpdateHistory() {
         <SearchableDropdown
           label="Branch"
           clearable={false}
-          options={[{ value: 'ALL', label: 'All Branches' }, ...MOCK_BRANCHES.map((b) => ({ value: b.name, label: b.name }))]}
+          options={[
+            { value: 'ALL', label: 'All Branches' },
+            ...companyBranches.map((b) => ({
+              value: getBranchOperationalKey(b),
+              label:
+                b.status === 'Inactive' ? `${b.name} (${b.code}) [Inactive]` : `${b.name} (${b.code})`,
+            })),
+          ]}
           value={branchId}
           onChange={(v) => setBranchId(v || 'ALL')}
         />

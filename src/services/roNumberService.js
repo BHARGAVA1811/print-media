@@ -1,13 +1,10 @@
 import apiClient, { USE_MOCK_API, mockDelay } from './apiClient';
 import { mockDataService } from './mockDataService';
-import { MOCK_BRANCHES } from '../mock/branches';
+import { branchService } from './branchService';
 import { MOCK_FINANCIAL_YEARS } from '../mock/companies';
 
-function getBranchCode(branchName) {
-  const match = MOCK_BRANCHES.find(
-    (b) => b.name.toUpperCase() === String(branchName || '').toUpperCase()
-  );
-  return match?.code || String(branchName || 'HO').slice(0, 3).toUpperCase();
+function getBranchCode(branchId, companyId = '') {
+  return branchService.resolveBranchCode(branchId, companyId);
 }
 
 function getFyShortCode(financialYearId) {
@@ -28,8 +25,8 @@ function extractTrailingSequence(roNumber = '', prefix = '') {
  * NOTE: Authoritative concurrent RO numbering will be assigned server-side by the ASP.NET Core Web API.
  */
 export const roNumberService = {
-  buildPrefix(branchId, financialYearId, mediaType = 'Print') {
-    const branchCode = getBranchCode(branchId);
+  buildPrefix(branchId, financialYearId, mediaType = 'Print', companyId = '') {
+    const branchCode = getBranchCode(branchId, companyId);
     const fyCode = getFyShortCode(financialYearId);
     const mediaCode = mediaType === 'Electronic' ? 'E' : 'P';
     return `${branchCode}-${fyCode}-RO-${mediaCode}-`;
@@ -43,7 +40,7 @@ export const roNumberService = {
     }
 
     const db = mockDataService.getDatabase();
-    const prefix = this.buildPrefix(branchId, financialYearId, mediaType);
+    const prefix = this.buildPrefix(branchId, financialYearId, mediaType, companyId);
     const counterKey = `${companyId}::${branchId}::${financialYearId}::${mediaType}`;
     const counters = db.roNumberCounters || {};
     const recordedHighWater = Number(counters[counterKey] || 0);
@@ -66,7 +63,7 @@ export const roNumberService = {
 
   reserveRONumber({ companyId, branchId, financialYearId, mediaType = 'Print', candidateNumber = '' }) {
     const db = mockDataService.getDatabase();
-    const prefix = this.buildPrefix(branchId, financialYearId, mediaType);
+    const prefix = this.buildPrefix(branchId, financialYearId, mediaType, companyId);
     const counterKey = `${companyId}::${branchId}::${financialYearId}::${mediaType}`;
     const counters = db.roNumberCounters || {};
 

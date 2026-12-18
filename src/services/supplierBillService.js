@@ -6,6 +6,7 @@ import {
   supplierBillNumberService,
 } from './supplierBillNumberService';
 import { releaseOrderService, enrichReleaseOrder } from './releaseOrderService';
+import { branchService } from './branchService';
 import {
   DEFAULT_CHANNEL_SUPPLIER_TAX_RATE,
   DEFAULT_PRINT_SUPPLIER_TAX_RATE,
@@ -420,7 +421,10 @@ export const supplierBillService = {
       if ((match.ro.lifecycleStatus || 'Issued') !== 'Issued') {
         throw new Error(`Release Order ${match.ro.roNumber} is not active Issued.`);
       }
-      if (match.ro.companyId !== payload.companyId || match.ro.branchId !== payload.branchId) {
+      if (
+        match.ro.companyId !== payload.companyId ||
+        !branchService.matchesBranchScope(match.ro.branchId, payload.branchId, payload.companyId)
+      ) {
         throw new Error(`RO ${match.ro.roNumber} does not belong to selected Company/Branch scope.`);
       }
       if (match.ro.supplierAccountId !== payload.supplierId && match.ro.supplierId !== payload.supplierId) {
@@ -472,6 +476,9 @@ export const supplierBillService = {
     }
     if (existing && (existing.lifecycleStatus || 'Recorded') !== 'Draft') {
       throw new Error(`Recorded or Cancelled bills cannot be edited directly. Status: ${existing.lifecycleStatus}.`);
+    }
+    if (!existing || existing.branchId !== payload.branchId) {
+      branchService.assertActiveCompanyBranch(payload.branchId, payload.companyId);
     }
 
     const billId = existingId || masterService.generateId(isElectronic ? 'CHB' : 'PB');

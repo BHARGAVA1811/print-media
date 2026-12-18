@@ -23,7 +23,7 @@ import {
 } from '../../../components';
 import { collectionHistoryService } from '../../../services/collectionHistoryService';
 import { recoveryService } from '../../../services/recoveryService';
-import { MOCK_BRANCHES } from '../../../mock/branches';
+import { getBranchOperationalKey } from '../../../models/branchModel';
 import { useCompany } from '../../../hooks/useCompany';
 import { useToast } from '../../../hooks/useToast';
 import { usePagination } from '../../../hooks/usePagination';
@@ -34,7 +34,7 @@ import './CollectionHistory.css';
 export function CollectionHistory() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { selectedCompany, activeBranch } = useCompany();
+  const { selectedCompany, activeBranch, companyBranches } = useCompany();
   const { addToast } = useToast();
 
   const companyId = selectedCompany?.id || '';
@@ -234,9 +234,9 @@ export function CollectionHistory() {
                 <span>Branch</span>
                 <select value={branchId} onChange={(e) => setBranchOverride(e.target.value)}>
                   <option value="ALL">All Authorized Branches</option>
-                  {MOCK_BRANCHES.map((b) => (
-                    <option key={b.code} value={b.name}>
-                      {b.name}
+                  {companyBranches.map((b) => (
+                    <option key={b.id} value={getBranchOperationalKey(b)}>
+                      {b.name}{b.status === 'Inactive' ? ' (Inactive)' : ''}
                     </option>
                   ))}
                 </select>

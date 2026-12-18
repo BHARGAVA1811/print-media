@@ -19,7 +19,6 @@ import {
 import { bankPaymentService } from '../../../../services/bankPaymentService';
 import { paymentAllocationService } from '../../../../services/paymentAllocationService';
 import { useVoucherFormController } from '../../../../hooks/useVoucherFormController';
-import { MOCK_BRANCHES } from '../../../../mock/branches';
 import { BANK_PAYMENT_MODES } from '../../../../utils/accountingCalculationUtils';
 import { formatCurrencyINR } from '../../../../utils/formatters';
 import './BankPaymentForm.css';
@@ -120,7 +119,7 @@ export function BankPaymentForm() {
               <SearchableDropdown
                 label="Branch *"
                 clearable={false}
-                options={MOCK_BRANCHES.map((b) => ({ value: b.name, label: b.name }))}
+                options={ctrl.branchOptions}
                 value={ctrl.form.branchId}
                 error={ctrl.fieldErrors.branchId}
                 onChange={(v) => ctrl.setForm((p) => ({ ...p, branchId: v || '' }))}

@@ -39,7 +39,7 @@ import { AccountsSummaryCards, VoucherStatusBadge } from '../../../components/ac
 import { accountsDashboardService } from '../../../services/accountsDashboardService';
 import { accountingMappingService } from '../../../services/accountingMappingService';
 import { accountingPostingService } from '../../../services/accountingPostingService';
-import { MOCK_BRANCHES } from '../../../mock/branches';
+import { getBranchOperationalKey } from '../../../models/branchModel';
 import { getAccountingTodayISO, getFYDateBounds } from '../../../utils/accountingDateUtils';
 import { formatCurrencyINR } from '../../../utils/formatters';
 import { formatDateDDMMYYYY } from '../../../utils/dateUtils';
@@ -49,7 +49,7 @@ import './AccountsDashboard.css';
 
 export function AccountsDashboard() {
   const navigate = useNavigate();
-  const { selectedCompany, selectedFY, activeBranch } = useCompany();
+  const { selectedCompany, selectedFY, activeBranch, companyBranches } = useCompany();
   const { addToast } = useToast();
 
   const companyId = selectedCompany?.id || '';
@@ -211,7 +211,10 @@ export function AccountsDashboard() {
 
   const branchOptions = [
     { value: 'ALL', label: 'All Branches' },
-    ...MOCK_BRANCHES.map((b) => ({ value: b.name, label: b.name })),
+    ...companyBranches.map((b) => ({
+      value: getBranchOperationalKey(b),
+      label: b.status === 'Inactive' ? `${b.name} (${b.code}) [Inactive]` : `${b.name} (${b.code})`,
+    })),
   ];
 
   return (

@@ -16,7 +16,8 @@ import {
 } from '../../../../services/accountService';
 import { accountGroupService } from '../../../../services/accountGroupService';
 import { locationService } from '../../../../services/locationService';
-import { MOCK_BRANCHES } from '../../../../mock/branches';
+import { branchService } from '../../../../services/branchService';
+import { getBranchOperationalKey } from '../../../../models/branchModel';
 import { useCompany } from '../../../../hooks/useCompany';
 import { useToast } from '../../../../hooks/useToast';
 import {
@@ -28,9 +29,11 @@ import {
 } from '../../../../utils/validators';
 import './AccountForm.css';
 
-const createDefaultBranchRows = () =>
-  MOCK_BRANCHES.map((b) => ({
-    branchId: b.name,
+const createDefaultBranchRows = (branches = []) =>
+  branches.map((b) => ({
+    branchId: getBranchOperationalKey(b),
+    branchName: b.name,
+    branchCode: b.code,
     selected: true,
     openingBalance: '0',
     drCr: 'Dr',
@@ -40,7 +43,7 @@ export function AccountForm({ mode = 'create' }) {
   const { id } = useParams();
   const isEdit = mode === 'edit';
 
-  const { selectedCompany, selectedFY } = useCompany();
+  const { selectedCompany, selectedFY, activeCompanyBranches } = useCompany();
   const { addToast } = useToast();
   const navigate = useNavigate();
 
@@ -81,7 +84,13 @@ export function AccountForm({ mode = 'create' }) {
     status: 'Active',
   });
 
-  const [branchRows, setBranchRows] = useState(createDefaultBranchRows);
+  const [branchRows, setBranchRows] = useState(() => {
+    const initialList =
+      activeCompanyBranches.length > 0
+        ? activeCompanyBranches
+        : branchService.getBranchesSync(companyId, { activeOnly: true });
+    return createDefaultBranchRows(initialList);
+  });
   const [branchSearch, setBranchSearch] = useState('');
   const [showLegacyTax, setShowLegacyTax] = useState(false);
 
@@ -231,7 +240,11 @@ export function AccountForm({ mode = 'create' }) {
   const visibleBranches = useMemo(() => {
     const q = branchSearch.trim().toLowerCase();
     if (!q) return branchRows;
-    return branchRows.filter((r) => r.branchId.toLowerCase().includes(q));
+    return branchRows.filter(
+      (r) =>
+        String(r.branchName || r.branchId || '').toLowerCase().includes(q) ||
+        String(r.branchCode || '').toLowerCase().includes(q)
+    );
   }, [branchRows, branchSearch]);
 
   const updateBranchRow = (branchId, patch) => {
@@ -323,7 +336,7 @@ export function AccountForm({ mode = 'create' }) {
             serviceTaxNo: '',
             remarks: '',
           }));
-          setBranchRows(createDefaultBranchRows());
+          setBranchRows(createDefaultBranchRows(activeCompanyBranches));
           setDirty(false);
         } else {
           navigate(`/accounts/masters/accounts/${created.id}`);
@@ -465,7 +478,7 @@ export function AccountForm({ mode = 'create' }) {
         badge={
           form.permissionMode === 'All'
             ? 'All Branches'
-            : `${selectedBranchCount} / ${MOCK_BRANCHES.length} Branches`
+            : `${selectedBranchCount} / ${branchRows.length} Branches`
         }
       >
         <div className="screen-acc-form__branch-toolbar">
@@ -558,7 +571,9 @@ export function AccountForm({ mode = 'create' }) {
                         aria-label={`Allow ${row.branchId}`}
                       />
                     </td>
-                    <td className="screen-acc-form__branch-name">{row.branchId}</td>
+                    <td className="screen-acc-form__branch-name">
+                      {row.branchName ? `${row.branchName} (${row.branchCode || ''})` : row.branchId}
+                    </td>
                     <td>
                       <input
                         type="number"

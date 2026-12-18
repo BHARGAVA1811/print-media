@@ -10,7 +10,8 @@ import {
   collectionFollowUpService,
 } from '../services/collectionFollowUpService';
 import { clientOutstandingService } from '../services/clientOutstandingService';
-import { MOCK_BRANCHES } from '../mock/branches';
+import { useCompany } from '../hooks/useCompany';
+import { getBranchOperationalKey } from '../models/branchModel';
 import { formatCurrencyINR } from '../utils/formatters';
 import { formatDateDDMMYYYY } from '../utils/dateUtils';
 import { getLocalTodayISO } from '../utils/recoveryCalculationUtils';
@@ -20,18 +21,24 @@ export function CollectionFollowUpForm({
   isOpen,
   onClose,
   companyId,
-  defaultBranchId = 'BHIMAVARAM',
+  defaultBranchId = '',
   initialFollowUp = null,
   initialClientId = '',
   initialInvoiceIds = [],
   clients = [],
   onSaved,
 }) {
+  const { activeCompanyBranches } = useCompany();
+  const fallbackBranchKey = activeCompanyBranches[0]
+    ? getBranchOperationalKey(activeCompanyBranches[0])
+    : '';
+  const resolvedDefault =
+    defaultBranchId && defaultBranchId !== 'ALL' ? defaultBranchId : fallbackBranchKey;
   const isEdit = Boolean(initialFollowUp?.id);
 
   const [form, setForm] = useState({
     clientId: '',
-    branchId: defaultBranchId === 'ALL' ? 'BHIMAVARAM' : defaultBranchId,
+    branchId: resolvedDefault,
     contactPersonSnapshot: '',
     contactNumberSnapshot: '',
     invoiceIds: [],
@@ -63,7 +70,7 @@ export function CollectionFollowUpForm({
         clientId: initialFollowUp?.clientId || initialClientId || '',
         branchId:
           initialFollowUp?.branchId ||
-          (defaultBranchId && defaultBranchId !== 'ALL' ? defaultBranchId : 'BHIMAVARAM'),
+          (defaultBranchId && defaultBranchId !== 'ALL' ? defaultBranchId : fallbackBranchKey),
         contactPersonSnapshot: initialFollowUp?.contactPersonSnapshot || '',
         contactNumberSnapshot: initialFollowUp?.contactNumberSnapshot || '',
         invoiceIds: initialFollowUp?.invoiceIds || initialInvoiceIds || [],
@@ -91,6 +98,7 @@ export function CollectionFollowUpForm({
     isOpen,
     companyId,
     defaultBranchId,
+    fallbackBranchKey,
     initialFollowUp,
     initialClientId,
     initialInvoiceIds,
@@ -222,14 +230,22 @@ export function CollectionFollowUpForm({
           <label className="ui-rec-fu-form__field">
             <span>Branch *</span>
             <select
-              value={form.branchId}
+              value={form.branchId || ''}
               onChange={(e) => setForm((p) => ({ ...p, branchId: e.target.value }))}
+              disabled={activeCompanyBranches.length === 0}
             >
-              {MOCK_BRANCHES.map((b) => (
-                <option key={b.code} value={b.name}>
-                  {b.name}
-                </option>
-              ))}
+              {activeCompanyBranches.length === 0 ? (
+                <option value="">-- No Active Branch --</option>
+              ) : (
+                activeCompanyBranches.map((b) => {
+                  const val = getBranchOperationalKey(b);
+                  return (
+                    <option key={b.id} value={val}>
+                      {b.name} ({b.code})
+                    </option>
+                  );
+                })
+              )}
             </select>
           </label>
 

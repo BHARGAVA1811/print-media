@@ -28,7 +28,6 @@ import { positionService } from '../../../../services/positionService';
 import { languageService } from '../../../../services/languageService';
 import { attachmentService } from '../../../../services/attachmentService';
 import { masterService } from '../../../../services/masterService';
-import { MOCK_BRANCHES } from '../../../../mock/branches';
 import { PRINT_MATERIAL_SUGGESTIONS } from '../../../../mock/ordersData';
 import {
   calculatePrintEntry,
@@ -44,7 +43,7 @@ import './PrintROForm.css';
 
 function resolveDefaultBranch(activeBranch) {
   if (activeBranch && activeBranch !== 'ALL') return activeBranch;
-  return MOCK_BRANCHES[0]?.name || 'BHIMAVARAM';
+  return '';
 }
 
 function createEmptyPrintEntry(defaultDate) {

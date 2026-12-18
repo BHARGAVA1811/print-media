@@ -3,6 +3,7 @@ import Button from '../Button';
 import DatePicker from '../DatePicker';
 import InputField from '../InputField';
 import SearchableDropdown from '../SearchableDropdown';
+import { getBranchOperationalKey } from '../../models/branchModel';
 import './FinancialReportFilters.css';
 
 export function FinancialReportFilters({
@@ -17,7 +18,10 @@ export function FinancialReportFilters({
 }) {
   const branchOptions = [
     { value: 'ALL', label: 'All Branches' },
-    ...branches.map((b) => ({ value: b.name || b.id, label: b.name })),
+    ...branches.map((b) => ({
+      value: b.id || b.legacyBranchKey ? getBranchOperationalKey(b) : (b.name || ''),
+      label: b.status === 'Inactive' ? `${b.name} (${b.code}) [Inactive]` : b.code ? `${b.name} (${b.code})` : b.name,
+    })),
   ];
 
   return (

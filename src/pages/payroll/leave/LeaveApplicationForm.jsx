@@ -40,7 +40,7 @@ export function LeaveApplicationForm() {
   const [balances, setBalances] = useState([]);
 
   const [form, setForm] = useState({
-    branchId: activeBranch && activeBranch !== 'ALL' ? activeBranch : 'BHIMAVARAM',
+    branchId: activeBranch && activeBranch !== 'ALL' ? activeBranch : '',
     departmentId: 'DEPT-SCS',
     employeeId: initialEmpId,
     applicationDate: getPayrollTodayISO(),

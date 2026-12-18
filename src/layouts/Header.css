@@ -110,6 +110,12 @@
   box-shadow: var(--shadow-focus);
 }
 
+.layout-header__select-pill--warning {
+  border-color: #F59E0B;
+  background-color: #FFFBEB;
+  color: #92400E;
+}
+
 .layout-header__pill-icon {
   color: var(--color-primary-hover);
   flex-shrink: 0;

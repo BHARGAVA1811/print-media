@@ -12,6 +12,7 @@ export const STORAGE_KEYS = Object.freeze({
   SELECTED_COMPANY: 'selected_company',
   SELECTED_FY: 'selected_fy',
   SELECTED_BRANCH: 'active_branch',
+  COMPANY_BRANCH_PREFS: 'company_branch_prefs',
   SIDEBAR_COLLAPSED: 'sidebar_collapsed',
   FAVORITES_LEGACY: 'favorites',
   NOTIFICATIONS: 'notifications',

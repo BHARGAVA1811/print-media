@@ -32,7 +32,7 @@ import {
   downloadOutstandingStatementPdf,
 } from '../../../services/recoveryDocumentService';
 import { favoritesService } from '../../../services/favoritesService';
-import { MOCK_BRANCHES } from '../../../mock/branches';
+import { getBranchOperationalKey } from '../../../models/branchModel';
 import { useAuth } from '../../../hooks/useAuth';
 import { useCompany } from '../../../hooks/useCompany';
 import { useToast } from '../../../hooks/useToast';
@@ -46,7 +46,7 @@ export function OutstandingStatement() {
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const { user } = useAuth();
-  const { selectedCompany, selectedFY, activeBranch } = useCompany();
+  const { selectedCompany, selectedFY, activeBranch, companyBranches } = useCompany();
   const { addToast } = useToast();
 
   const companyId = selectedCompany?.id || '';
@@ -345,9 +345,9 @@ export function OutstandingStatement() {
                 onChange={(e) => setDraftFilters((p) => ({ ...p, branchId: e.target.value }))}
               >
                 <option value="ALL">-- All Branches --</option>
-                {MOCK_BRANCHES.map((b) => (
-                  <option key={b.code} value={b.name}>
-                    {b.name}
+                {companyBranches.map((b) => (
+                  <option key={b.id} value={getBranchOperationalKey(b)}>
+                    {b.name}{b.status === 'Inactive' ? ' (Inactive)' : ''}
                   </option>
                 ))}
               </select>

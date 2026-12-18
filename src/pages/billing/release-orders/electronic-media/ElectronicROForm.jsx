@@ -29,7 +29,6 @@ import { publicationService } from '../../../../services/publicationService';
 import { editionService } from '../../../../services/editionService';
 import { positionService } from '../../../../services/positionService';
 import { masterService } from '../../../../services/masterService';
-import { MOCK_BRANCHES } from '../../../../mock/branches';
 import { ELECTRONIC_CATEGORY_SUGGESTIONS } from '../../../../mock/ordersData';
 import {
   ELECTRONIC_RATE_BASIS_OPTIONS,
@@ -47,7 +46,7 @@ import './ElectronicROForm.css';
 
 function resolveDefaultBranch(activeBranch) {
   if (activeBranch && activeBranch !== 'ALL') return activeBranch;
-  return MOCK_BRANCHES[0]?.name || 'BHIMAVARAM';
+  return '';
 }
 
 function createEmptyElecRoEntry(defaultDate) {

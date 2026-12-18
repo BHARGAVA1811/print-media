@@ -3,6 +3,7 @@ import { formatDateDDMMYYYY } from '../utils/dateUtils';
 import { formatCurrencyINR } from '../utils/formatters';
 import { formatTime12Hour } from '../utils/orderCalculationUtils';
 import { amountToIndianWords } from '../utils/clientBillCalculationUtils';
+import { branchService } from './branchService';
 
 function formatPdfCurrency(amount) {
   const num = Number(amount || 0);
@@ -150,13 +151,28 @@ export function buildCanonicalSupplierBillModel(bill, company = null) {
     billDateLabel: formatDateDDMMYYYY(bill.billDate || bill.transactionDate),
     dueDateLabel: bill.dueDate ? formatDateDDMMYYYY(bill.dueDate) : '—',
     billReceivedDateLabel: bill.billReceivedDate ? formatDateDDMMYYYY(bill.billReceivedDate) : '—',
-    companyInfo: {
-      initials: company?.initials || 'KC',
-      legalName: company?.name || 'Agency Entity',
-      addressLine: company?.location || '',
-      branchName: bill.branchId || '',
-      gstin: company?.gstin || '',
-    },
+    companyInfo: (() => {
+      const resolvedBranch = bill.branchId
+        ? branchService.resolveBranchByKey(bill.branchId, bill.companyId || company?.id || '')
+        : null;
+      const branchAddr = [
+        resolvedBranch?.addressLine1,
+        resolvedBranch?.addressLine2,
+        resolvedBranch?.location,
+      ]
+        .filter(Boolean)
+        .join(', ');
+      return {
+        initials: company?.initials || 'KC',
+        legalName: company?.name || 'Agency Entity',
+        addressLine: branchAddr || company?.location || '',
+        branchName: resolvedBranch?.name || bill.branchId || '',
+        gstin:
+          resolvedBranch?.gstRegistrationStatus === 'Separate Registration' && resolvedBranch?.gstin
+            ? resolvedBranch.gstin
+            : resolvedBranch?.gstin || company?.gstin || '',
+      };
+    })(),
     supplierInfo: {
       name: bill.supplierNameSnapshot || bill.supplierName || '—',
       address: bill.supplierAddressSnapshot || '',

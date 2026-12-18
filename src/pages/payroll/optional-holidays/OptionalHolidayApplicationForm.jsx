@@ -23,7 +23,7 @@ export function OptionalHolidayApplicationForm() {
   const [balanceInfo, setBalanceInfo] = useState({ availableBalance: 0, entitlement: 2, used: 0 });
 
   const [form, setForm] = useState({
-    branchId: activeBranch && activeBranch !== 'ALL' ? activeBranch : 'BHIMAVARAM',
+    branchId: activeBranch && activeBranch !== 'ALL' ? activeBranch : '',
     departmentId: 'DEPT-SCS',
     employeeId: '',
     holidayId: '',
@@ -44,6 +44,10 @@ export function OptionalHolidayApplicationForm() {
         setMasters(masterRes);
         setEmployees(empRes);
         setOptionalHolidays(holRes.filter((h) => h.status !== 'Inactive'));
+        setForm((prev) => ({
+          ...prev,
+          branchId: prev.branchId || masterRes.branches?.[0]?.id || '',
+        }));
       })
       .catch((err) => {
         if (active) addToast({ title: 'Load failed', message: err.message, type: 'error' });

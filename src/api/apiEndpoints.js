@@ -33,6 +33,11 @@ export const API_ENDPOINTS = {
     financialYears: '/financial-years',
     selectContext: '/auth/select-company',
   },
+  branches: {
+    byCompany: (companyId) => `/companies/${enc(companyId)}/branches`,
+    byId: (companyId, branchId) => `/companies/${enc(companyId)}/branches/${enc(branchId)}`,
+    status: (companyId, branchId) => `/companies/${enc(companyId)}/branches/${enc(branchId)}/status`,
+  },
   users: {
     list: '/users',
     roles: '/roles',

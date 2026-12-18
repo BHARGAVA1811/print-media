@@ -17,7 +17,7 @@ import { PRINT_EXECUTION_STATUSES, RO_LIFECYCLE_STATUSES } from '../../../../ser
 import { orderService } from '../../../../services/orderService';
 import { accountService } from '../../../../services/accountService';
 import { publicationService } from '../../../../services/publicationService';
-import { MOCK_BRANCHES } from '../../../../mock/branches';
+import { getBranchOperationalKey } from '../../../../models/branchModel';
 import { useCompany } from '../../../../hooks/useCompany';
 import { useAuth } from '../../../../hooks/useAuth';
 import { useToast } from '../../../../hooks/useToast';
@@ -28,7 +28,7 @@ import { exportRowsToCsv } from '../../../../utils/exportCsv';
 import './PrintROList.css';
 
 export function PrintROList() {
-  const { selectedCompany, selectedFY, activeBranch } = useCompany();
+  const { selectedCompany, selectedFY, activeBranch, companyBranches } = useCompany();
   const { user } = useAuth();
   const { addToast } = useToast();
   const navigate = useNavigate();
@@ -418,9 +418,9 @@ export function PrintROList() {
               onChange={(e) => setBranchOverride(e.target.value)}
             >
               <option value="ALL">All Branches</option>
-              {MOCK_BRANCHES.map((b) => (
-                <option key={b.code} value={b.name}>
-                  {b.name}
+              {companyBranches.map((b) => (
+                <option key={b.id} value={getBranchOperationalKey(b)}>
+                  {b.name}{b.status === 'Inactive' ? ' (Inactive)' : ''}
                 </option>
               ))}
             </select>

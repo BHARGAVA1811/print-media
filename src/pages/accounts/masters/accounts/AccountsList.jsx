@@ -10,14 +10,14 @@ import {
 } from '../../../../components';
 import { ACCOUNT_CATEGORIES, accountService } from '../../../../services/accountService';
 import { accountGroupService } from '../../../../services/accountGroupService';
-import { MOCK_BRANCHES } from '../../../../mock/branches';
+import { getBranchOperationalKey } from '../../../../models/branchModel';
 import { useCompany } from '../../../../hooks/useCompany';
 import { useToast } from '../../../../hooks/useToast';
 import { exportRowsToCsv } from '../../../../utils/exportCsv';
 import './AccountsList.css';
 
 export function AccountsList() {
-  const { selectedCompany } = useCompany();
+  const { selectedCompany, companyBranches } = useCompany();
   const { addToast } = useToast();
   const navigate = useNavigate();
 
@@ -219,9 +219,9 @@ export function AccountsList() {
             onChange={(e) => setBranchFilter(e.target.value)}
           >
             <option value="">All Branches</option>
-            {MOCK_BRANCHES.map((b) => (
-              <option key={b.code} value={b.name}>
-                {b.name}
+            {companyBranches.map((b) => (
+              <option key={b.id} value={getBranchOperationalKey(b)}>
+                {b.name}{b.status === 'Inactive' ? ' (Inactive)' : ''}
               </option>
             ))}
           </select>

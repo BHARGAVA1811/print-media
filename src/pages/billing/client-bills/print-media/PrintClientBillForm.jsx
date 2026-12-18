@@ -19,7 +19,8 @@ import { clientBillNumberService } from '../../../../services/clientBillNumberSe
 import { accountService } from '../../../../services/accountService';
 import { publicationService } from '../../../../services/publicationService';
 import { editionService } from '../../../../services/editionService';
-import { MOCK_BRANCHES } from '../../../../mock/branches';
+import { branchService } from '../../../../services/branchService';
+import { getBranchOperationalKey } from '../../../../models/branchModel';
 import { useCompany } from '../../../../hooks/useCompany';
 import { useAuth } from '../../../../hooks/useAuth';
 import { useToast } from '../../../../hooks/useToast';
@@ -42,7 +43,7 @@ export function PrintClientBillForm() {
   const { id } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { selectedCompany, selectedFY, activeBranch } = useCompany();
+  const { selectedCompany, selectedFY, activeBranch, activeCompanyBranches } = useCompany();
   const { user } = useAuth();
   const { addToast } = useToast();
 
@@ -59,7 +60,7 @@ export function PrintClientBillForm() {
   const [blockedIssuedBill, setBlockedIssuedBill] = useState(false);
 
   const [form, setForm] = useState(() => ({
-    branchId: activeBranch && activeBranch !== 'ALL' ? activeBranch : 'BHIMAVARAM',
+    branchId: activeBranch && activeBranch !== 'ALL' ? activeBranch : '',
     clientId: '',
     billNumber: '',
     billToClient: '',
@@ -165,12 +166,16 @@ export function PrintClientBillForm() {
           setEntries(existing.entries || []);
           setIsDirty(false);
         } else {
+          const matchedPre = preBranchId ? branchService.resolveBranchByKey(preBranchId, companyId) : null;
+          const activeList = branchService.getBranchesSync(companyId, { activeOnly: true });
           const initBranch =
-            preBranchId && MOCK_BRANCHES.some((b) => b.name === preBranchId)
-              ? preBranchId
+            matchedPre && matchedPre.status === 'Active'
+              ? getBranchOperationalKey(matchedPre)
               : activeBranch && activeBranch !== 'ALL'
                 ? activeBranch
-                : 'BHIMAVARAM';
+                : activeList[0]
+                  ? getBranchOperationalKey(activeList[0])
+                  : '';
           const suggestedNo = await printClientBillService.previewNextNumber({
             companyId,
             branchId: initBranch,
@@ -451,7 +456,7 @@ export function PrintClientBillForm() {
           <ClientBillingDetails
             mediaType="Print"
             form={form}
-            branches={MOCK_BRANCHES}
+            branches={activeCompanyBranches}
             clients={clients}
             billPrefix={billPrefix}
             errors={fieldErrors}

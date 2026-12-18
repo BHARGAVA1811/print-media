@@ -25,7 +25,7 @@ import { invoiceDocumentService } from '../invoiceDocumentService';
 import { supplierBillDocumentService } from '../supplierBillDocumentService';
 import { buildCanonicalStatementModel } from '../recoveryDocumentService';
 import { documentSettingsService } from './documentSettingsService';
-import { MOCK_COMPANIES } from '../../mock/companies';
+import { branchService } from '../branchService';
 import { formatAmountInWords } from '../../utils/documents/amountInWords';
 import { cleanDocText, formatDocDate, joinNonEmpty, maskAccountNumber } from '../../utils/documents/documentFormattingUtils';
 import { formatTime12Hour } from '../../utils/orderCalculationUtils';
@@ -34,20 +34,21 @@ import { getAccountingTodayISO, getFYDateBounds } from '../../utils/accountingDa
 import { getPayrollTodayISO } from '../../utils/payrollDateUtils';
 
 function resolveCompanySnapshot(companyId, settings, historical = {}) {
-  const masterComp = MOCK_COMPANIES.find((c) => c.id === companyId) || MOCK_COMPANIES[0] || {};
+  const companies = mockDataService.getCompanies();
+  const masterComp = companies.find((c) => c.id === companyId) || companies[0] || {};
   const b = settings?.branding || {};
   return {
     id: companyId || masterComp.id,
     initials: masterComp.initials || 'PM',
     name: cleanDocText(historical.companyName || b.displayName || masterComp.name, 'Agency Entity'),
-    tradingName: cleanDocText(historical.tradingName || b.tradingName),
-    address: cleanDocText(historical.companyAddress || b.registeredAddress || masterComp.location),
-    phone: cleanDocText(historical.companyPhone || b.phone),
-    email: cleanDocText(historical.companyEmail || b.email),
-    website: cleanDocText(b.website),
+    tradingName: cleanDocText(historical.tradingName || b.tradingName || masterComp.shortName),
+    address: cleanDocText(historical.companyAddress || b.registeredAddress || masterComp.address || masterComp.location),
+    phone: cleanDocText(historical.companyPhone || b.phone || masterComp.mobile || masterComp.phone),
+    email: cleanDocText(historical.companyEmail || b.email || masterComp.email),
+    website: cleanDocText(b.website || masterComp.website),
     gstin: cleanDocText(historical.companyGstin || b.gstin || masterComp.gstin),
-    pan: cleanDocText(historical.companyPan || b.pan),
-    logoDataUrl: b.logoDataUrl || '',
+    pan: cleanDocText(historical.companyPan || b.pan || masterComp.pan),
+    logoDataUrl: b.logoDataUrl || masterComp.logoDataUrl || '',
     bankDetails: b.bankDetails || null,
   };
 }
@@ -81,6 +82,21 @@ export const documentAdapterService = {
     const supplierMap = mockDataService.getSupplierMap();
     const empMap = Object.fromEntries((db.executives || []).map((e) => [e.id, e]));
     const compSnap = resolveCompanySnapshot(companyId, settings);
+    const branchDisplay = (id) =>
+      !id || id === 'ALL' ? 'All Branches' : branchService.resolveBranchLabel(id, companyId);
+    const withBranchSnap = (id) => {
+      const br = id && id !== 'ALL' ? branchService.resolveBranchByKey(id, companyId) : null;
+      if (!br) return compSnap;
+      const brAddr = [br.addressLine1, br.addressLine2, br.location].filter(Boolean).join(', ');
+      return {
+        ...compSnap,
+        address: brAddr || compSnap.address,
+        gstin:
+          br.gstRegistrationStatus === 'Separate Registration' && br.gstin
+            ? br.gstin
+            : br.gstin || compSnap.gstin,
+      };
+    };
 
     // 1. PRINT / ELECTRONIC ORDER FORMS
     if (documentType === 'print-order' || documentType === 'electronic-order') {
@@ -160,8 +176,8 @@ export const documentAdapterService = {
         watermarkText: order.status === 'Draft' ? 'DRAFT ORDER FORM' : order.status === 'Cancelled' ? 'CANCELLED ORDER' : '',
         recommendedPaperSize: 'A4',
         recommendedOrientation: 'portrait',
-        companySnapshot: compSnap,
-        branchLabel: order.branchId,
+        companySnapshot: withBranchSnap(order.branchId),
+        branchLabel: branchDisplay(order.branchId),
         metadata: [
           { label: 'Order Number', value: order.orderNumber },
           { label: 'Order Date', value: formatDocDate(order.orderDate) },
@@ -278,8 +294,8 @@ export const documentAdapterService = {
               : '',
         recommendedPaperSize: 'A4',
         recommendedOrientation: isElectronic || showInternal ? 'landscape' : 'portrait',
-        companySnapshot: compSnap,
-        branchLabel: ro.branchId,
+        companySnapshot: withBranchSnap(ro.branchId),
+        branchLabel: branchDisplay(ro.branchId),
         metadata: [
           { label: 'RO Number', value: ro.roNumber },
           { label: 'RO Date', value: formatDocDate(ro.roDate) },
@@ -375,14 +391,17 @@ export const documentAdapterService = {
         watermarkText: model.watermarkText,
         recommendedPaperSize: 'A4',
         recommendedOrientation: 'portrait',
-        companySnapshot: { ...compSnap, gstin: model.companyInfo.gstin || compSnap.gstin },
-        branchLabel: model.companyInfo.branchName,
+        companySnapshot: {
+          ...withBranchSnap(bill.branchId),
+          gstin: model.companyInfo.gstin || compSnap.gstin,
+        },
+        branchLabel: branchDisplay(bill.branchId),
         metadata: [
           { label: 'Invoice Number', value: model.billNumber },
           { label: 'Bill Date', value: model.billDateLabel },
           { label: 'Due Date', value: model.dueDateLabel },
           { label: 'Financial Year', value: bill.financialYearId },
-          { label: 'Branch', value: bill.branchId },
+          { label: 'Branch', value: branchDisplay(bill.branchId) },
           { label: 'Place of Supply', value: cleanDocText(model.clientInfo.placeOfSupply) },
           { label: 'RO References', value: cleanDocText(bill.roNumbersSummary) },
         ],
@@ -435,8 +454,8 @@ export const documentAdapterService = {
         watermarkText: adj.status === 'Reversed' ? 'REVERSED NOTE' : '',
         recommendedPaperSize: 'A4',
         recommendedOrientation: 'portrait',
-        companySnapshot: compSnap,
-        branchLabel: adj.branchId,
+        companySnapshot: withBranchSnap(adj.branchId),
+        branchLabel: branchDisplay(adj.branchId),
         metadata: [
           { label: 'Note Number', value: adj.adjustmentNumber || adj.id },
           { label: 'Adjustment Date', value: formatDocDate(adj.adjustmentDate) },
@@ -531,8 +550,8 @@ export const documentAdapterService = {
         watermarkText: model.watermarkText,
         recommendedPaperSize: 'A4',
         recommendedOrientation: 'landscape',
-        companySnapshot: compSnap,
-        branchLabel: bill.branchId,
+        companySnapshot: withBranchSnap(bill.branchId),
+        branchLabel: branchDisplay(bill.branchId),
         metadata: [
           { label: 'Internal Ref #', value: model.internalReferenceNumber },
           { label: 'Vendor Invoice #', value: bill.supplierBillNumber },
@@ -603,8 +622,8 @@ export const documentAdapterService = {
               : '',
         recommendedPaperSize: query.paperSize === 'A5' ? 'A5' : 'A4',
         recommendedOrientation: 'portrait',
-        companySnapshot: compSnap,
-        branchLabel: receipt.branchId,
+        companySnapshot: withBranchSnap(receipt.branchId),
+        branchLabel: branchDisplay(receipt.branchId),
         metadata: [
           { label: 'Receipt No', value: receipt.receiptNumber || receipt.id },
           { label: 'Receipt Date', value: formatDocDate(receipt.receiptDate) },
@@ -674,12 +693,12 @@ export const documentAdapterService = {
         watermarkText: voucher.status === 'Draft' || voucher.status === 'Reversed' || voucher.status === 'Cancelled' ? `${voucher.status.toUpperCase()} VOUCHER` : '',
         recommendedPaperSize: query.paperSize === 'A5' ? 'A5' : 'A4',
         recommendedOrientation: 'portrait',
-        companySnapshot: compSnap,
-        branchLabel: voucher.branchId,
+        companySnapshot: withBranchSnap(voucher.branchId),
+        branchLabel: branchDisplay(voucher.branchId),
         metadata: [
           { label: 'Voucher No', value: voucher.voucherNumber },
           { label: 'Transaction Date', value: formatDocDate(voucher.transactionDate) },
-          { label: 'Branch', value: voucher.branchId },
+          { label: 'Branch', value: branchDisplay(voucher.branchId) },
           { label: voucher.voucherType === 'Bank Deposit' ? 'Destination Bank' : 'Primary Cash/Bank A/c', value: voucher.primaryAccountName },
           { label: 'Payment Mode', value: voucher.paymentMode },
           { label: 'Cheque / UTR Ref', value: cleanDocText(voucher.chequeNumber || voucher.referenceNumber) },
@@ -758,8 +777,8 @@ export const documentAdapterService = {
         watermarkText: model.watermarkText,
         recommendedPaperSize: 'A4',
         recommendedOrientation: 'portrait',
-        companySnapshot: compSnap,
-        branchLabel: slip.branchId,
+        companySnapshot: withBranchSnap(slip.branchKey || slip.branchId),
+        branchLabel: branchDisplay(slip.branchKey || slip.branchId),
         metadata: [
           { label: 'Employee Name', value: model.employeeName },
           { label: 'Employee Code', value: model.employeeCode },
@@ -827,9 +846,9 @@ export const documentAdapterService = {
         recommendedPaperSize: 'A4',
         recommendedOrientation: 'landscape',
         companySnapshot: compSnap,
-        branchLabel: query.branchId || branchId,
+        branchLabel: branchDisplay(query.branchId || branchId),
         metadata: [
-          { label: 'Branch Scope', value: query.branchId || branchId },
+          { label: 'Branch Scope', value: branchDisplay(query.branchId || branchId) },
           { label: 'From Date', value: formatDocDate(query.fromDate) },
           { label: 'To Date', value: formatDocDate(query.toDate) },
         ],
@@ -876,7 +895,7 @@ export const documentAdapterService = {
         recommendedPaperSize: 'A4',
         recommendedOrientation: 'portrait',
         companySnapshot: compSnap,
-        branchLabel: query.branchId || branchId,
+        branchLabel: branchDisplay(query.branchId || branchId),
         table: { columns: cols, rows },
         financialSummary: [],
         notesAndTerms: [],
@@ -934,7 +953,7 @@ export const documentAdapterService = {
         recommendedPaperSize: 'A4',
         recommendedOrientation: 'landscape',
         companySnapshot: compSnap,
-        branchLabel: repBranch,
+        branchLabel: branchDisplay(repBranch),
         metadata: [
           { label: 'Financial Year', value: financialYearId },
           { label: 'Branch Scope', value: repBranch },
@@ -995,7 +1014,7 @@ export const documentAdapterService = {
         recommendedPaperSize: 'A4',
         recommendedOrientation: 'landscape',
         companySnapshot: compSnap,
-        branchLabel: repBranch,
+        branchLabel: branchDisplay(repBranch),
         table: {
           columns: cols,
           rows: flatRows.map((r) => ({ ...r, transactionDate: formatDocDate(r.transactionDate) })),
@@ -1047,7 +1066,7 @@ export const documentAdapterService = {
         recommendedPaperSize: 'A4',
         recommendedOrientation: 'landscape',
         companySnapshot: compSnap,
-        branchLabel: repBranch,
+        branchLabel: branchDisplay(repBranch),
         table: {
           columns: cols,
           rows: (res.rows || []).map((r) => ({ ...r, postingDate: formatDocDate(r.postingDate) })),
@@ -1099,7 +1118,7 @@ export const documentAdapterService = {
         recommendedPaperSize: 'A4',
         recommendedOrientation: 'landscape',
         companySnapshot: compSnap,
-        branchLabel: repBranch,
+        branchLabel: branchDisplay(repBranch),
         warnings: res.branchScopeIncomplete
           ? ['Branch-scoped imbalance due to consolidated entity opening balances. Use Branch = ALL for complete entity balance.']
           : [],
@@ -1180,7 +1199,7 @@ export const documentAdapterService = {
         recommendedPaperSize: 'A4',
         recommendedOrientation: 'landscape',
         companySnapshot: compSnap,
-        branchLabel: repBranch,
+        branchLabel: branchDisplay(repBranch),
         table: { columns: cols, rows: flatRows },
         financialSummary: res.totals
           ? [
@@ -1248,7 +1267,7 @@ export const documentAdapterService = {
         recommendedPaperSize: 'A4',
         recommendedOrientation: 'landscape',
         companySnapshot: compSnap,
-        branchLabel: repBranch,
+        branchLabel: branchDisplay(repBranch),
         table: {
           columns: cols,
           rows: (res.rows || []).map((r) => ({ ...r, billDate: formatDocDate(r.billDate) })),
@@ -1332,7 +1351,7 @@ export const documentAdapterService = {
         recommendedPaperSize: 'A4',
         recommendedOrientation: 'landscape',
         companySnapshot: compSnap,
-        branchLabel: repBranch,
+        branchLabel: branchDisplay(repBranch),
         table: { columns: cols, rows },
         financialSummary: [
           { label: 'Total Outstanding Receivables', value: res.summary?.totalOutstanding || 0, highlight: true },

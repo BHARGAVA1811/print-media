@@ -2,6 +2,7 @@ import apiClient, { USE_MOCK_API, mockDelay } from './apiClient';
 import { mockDataService } from './mockDataService';
 import { masterService } from './masterService';
 import { orderNumberService } from './orderNumberService';
+import { branchService } from './branchService';
 import {
   calculateElectronicOrderTotals,
   calculatePrintOrderTotals,
@@ -231,6 +232,9 @@ export const orderService = {
     const now = new Date().toISOString();
     const mediaType = payload.mediaType || 'Print';
     const orderId = existingId || masterService.generateId('OF');
+    if (!existingId) {
+      branchService.assertActiveCompanyBranch(payload.branchId, payload.companyId);
+    }
 
     const normalizedEntries = (payload.entries || []).map((entry) => ({
       ...entry,
@@ -249,6 +253,9 @@ export const orderService = {
     if (existingId) {
       const existing = list.find((o) => o.id === existingId);
       if (!existing) throw new Error('Order record not found.');
+      if (existing.branchId !== payload.branchId) {
+        branchService.assertActiveCompanyBranch(payload.branchId, payload.companyId);
+      }
       if (existing.status === 'Cancelled') {
         throw new Error('Cancelled orders cannot be modified. Duplicate the order instead.');
       }

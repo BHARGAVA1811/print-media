@@ -4,7 +4,6 @@ import { ChevronDown, ChevronRight, ExternalLink } from 'lucide-react';
 import { Breadcrumbs, Button, ReportDocumentActions, SearchableDropdown } from '../../../components';
 import { AccountsSummaryCards, FinancialReportFilters } from '../../../components/accounts';
 import { financialReportService } from '../../../services/financialReportService';
-import { MOCK_BRANCHES } from '../../../mock/branches';
 import { getAccountingTodayISO, getFYDateBounds } from '../../../utils/accountingDateUtils';
 import { VOUCHER_TYPES } from '../../../utils/accountingCalculationUtils';
 import { formatCurrencyINR } from '../../../utils/formatters';
@@ -14,7 +13,7 @@ import './DayBook.css';
 
 export function DayBook() {
   const navigate = useNavigate();
-  const { selectedCompany, selectedFY, activeBranch } = useCompany();
+  const { selectedCompany, selectedFY, activeBranch, companyBranches } = useCompany();
   const companyId = selectedCompany?.id || '';
   const financialYearId = selectedFY?.id || '2026-2027';
 
@@ -90,7 +89,7 @@ export function DayBook() {
       </div>
 
       <FinancialReportFilters
-        branches={MOCK_BRANCHES}
+        branches={companyBranches}
         filters={filters}
         onChange={setFilters}
         onGenerate={() => setQueryTrigger((t) => t + 1)}

@@ -6,7 +6,6 @@ import { FinancialReportFilters, LedgerTable } from '../../../components/account
 import { ledgerService } from '../../../services/ledgerService';
 import { accountService } from '../../../services/accountService';
 import { accountGroupService } from '../../../services/accountGroupService';
-import { MOCK_BRANCHES } from '../../../mock/branches';
 import { getAccountingTodayISO, getFYDateBounds } from '../../../utils/accountingDateUtils';
 import { useCompany } from '../../../hooks/useCompany';
 import './AccountsLedger.css';
@@ -16,7 +15,7 @@ export function AccountsLedger() {
   const [searchParams] = useSearchParams();
   const initialAccId = searchParams.get('accountId') || '';
 
-  const { selectedCompany, selectedFY, activeBranch } = useCompany();
+  const { selectedCompany, selectedFY, activeBranch, companyBranches } = useCompany();
   const companyId = selectedCompany?.id || '';
   const financialYearId = selectedFY?.id || '2026-2027';
 
@@ -113,7 +112,7 @@ export function AccountsLedger() {
       </div>
 
       <FinancialReportFilters
-        branches={MOCK_BRANCHES}
+        branches={companyBranches}
         filters={filters}
         onChange={setFilters}
         onGenerate={() => setQueryTrigger((t) => t + 1)}

@@ -3,6 +3,7 @@ import { mockDataService } from './mockDataService';
 import { amountToIndianWords } from '../utils/clientBillCalculationUtils';
 import { loadPdfEngine } from '../utils/documents/pdfLoader';
 import { formatDateDDMMYYYY } from '../utils/dateUtils';
+import { branchService } from './branchService';
 
 function formatPdfCurrency(amount) {
   const num = Number(amount || 0);
@@ -42,9 +43,19 @@ export const payslipService = {
 
       for (const line of run.lines || []) {
         const emp = empMap[line.employeeId] || {};
-        if (branchId && branchId !== 'ALL' && emp.branchId !== branchId) continue;
+        if (
+          branchId &&
+          branchId !== 'ALL' &&
+          !branchService.matchesBranchScope(emp.branchId, branchId, companyId || run.companyId)
+        ) {
+          continue;
+        }
         if (departmentId && emp.departmentId !== departmentId) continue;
         if (employeeId && line.employeeId !== employeeId) continue;
+
+        const branchLabel = emp.branchId
+          ? branchService.resolveBranchLabel(emp.branchId, companyId || run.companyId)
+          : '—';
 
         rows.push({
           id: `${run.id}__${line.employeeId}`,
@@ -62,7 +73,8 @@ export const payslipService = {
           employeeName: line.employeeName,
           departmentName: line.departmentName || emp.departmentName || '—',
           designation: emp.designation || '—',
-          branchId: emp.branchId || '—',
+          branchId: branchLabel,
+          branchKey: emp.branchId || '',
           joiningDate: emp.joiningDate || '',
           ...line,
         });

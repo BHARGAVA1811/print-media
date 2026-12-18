@@ -19,6 +19,8 @@ export const MODULE_ACTIONS = [
   'download',
   'export',
   'manageSettings',
+  'manageCompanies',
+  'manageBranches',
 ];
 
 export function getRolePermissionSet(user = null) {
@@ -38,6 +40,8 @@ export function getRolePermissionSet(user = null) {
       download: false,
       export: false,
       manageSettings: false,
+      manageCompanies: false,
+      manageBranches: false,
       viewInternalCommercials: false,
       viewPayroll: false,
       manageBranding: false,
@@ -64,6 +68,8 @@ export function getRolePermissionSet(user = null) {
       download: has('download'),
       export: has('export'),
       manageSettings: has('manageSettings'),
+      manageCompanies: has('manageCompanies') || has('createCompany') || has('manageSettings'),
+      manageBranches: has('manageBranches') || has('manageSettings'),
       viewInternalCommercials: has('viewInternalCommercials'),
       viewPayroll: has('viewPayroll'),
       manageBranding: has('manageBranding'),
@@ -91,6 +97,8 @@ export function getRolePermissionSet(user = null) {
     download: !isReadOnly,
     export: !isReadOnly,
     manageSettings: isAdmin,
+    manageCompanies: isAdmin,
+    manageBranches: isAdmin,
     viewInternalCommercials: isAccountsOrBilling,
     viewPayroll: isAdmin,
     manageBranding: isAdmin,

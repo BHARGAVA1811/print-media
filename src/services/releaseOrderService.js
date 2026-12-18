@@ -3,6 +3,7 @@ import { mockDataService } from './mockDataService';
 import { masterService } from './masterService';
 import { roNumberService } from './roNumberService';
 import { orderService } from './orderService';
+import { branchService } from './branchService';
 import {
   calculateElectronicEntry,
   calculateElectronicOrderTotals,
@@ -406,6 +407,12 @@ export const releaseOrderService = {
         publisherBillId: entry.publisherBillId || '',
       };
     });
+
+    if (!existing) {
+      branchService.assertActiveCompanyBranch(payload.branchId, payload.companyId);
+    } else if (existing.branchId !== payload.branchId) {
+      branchService.assertActiveCompanyBranch(payload.branchId, payload.companyId);
+    }
 
     if (existing && existing.lifecycleStatus === 'Issued') {
       const remainingIds = new Set(normalizedEntries.map((e) => e.id));

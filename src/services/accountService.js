@@ -1,7 +1,8 @@
 import apiClient, { USE_MOCK_API, mockDelay } from './apiClient';
 import { mockDataService } from './mockDataService';
 import { masterService } from './masterService';
-import { MOCK_BRANCHES } from '../mock/branches';
+import { branchService } from './branchService';
+import { getBranchOperationalKey } from '../models/branchModel';
 import {
   isNonNegativeNumber,
   isValidEmail,
@@ -55,13 +56,17 @@ export const accountService = {
         if (!branchId) return true;
         if (acc.permissionMode === 'All') return true;
         return permissions.some(
-          (p) => p.companyId === acc.companyId && p.accountId === acc.id && p.branchId === branchId
+          (p) =>
+            p.companyId === acc.companyId &&
+            p.accountId === acc.id &&
+            branchService.matchesBranchScope(p.branchId, branchId, acc.companyId)
         );
       })
       .map((acc) => {
         const limitedBranches = permissions
           .filter((p) => p.companyId === acc.companyId && p.accountId === acc.id)
           .map((p) => p.branchId);
+        const companyBranches = branchService.getBranchesSync(acc.companyId, { activeOnly: false });
         return {
           ...acc,
           accountGroupName: groups[acc.accountGroupId]?.name || '—',
@@ -71,7 +76,7 @@ export const accountService = {
               : `${limitedBranches.length} Branch(es)`,
           allowedBranches:
             acc.permissionMode === 'All'
-              ? MOCK_BRANCHES.map((b) => b.name)
+              ? companyBranches.map((b) => getBranchOperationalKey(b))
               : limitedBranches,
         };
       });
@@ -118,12 +123,21 @@ export const accountService = {
         (!financialYearId || b.financialYearId === financialYearId)
     );
 
+    const targetCompanyId = companyId || acc.companyId;
+    const companyBranches = branchService.getBranchesSync(targetCompanyId, { activeOnly: false });
     const balanceMap = Object.fromEntries(balances.map((b) => [b.branchId, b]));
-    const branchRows = MOCK_BRANCHES.map((b) => {
-      const existing = balanceMap[b.name];
+    const branchRows = companyBranches.map((b) => {
+      const opKey = getBranchOperationalKey(b);
+      const existing = balanceMap[opKey] || balanceMap[b.id] || balanceMap[b.name];
+      const isSelected =
+        permissions.includes(opKey) || permissions.includes(b.id) || permissions.includes(b.name);
       return {
-        branchId: b.name,
-        selected: acc.permissionMode === 'All' ? true : permissions.includes(b.name),
+        branchId: opKey,
+        branchRecordId: b.id,
+        branchName: b.name,
+        branchCode: b.code,
+        branchStatus: b.status,
+        selected: acc.permissionMode === 'All' ? b.status === 'Active' : isSelected,
         openingBalance: existing ? String(existing.openingBalance) : '0',
         drCr: existing?.drCr || 'Dr',
       };

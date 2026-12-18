@@ -34,7 +34,7 @@ export function EmployeeForm() {
   const [form, setForm] = useState({
     code: '',
     name: '',
-    branchId: activeBranch && activeBranch !== 'ALL' ? activeBranch : 'BHIMAVARAM',
+    branchId: activeBranch && activeBranch !== 'ALL' ? activeBranch : '',
     departmentId: 'DEPT-SCS',
     designation: '',
     employmentType: 'Permanent',
@@ -68,7 +68,7 @@ export function EmployeeForm() {
           setForm({
             code: thirdRes.code || '',
             name: thirdRes.name || '',
-            branchId: thirdRes.branchId || 'BR-HYD',
+            branchId: thirdRes.branchId || masterRes.branches?.[0]?.id || '',
             departmentId: thirdRes.departmentId || 'DEPT-MEDIA',
             designation: thirdRes.designation || thirdRes.role || '',
             employmentType: thirdRes.employmentType || 'Permanent',
@@ -84,7 +84,11 @@ export function EmployeeForm() {
             payrollEligible: thirdRes.payrollEligible !== false,
           });
         } else if (!isEdit) {
-          setForm((prev) => ({ ...prev, code: prev.code || thirdRes }));
+          setForm((prev) => ({
+            ...prev,
+            code: prev.code || thirdRes,
+            branchId: prev.branchId || masterRes.branches?.[0]?.id || '',
+          }));
         }
       })
       .catch((err) => {

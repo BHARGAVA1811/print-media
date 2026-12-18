@@ -2,8 +2,9 @@ import { dataProvider } from '../providers/dataProvider';
 import { API_ENDPOINTS } from '../api/apiEndpoints';
 import { authAdapter } from '../adapters/authAdapter';
 import { sessionService } from './sessionService';
-import { MOCK_COMPANIES } from '../mock/companies';
-import { MOCK_BRANCHES } from '../mock/branches';
+import { mockDataService } from './mockDataService';
+import { STORAGE_KEYS } from '../storage/storageKeys';
+import { storage } from '../utils/storage';
 import { getRolePermissionSet } from './permissionService';
 
 export const authService = {
@@ -94,14 +95,30 @@ export const authService = {
 
   async getAccessibleCompanies() {
     return dataProvider.dispatch({
-      mockHandler: () => MOCK_COMPANIES,
+      mockHandler: () => mockDataService.getCompanies(),
       httpHandler: (http) => http.get(API_ENDPOINTS.auth.companies),
     });
   },
 
   async getAccessibleBranches(companyId = '') {
     return dataProvider.dispatch({
-      mockHandler: () => MOCK_BRANCHES,
+      mockHandler: () => {
+        const targetCompanyId = companyId || storage.get(STORAGE_KEYS.SELECTED_COMPANY, null)?.id || '';
+        if (!targetCompanyId) return [];
+        const activeBranches = mockDataService.getBranches(targetCompanyId, { activeOnly: true });
+        const user = sessionService.getStoredSession();
+        if (user && Array.isArray(user.allowedBranches) && user.allowedBranches.length > 0) {
+          const allowedSet = new Set(user.allowedBranches.map((b) => String(b).toUpperCase()));
+          return activeBranches.filter(
+            (b) =>
+              allowedSet.has(String(b.id || '').toUpperCase()) ||
+              allowedSet.has(String(b.legacyBranchKey || '').toUpperCase()) ||
+              allowedSet.has(String(b.code || '').toUpperCase()) ||
+              allowedSet.has(String(b.name || '').toUpperCase())
+          );
+        }
+        return activeBranches;
+      },
       httpHandler: (http) => http.get(API_ENDPOINTS.auth.branches, { params: { companyId } }),
     });
   },

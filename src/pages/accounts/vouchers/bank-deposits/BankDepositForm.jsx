@@ -17,7 +17,6 @@ import {
 } from '../../../../components/accounts';
 import { bankDepositService } from '../../../../services/bankDepositService';
 import { useVoucherFormController } from '../../../../hooks/useVoucherFormController';
-import { MOCK_BRANCHES } from '../../../../mock/branches';
 import { DEPOSIT_TYPES } from '../../../../utils/accountingCalculationUtils';
 import './BankDepositForm.css';
 
@@ -108,7 +107,7 @@ export function BankDepositForm() {
               <SearchableDropdown
                 label="Branch *"
                 clearable={false}
-                options={MOCK_BRANCHES.map((b) => ({ value: b.name, label: b.name }))}
+                options={ctrl.branchOptions}
                 value={ctrl.form.branchId}
                 error={ctrl.fieldErrors.branchId}
                 onChange={(v) => ctrl.setForm((p) => ({ ...p, branchId: v || '' }))}

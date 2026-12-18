@@ -5,7 +5,6 @@ import { Breadcrumbs, Button, InputField, ReportDocumentActions, SearchableDropd
 import { AccountsSummaryCards, FinancialReportFilters, GSTRegisterTable } from '../../../components/accounts';
 import { gstRegisterService } from '../../../services/gstRegisterService';
 import { locationService } from '../../../services/locationService';
-import { MOCK_BRANCHES } from '../../../mock/branches';
 import { getAccountingTodayISO, getFYDateBounds } from '../../../utils/accountingDateUtils';
 import { formatCurrencyINR } from '../../../utils/formatters';
 import { useCompany } from '../../../hooks/useCompany';
@@ -13,7 +12,7 @@ import './GSTRegisterElectronicMedia.css';
 
 export function GSTRegisterElectronicMedia() {
   const navigate = useNavigate();
-  const { selectedCompany, selectedFY, activeBranch } = useCompany();
+  const { selectedCompany, selectedFY, activeBranch, companyBranches } = useCompany();
   const companyId = selectedCompany?.id || '';
   const financialYearId = selectedFY?.id || '2026-2027';
 
@@ -100,7 +99,7 @@ export function GSTRegisterElectronicMedia() {
       </div>
 
       <FinancialReportFilters
-        branches={MOCK_BRANCHES}
+        branches={companyBranches}
         filters={filters}
         onChange={setFilters}
         onGenerate={() => setQueryTrigger((t) => t + 1)}

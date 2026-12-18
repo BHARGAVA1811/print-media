@@ -3,6 +3,7 @@ import { formatDateDDMMYYYY } from '../utils/dateUtils';
 import { formatCurrencyINR } from '../utils/formatters';
 import { formatTime12Hour } from '../utils/orderCalculationUtils';
 import { amountToIndianWords } from '../utils/clientBillCalculationUtils';
+import { branchService } from './branchService';
 
 function formatPdfCurrency(amount) {
   const num = Number(amount || 0);
@@ -31,19 +32,34 @@ export function buildCanonicalInvoiceModel(bill, company = null) {
         ? 'CANCELLED INVOICE'
         : '';
 
+  const resolvedBranch = bill.branchId
+    ? branchService.resolveBranchByKey(bill.branchId, bill.companyId || company?.id || '')
+    : null;
+  const branchAddressLine = [
+    resolvedBranch?.addressLine1,
+    resolvedBranch?.addressLine2,
+    resolvedBranch?.location,
+  ]
+    .filter(Boolean)
+    .join(', ');
+  const applicableGstin =
+    resolvedBranch?.gstRegistrationStatus === 'Separate Registration' && resolvedBranch?.gstin
+      ? resolvedBranch.gstin
+      : resolvedBranch?.gstin || company?.gstin || '';
+
   const isTaxInvoice =
     lifecycleStatus === 'Issued' &&
     bill.taxType !== 'EXEMPT' &&
-    Boolean(company?.gstin);
+    Boolean(applicableGstin);
 
   const documentTitle = isTaxInvoice ? 'TAX INVOICE' : 'CLIENT BILL / PROFORMA INVOICE';
 
   const companyInfo = {
     initials: company?.initials || 'KC',
     legalName: company?.name || 'Agency Entity',
-    branchName: bill.branchId || '',
-    addressLine: company?.location || '',
-    gstin: company?.gstin || '',
+    branchName: resolvedBranch?.name || bill.branchId || '',
+    addressLine: branchAddressLine || company?.location || '',
+    gstin: applicableGstin,
     // Never invent bank accounts, registration numbers, or contact numbers if unconfigured
     bankDetails: company?.bankDetails || null,
   };

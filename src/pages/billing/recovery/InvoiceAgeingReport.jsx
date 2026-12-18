@@ -21,7 +21,7 @@ import {
 import { ageingReportService } from '../../../services/ageingReportService';
 import { recoveryService } from '../../../services/recoveryService';
 import { downloadAgeingReportPdf } from '../../../services/recoveryDocumentService';
-import { MOCK_BRANCHES } from '../../../mock/branches';
+import { getBranchOperationalKey } from '../../../models/branchModel';
 import { useCompany } from '../../../hooks/useCompany';
 import { useToast } from '../../../hooks/useToast';
 import { formatDateDDMMYYYY } from '../../../utils/dateUtils';
@@ -30,7 +30,7 @@ import './InvoiceAgeingReport.css';
 
 export function InvoiceAgeingReport() {
   const navigate = useNavigate();
-  const { selectedCompany, selectedFY, activeBranch } = useCompany();
+  const { selectedCompany, selectedFY, activeBranch, companyBranches } = useCompany();
   const { addToast } = useToast();
 
   const companyId = selectedCompany?.id || '';
@@ -242,9 +242,9 @@ export function InvoiceAgeingReport() {
                   onChange={(e) => setDraftFilters((p) => ({ ...p, branchId: e.target.value }))}
                 >
                   <option value="ALL">All Authorized Branches</option>
-                  {MOCK_BRANCHES.map((b) => (
-                    <option key={b.code} value={b.name}>
-                      {b.name}
+                  {companyBranches.map((b) => (
+                    <option key={b.id} value={getBranchOperationalKey(b)}>
+                      {b.name}{b.status === 'Inactive' ? ' (Inactive)' : ''}
                     </option>
                   ))}
                 </select>

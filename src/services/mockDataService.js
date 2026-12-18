@@ -68,6 +68,8 @@ import {
   SEED_EXTRA_OPENING_BALANCES,
   buildInitialVouchersAndJournal,
 } from '../mock/accountsData';
+import { MOCK_COMPANIES } from '../mock/companies';
+import { buildInitialCompanyBranches, createSeedBranchRecord } from '../mock/branches';
 
 const STORE_KEY = 'agency_mock_db_v1';
 
@@ -87,6 +89,12 @@ function withOrderLinks(releaseOrders = []) {
 }
 
 const INITIAL_DB = {
+  // Operating companies (seeded once from MOCK_COMPANIES, persisted dynamically)
+  companies: MOCK_COMPANIES.map((c) => ({ ...c })),
+
+  // Company-scoped branches (seeded via controlled migration from verified company records)
+  branches: buildInitialCompanyBranches(),
+
   // Phase 3 transactional & reference collections
   clients: SEED_CLIENTS,
   publishers: SEED_PUBLISHERS,
@@ -168,8 +176,76 @@ const INITIAL_DB = {
   documentSettings: SEED_DOCUMENT_SETTINGS,
 };
 
+function discoverMissingUsedBranches(db) {
+  const existingBranches = Array.isArray(db.branches) ? [...db.branches] : [];
+  const companyMap = Object.fromEntries((db.companies || []).map((c) => [c.id, c]));
+  const hasBranchMatch = (compId, branchToken) => {
+    const token = String(branchToken || '').trim().toUpperCase();
+    if (!compId || !token || token === 'ALL') return true;
+    return existingBranches.some(
+      (b) =>
+        b.companyId === compId &&
+        (String(b.id || '').toUpperCase() === token ||
+          String(b.legacyBranchKey || '').toUpperCase() === token ||
+          String(b.name || '').toUpperCase() === token)
+    );
+  };
+
+  const collectionsToScan = [
+    'clients',
+    'orderForms',
+    'releaseOrders',
+    'clientBills',
+    'publisherBills',
+    'channelBills',
+    'cashReceipts',
+    'bankPayments',
+    'vouchers',
+    'executives',
+    'accountBranchPermissions',
+    'accountOpeningBalances',
+    'collectionFollowUps',
+  ];
+
+  let added = false;
+  const ensureBranch = (compId, branchToken, isDefaultHint = false) => {
+    if (!compId || !branchToken || hasBranchMatch(compId, branchToken)) return;
+    const comp = companyMap[compId] || {};
+    const compHasAny = existingBranches.some((b) => b.companyId === compId);
+    const created = createSeedBranchRecord({
+      companyId: compId,
+      name: branchToken,
+      branchType: !compHasAny && isDefaultHint ? 'Head Office' : 'Branch Office',
+      isHeadOffice: !compHasAny && isDefaultHint,
+      isDefault: !compHasAny && isDefaultHint,
+      companyGstin: comp.gstin || '',
+      companyPan: comp.pan || '',
+      companyStateCode: comp.stateCode || '',
+      legacyBranchKey: branchToken,
+    });
+    existingBranches.push(created);
+    added = true;
+  };
+
+  for (const comp of db.companies || []) {
+    if (comp.defaultBranch) {
+      ensureBranch(comp.id, comp.defaultBranch, true);
+    }
+  }
+  for (const col of collectionsToScan) {
+    for (const rec of db[col] || []) {
+      if (rec?.companyId && rec?.branchId && rec.branchId !== 'ALL') {
+        ensureBranch(rec.companyId, rec.branchId, false);
+      }
+    }
+  }
+
+  return added ? existingBranches : null;
+}
+
 function migrateDbNonDestructively(existing) {
   let mutated = false;
+  const hadBranches = Array.isArray(existing?.branches);
   const db = { ...existing };
 
   for (const [key, fallback] of Object.entries(INITIAL_DB)) {
@@ -180,6 +256,14 @@ function migrateDbNonDestructively(existing) {
       }
     } else if (!db[key] || typeof db[key] !== 'object' || Array.isArray(db[key])) {
       db[key] = fallback;
+      mutated = true;
+    }
+  }
+
+  if (!hadBranches) {
+    const discovered = discoverMissingUsedBranches(db);
+    if (discovered) {
+      db.branches = discovered;
       mutated = true;
     }
   }
@@ -388,17 +472,57 @@ export const mockDataService = {
     return ensureSeeded();
   },
 
+  getCompanies() {
+    const db = ensureSeeded();
+    const list = Array.isArray(db.companies) && db.companies.length > 0 ? db.companies : MOCK_COMPANIES;
+    return list.map((c) => ({
+      ...c,
+      status: c.status || (c.isActive === false ? 'Inactive' : 'Active'),
+      isActive: c.status ? c.status !== 'Inactive' : c.isActive !== false,
+    }));
+  },
+
+  getBranches(companyId = '', { activeOnly = false } = {}) {
+    const db = ensureSeeded();
+    const list = Array.isArray(db.branches) ? db.branches : [];
+    return list
+      .filter((b) => !companyId || b.companyId === companyId)
+      .map((b) => ({
+        ...b,
+        status: b.status || (b.isActive === false ? 'Inactive' : 'Active'),
+        isActive: b.status ? b.status !== 'Inactive' : b.isActive !== false,
+      }))
+      .filter((b) => !activeOnly || b.status === 'Active');
+  },
+
+  resolveBranchAliases(branchId, companyId = '') {
+    if (!branchId || branchId === 'ALL') return null;
+    const branches = this.getBranches(companyId);
+    const upper = String(branchId).trim().toUpperCase();
+    const match = branches.find(
+      (b) =>
+        String(b.id || '').toUpperCase() === upper ||
+        String(b.legacyBranchKey || '').toUpperCase() === upper ||
+        String(b.name || '').toUpperCase() === upper ||
+        String(b.code || '').toUpperCase() === upper
+    );
+    if (!match) return new Set([branchId]);
+    return new Set(
+      [branchId, match.id, match.legacyBranchKey, match.name].filter(Boolean)
+    );
+  },
+
   saveCollection(collectionName, items) {
     const db = ensureSeeded();
     const updated = { ...db, [collectionName]: items };
-    storage.set(STORE_KEY, updated);
+    storage.set(STORE_KEY, updated, { throwOnQuota: true });
     return items;
   },
 
   updateDatabase(updaterFn) {
     const db = ensureSeeded();
     const updated = updaterFn(db);
-    storage.set(STORE_KEY, updated);
+    storage.set(STORE_KEY, updated, { throwOnQuota: true });
     return updated;
   },
 
@@ -408,9 +532,11 @@ export const mockDataService = {
   },
 
   filterByScope(records = [], { companyId, branchId, financialYearId } = {}) {
+    const branchAliases =
+      branchId && branchId !== 'ALL' ? this.resolveBranchAliases(branchId, companyId) : null;
     return records.filter((rec) => {
       if (companyId && rec.companyId && rec.companyId !== companyId) return false;
-      if (branchId && branchId !== 'ALL' && rec.branchId && rec.branchId !== branchId) {
+      if (branchAliases && rec.branchId && !branchAliases.has(rec.branchId)) {
         return false;
       }
       if (financialYearId && rec.financialYearId && rec.financialYearId !== financialYearId) {

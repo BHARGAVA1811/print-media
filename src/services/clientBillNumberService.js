@@ -1,13 +1,10 @@
 import apiClient, { USE_MOCK_API, mockDelay } from './apiClient';
 import { mockDataService } from './mockDataService';
-import { MOCK_BRANCHES } from '../mock/branches';
+import { branchService } from './branchService';
 import { MOCK_FINANCIAL_YEARS } from '../mock/companies';
 
-function getBranchCode(branchName) {
-  const match = MOCK_BRANCHES.find(
-    (b) => b.name.toUpperCase() === String(branchName || '').toUpperCase()
-  );
-  return match?.code || String(branchName || 'HO').slice(0, 3).toUpperCase();
+function getBranchCode(branchId, companyId = '') {
+  return branchService.resolveBranchCode(branchId, companyId);
 }
 
 function getFyShortCode(financialYearId) {
@@ -32,8 +29,8 @@ function extractTrailingSequence(billNumber = '', prefix = '') {
  * NOTE: Production numbering & concurrency MUST be enforced server-side by ASP.NET Core Web API.
  */
 export const clientBillNumberService = {
-  buildPrefix(branchId, financialYearId, mediaType = 'Print') {
-    const branchCode = getBranchCode(branchId);
+  buildPrefix(branchId, financialYearId, mediaType = 'Print', companyId = '') {
+    const branchCode = getBranchCode(branchId, companyId);
     const fyCode = getFyShortCode(financialYearId);
     return mediaType === 'Electronic'
       ? `${branchCode}-${fyCode}/E/`
@@ -62,7 +59,7 @@ export const clientBillNumberService = {
       return mockDelay(`${draftPrefix}${String(maxDraft + 1).padStart(2, '0')}`, 30);
     }
 
-    const prefix = this.buildPrefix(branchId, financialYearId, mediaType);
+    const prefix = this.buildPrefix(branchId, financialYearId, mediaType, companyId);
     const counterKey = `${companyId}::${branchId}::${financialYearId}::${mediaType}`;
     const counters = db.clientBillNumberCounters || {};
     const highWater = Number(counters[counterKey] || 0);
@@ -94,7 +91,7 @@ export const clientBillNumberService = {
     excludeId = null,
   }) {
     const db = mockDataService.getDatabase();
-    const prefix = this.buildPrefix(branchId, financialYearId, mediaType);
+    const prefix = this.buildPrefix(branchId, financialYearId, mediaType, companyId);
     const counterKey = `${companyId}::${branchId}::${financialYearId}::${mediaType}`;
     const counters = db.clientBillNumberCounters || {};
 

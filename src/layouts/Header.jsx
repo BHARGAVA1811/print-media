@@ -17,12 +17,13 @@ import {
   Search,
   User as UserIcon,
 } from 'lucide-react';
-import { MOCK_BRANCHES } from '../mock/branches';
 import { MOCK_FINANCIAL_YEARS } from '../mock/companies';
 import { ALL_REGISTERED_SCREENS, findScreenByPath } from '../mock/navigationData';
 import { authService } from '../services/authService';
 import { payrollService } from '../services/payrollService';
 import { accountingMappingService } from '../services/accountingMappingService';
+import { canPerformAction } from '../services/permissionService';
+import { getBranchOperationalKey } from '../models/branchModel';
 import { useAuth } from '../hooks/useAuth';
 import { useCompany } from '../hooks/useCompany';
 import { useApp } from '../hooks/useApp';
@@ -43,6 +44,9 @@ export function Header() {
     selectedCompany,
     selectedFY,
     activeBranch,
+    activeBranchName,
+    activeCompanyBranches,
+    branchesLoading,
     setActiveBranch,
     switchFinancialYear,
     clearCompanySelection,
@@ -127,7 +131,8 @@ export function Header() {
     const visibleScreens = ALL_REGISTERED_SCREENS.filter(
       (s) =>
         (!s.requiresSalaryFlag || salaryEnabled) &&
-        (!s.requiresAdvancedAccFlag || advAccEnabled)
+        (!s.requiresAdvancedAccFlag || advAccEnabled) &&
+        (!s.requiresPermission || canPerformAction(user, s.requiresPermission))
     );
     const q = searchQuery.trim().toLowerCase();
     if (!q) return visibleScreens.slice(0, 12);
@@ -137,7 +142,7 @@ export function Header() {
         s.module.toLowerCase().includes(q) ||
         s.path.toLowerCase().includes(q)
     );
-  }, [searchQuery, salaryEnabled, advAccEnabled]);
+  }, [searchQuery, salaryEnabled, advAccEnabled, user]);
 
   const fyOptions = useMemo(
     () =>
@@ -150,12 +155,16 @@ export function Header() {
   );
 
   const handleBranchChange = (e) => {
-    const branch = e.target.value;
-    setActiveBranch(branch);
+    const branchKey = e.target.value;
+    if (!branchKey) return;
+    const match = activeCompanyBranches.find(
+      (b) => getBranchOperationalKey(b) === branchKey || b.id === branchKey
+    );
+    setActiveBranch(branchKey);
     addToast({
       type: 'info',
       title: 'Branch Switched',
-      message: `Active branch updated to ${branch}.`,
+      message: `Active branch updated to ${match?.name || branchKey}.`,
     });
   };
 
@@ -269,18 +278,39 @@ export function Header() {
       </div>
 
       <div className="layout-header__right">
-        <label className="layout-header__select-pill" title="Active Branch">
+        <label
+          className={`layout-header__select-pill${
+            !branchesLoading && activeCompanyBranches.length === 0
+              ? ' layout-header__select-pill--warning'
+              : ''
+          }`}
+          title={
+            activeCompanyBranches.length === 0
+              ? 'No Active Branches — Configure in Administration -> Branch Master'
+              : 'Active Branch'
+          }
+        >
           <MapPin size={14} className="layout-header__pill-icon" />
           <select
-            value={activeBranch}
+            value={activeBranch || ''}
             onChange={handleBranchChange}
+            disabled={branchesLoading || activeCompanyBranches.length === 0}
             aria-label="Select Branch"
           >
-            {MOCK_BRANCHES.map((b) => (
-              <option key={b.code} value={b.name}>
-                {b.name}
-              </option>
-            ))}
+            {branchesLoading ? (
+              <option value="">Loading branches...</option>
+            ) : activeCompanyBranches.length === 0 ? (
+              <option value="">No Active Branch</option>
+            ) : (
+              activeCompanyBranches.map((b) => {
+                const key = getBranchOperationalKey(b);
+                return (
+                  <option key={b.id} value={key}>
+                    {b.name} ({b.code})
+                  </option>
+                );
+              })
+            )}
           </select>
         </label>
 
@@ -552,7 +582,7 @@ export function Header() {
           </div>
           <div>
             <dt>Branch</dt>
-            <dd>{activeBranch}</dd>
+            <dd>{activeBranchName || activeBranch || 'Not Configured'}</dd>
           </div>
         </dl>
       </Modal>

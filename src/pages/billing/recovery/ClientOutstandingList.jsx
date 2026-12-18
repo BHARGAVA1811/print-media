@@ -22,7 +22,7 @@ import {
 import { clientOutstandingService } from '../../../services/clientOutstandingService';
 import { outstandingStatementService } from '../../../services/outstandingStatementService';
 import { recoveryService } from '../../../services/recoveryService';
-import { MOCK_BRANCHES } from '../../../mock/branches';
+import { getBranchOperationalKey } from '../../../models/branchModel';
 import { useCompany } from '../../../hooks/useCompany';
 import { useToast } from '../../../hooks/useToast';
 import { usePagination } from '../../../hooks/usePagination';
@@ -33,7 +33,7 @@ import './ClientOutstandingList.css';
 
 export function ClientOutstandingList() {
   const navigate = useNavigate();
-  const { selectedCompany, selectedFY, activeBranch } = useCompany();
+  const { selectedCompany, selectedFY, activeBranch, companyBranches } = useCompany();
   const { addToast } = useToast();
 
   const companyId = selectedCompany?.id || '';
@@ -248,9 +248,9 @@ export function ClientOutstandingList() {
               <span>Branch</span>
               <select value={branchId} onChange={(e) => setBranchOverride(e.target.value)}>
                 <option value="ALL">All Authorized Branches</option>
-                {MOCK_BRANCHES.map((b) => (
-                  <option key={b.code} value={b.name}>
-                    {b.name}
+                {companyBranches.map((b) => (
+                  <option key={b.id} value={getBranchOperationalKey(b)}>
+                    {b.name}{b.status === 'Inactive' ? ' (Inactive)' : ''}
                   </option>
                 ))}
               </select>

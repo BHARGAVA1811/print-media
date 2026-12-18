@@ -1,6 +1,7 @@
 import { ArrowLeft, Download, Play, Printer, RotateCw } from 'lucide-react';
 import Button from './Button';
-import { MOCK_BRANCHES } from '../mock/branches';
+import { useCompany } from '../hooks/useCompany';
+import { getBranchOperationalKey } from '../models/branchModel';
 import './ROReportFilters.css';
 
 const DATE_PRESETS = [
@@ -35,6 +36,7 @@ export function ROReportFilters({
   exportDisabled = false,
   extraFilters = null,
 }) {
+  const { companyBranches } = useCompany();
   return (
     <section className="ui-ro-report-filters">
       <header className="ui-ro-report-filters__top no-print">
@@ -94,11 +96,14 @@ export function ROReportFilters({
           <span>Branch</span>
           <select value={branchId} onChange={(e) => onBranchChange?.(e.target.value)}>
             <option value="ALL">-- All Authorized Branches --</option>
-            {MOCK_BRANCHES.map((b) => (
-              <option key={b.code} value={b.name}>
-                {b.name}
-              </option>
-            ))}
+            {companyBranches.map((b) => {
+              const val = getBranchOperationalKey(b);
+              return (
+                <option key={b.id || b.code} value={val}>
+                  {b.name}{b.status === 'Inactive' ? ' (Inactive)' : ''}
+                </option>
+              );
+            })}
           </select>
         </label>
 

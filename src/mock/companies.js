@@ -1,3 +1,18 @@
+export const COMPANY_TYPES = [
+  'Private Limited',
+  'Public Limited',
+  'Partnership',
+  'Proprietorship',
+  'LLP',
+  'Other',
+];
+
+export const GST_REGISTRATION_STATUSES = [
+  'Registered',
+  'Composition',
+  'Unregistered',
+];
+
 export const MOCK_COMPANIES = [
   {
     id: 'KCPL',
@@ -5,8 +20,17 @@ export const MOCK_COMPANIES = [
     name: 'Kalyani Communications Private Limited',
     shortName: 'Kalyani Communications',
     initials: 'KC',
+    companyType: 'Private Limited',
     location: 'Vijayawada, Andhra Pradesh',
+    gstRegistrationStatus: 'Registered',
+    isGstRegistered: true,
     gstin: '37AABCK1234F1Z5',
+    pan: 'AABCK1234F',
+    stateCode: '37',
+    defaultFinancialYearId: '2026-2027',
+    defaultBranch: 'BHIMAVARAM',
+    status: 'Active',
+    isActive: true,
   },
   {
     id: 'NPMP',
@@ -14,8 +38,17 @@ export const MOCK_COMPANIES = [
     name: 'Navodaya Print & Media House Pvt. Ltd.',
     shortName: 'Navodaya Media',
     initials: 'NM',
+    companyType: 'Private Limited',
     location: 'Hyderabad, Telangana',
+    gstRegistrationStatus: 'Registered',
+    isGstRegistered: true,
     gstin: '36AABCN5678G1Z2',
+    pan: 'AABCN5678G',
+    stateCode: '36',
+    defaultFinancialYearId: '2026-2027',
+    defaultBranch: 'HYDERABAD',
+    status: 'Active',
+    isActive: true,
   },
   {
     id: 'CAPA',
@@ -23,8 +56,17 @@ export const MOCK_COMPANIES = [
     name: 'Coastal Andhra Press & Advertising Co.',
     shortName: 'Coastal Press',
     initials: 'CP',
+    companyType: 'Partnership',
     location: 'Visakhapatnam, Andhra Pradesh',
+    gstRegistrationStatus: 'Registered',
+    isGstRegistered: true,
     gstin: '37AABCC9012H1Z8',
+    pan: 'AABCC9012H',
+    stateCode: '37',
+    defaultFinancialYearId: '2026-2027',
+    defaultBranch: 'VISAKHAPATNAM',
+    status: 'Active',
+    isActive: true,
   },
   {
     id: 'DSMA',
@@ -32,8 +74,17 @@ export const MOCK_COMPANIES = [
     name: 'Deccan Chronicle Ad & Syndicate LLP',
     shortName: 'Deccan Syndicate',
     initials: 'DS',
+    companyType: 'LLP',
     location: 'Guntur, Andhra Pradesh',
+    gstRegistrationStatus: 'Registered',
+    isGstRegistered: true,
     gstin: '37AABCD3456J1Z4',
+    pan: 'AABCD3456J',
+    stateCode: '37',
+    defaultFinancialYearId: '2026-2027',
+    defaultBranch: 'GUNTUR',
+    status: 'Active',
+    isActive: true,
   },
 ];
 

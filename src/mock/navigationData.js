@@ -226,6 +226,12 @@ export const SIDEBAR_NAVIGATION = [
     module: 'Administration',
     children: [
       {
+        id: 'admin-branches',
+        label: 'Branch Master',
+        path: '/admin/branches',
+        requiresPermission: 'manageBranches',
+      },
+      {
         id: 'admin-places',
         label: 'Places',
         children: [
@@ -245,12 +251,20 @@ export const SIDEBAR_NAVIGATION = [
   },
 ];
 
-function flattenNav(items, trail = [], moduleName = '', inheritedSalaryFlag = false, inheritedAdvAccFlag = false) {
+function flattenNav(
+  items,
+  trail = [],
+  moduleName = '',
+  inheritedSalaryFlag = false,
+  inheritedAdvAccFlag = false,
+  inheritedPermission = ''
+) {
   const results = [];
   for (const item of items) {
     const mod = item.module || moduleName;
     const reqSalary = inheritedSalaryFlag || Boolean(item.requiresSalaryFlag);
     const reqAdvAcc = inheritedAdvAccFlag || Boolean(item.requiresAdvancedAccFlag);
+    const reqPermission = item.requiresPermission || inheritedPermission || '';
     const nextTrail = [...trail, { label: item.label, to: item.path || null }];
     if (item.path) {
       results.push({
@@ -260,11 +274,14 @@ function flattenNav(items, trail = [], moduleName = '', inheritedSalaryFlag = fa
         module: mod,
         requiresSalaryFlag: reqSalary,
         requiresAdvancedAccFlag: reqAdvAcc,
+        requiresPermission: reqPermission,
         breadcrumbs: nextTrail,
       });
     }
     if (item.children) {
-      results.push(...flattenNav(item.children, nextTrail, mod, reqSalary, reqAdvAcc));
+      results.push(
+        ...flattenNav(item.children, nextTrail, mod, reqSalary, reqAdvAcc, reqPermission)
+      );
     }
   }
   return results;

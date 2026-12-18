@@ -33,3 +33,46 @@ export function isNonNegativeNumber(val) {
 export function normalizeName(val) {
   return String(val || '').trim().toLowerCase();
 }
+
+export function normalizeWhitespace(val) {
+  return String(val || '').trim().replace(/\s+/g, ' ');
+}
+
+export function normalizeCompanyCode(val) {
+  return String(val || '').trim().replace(/\s+/g, '').toUpperCase();
+}
+
+export function isValidIndianMobile(mobile) {
+  if (!mobile || !String(mobile).trim()) return true;
+  const cleaned = String(mobile).trim().replace(/[\s()-]/g, '');
+  return /^(?:\+91|91|0)?[6-9][0-9]{9}$/.test(cleaned);
+}
+
+export function isValidWebsiteUrl(url) {
+  if (!url || !String(url).trim()) return true;
+  const raw = String(url).trim();
+  const candidate = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+  try {
+    const parsed = new URL(candidate);
+    return (
+      (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+      /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(parsed.hostname)
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function isValidCIN(cin, companyType = '') {
+  if (!cin || !String(cin).trim()) return true;
+  const val = String(cin).trim().toUpperCase();
+  if (companyType === 'LLP') {
+    return /^[A-Z]{3}-?[0-9]{4}$/.test(val) || /^[LU][0-9]{5}[A-Z]{2}[0-9]{4}[A-Z]{3}[0-9]{6}$/.test(val);
+  }
+  return /^[LU][0-9]{5}[A-Z]{2}[0-9]{4}[A-Z]{3}[0-9]{6}$/.test(val);
+}
+
+export function isValidGSTStateCode(code) {
+  if (!code || !String(code).trim()) return true;
+  return /^(0[1-9]|[1-2][0-9]|3[0-8]|97|99)$/.test(String(code).trim());
+}

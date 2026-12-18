@@ -20,7 +20,6 @@ import { publicationService } from '../../../../services/publicationService';
 import { editionService } from '../../../../services/editionService';
 import { positionService } from '../../../../services/positionService';
 import { masterService } from '../../../../services/masterService';
-import { MOCK_BRANCHES } from '../../../../mock/branches';
 import {
   calculateElectronicEntry,
   calculateElectronicOrderTotals,
@@ -34,7 +33,7 @@ import './ElectronicOrderForm.css';
 
 function resolveDefaultBranch(activeBranch) {
   if (activeBranch && activeBranch !== 'ALL') return activeBranch;
-  return MOCK_BRANCHES[0]?.name || 'BHIMAVARAM';
+  return '';
 }
 
 function createEmptyTelecastEntry(defaultDate) {

@@ -9,6 +9,7 @@ import { computeVoucherGrandTotal } from '../utils/accountingCalculationUtils';
 import { useCompany } from './useCompany';
 import { useApp } from './useApp';
 import { useToast } from './useToast';
+import { getBranchOperationalKey } from '../models/branchModel';
 
 const createEmptyRow = () => ({
   accountId: '',
@@ -30,13 +31,13 @@ export function useVoucherFormController({
   const { id } = useParams();
   const isEdit = Boolean(id);
   const navigate = useNavigate();
-  const { selectedCompany, selectedFY, activeBranch } = useCompany();
+  const { selectedCompany, selectedFY, activeBranch, activeCompanyBranches } = useCompany();
   const { isFavorite, addFavorite, removeFavorite } = useApp();
   const { addToast } = useToast();
 
   const companyId = selectedCompany?.id || '';
   const financialYearId = selectedFY?.id || '2026-2027';
-  const defaultBranch = activeBranch && activeBranch !== 'ALL' ? activeBranch : 'BHIMAVARAM';
+  const defaultBranch = activeBranch && activeBranch !== 'ALL' ? activeBranch : '';
 
   const [accounts, setAccounts] = useState([]);
   const [employees, setEmployees] = useState([]);
@@ -150,16 +151,35 @@ export function useVoucherFormController({
   useEffect(() => {
     if (!companyId || !form.branchId) return undefined;
     let active = true;
-    voucherService
-      .previewNextVoucherNumber({
+    Promise.all([
+      voucherService.previewNextVoucherNumber({
         companyId,
         branchId: form.branchId,
         financialYearId,
         voucherType,
-      })
-      .then((res) => {
-        if (active) setNumberPreview(res);
-      });
+        isDraft: true,
+      }),
+      voucherService.previewNextVoucherNumber({
+        companyId,
+        branchId: form.branchId,
+        financialYearId,
+        voucherType,
+        isDraft: false,
+      }),
+    ]).then(([draftRes, postedRes]) => {
+      if (!active) return;
+      if (draftRes && typeof draftRes === 'object') {
+        setNumberPreview({
+          draftNumber: draftRes.draftNumber || 'DRAFT',
+          nextPostedNumber: draftRes.nextPostedNumber || '',
+        });
+      } else {
+        setNumberPreview({
+          draftNumber: String(draftRes || 'DRAFT'),
+          nextPostedNumber: String(postedRes || ''),
+        });
+      }
+    });
     return () => {
       active = false;
     };
@@ -258,6 +278,11 @@ export function useVoucherFormController({
     companyId,
     financialYearId,
     selectedCompany,
+    activeCompanyBranches,
+    branchOptions: activeCompanyBranches.map((b) => ({
+      value: getBranchOperationalKey(b),
+      label: `${b.name} (${b.code})`,
+    })),
     accounts,
     employees,
     form,

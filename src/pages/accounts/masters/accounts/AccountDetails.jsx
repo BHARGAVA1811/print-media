@@ -9,7 +9,6 @@ import { accountBalanceService } from '../../../../services/accountBalanceServic
 import { ledgerService } from '../../../../services/ledgerService';
 import { locationService } from '../../../../services/locationService';
 import { clientOutstandingService } from '../../../../services/clientOutstandingService';
-import { MOCK_BRANCHES } from '../../../../mock/branches';
 import { MOCK_FINANCIAL_YEARS } from '../../../../mock/companies';
 import { useCompany } from '../../../../hooks/useCompany';
 import { formatDateDDMMYYYY } from '../../../../utils/dateUtils';
@@ -19,7 +18,7 @@ import './AccountDetails.css';
 export function AccountDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { selectedCompany, selectedFY } = useCompany();
+  const { selectedCompany, selectedFY, companyBranches } = useCompany();
 
   const companyId = selectedCompany?.id || '';
   const financialYearId = selectedFY?.id || '2026-2027';
@@ -113,8 +112,10 @@ export function AccountDetails() {
 
   const permittedBranches =
     account.permissionMode === 'All'
-      ? MOCK_BRANCHES.map((b) => b.name)
-      : (account.branchRows || []).filter((r) => r.selected).map((r) => r.branchId);
+      ? companyBranches.map((b) => b.name)
+      : (account.branchRows || [])
+          .filter((r) => r.selected)
+          .map((r) => r.branchName || r.branchId);
 
   const openingBalances = account.allYearOpeningBalances || [];
 

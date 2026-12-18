@@ -2,7 +2,7 @@ import apiClient, { USE_MOCK_API, mockDelay } from './apiClient';
 import { mockDataService } from './mockDataService';
 import { authService } from './authService';
 import { triggerCsvDownload } from './clientBillReportService';
-import { MOCK_BRANCHES } from '../mock/branches';
+import { branchService } from './branchService';
 import { loadPdfEngine } from '../utils/documents/pdfLoader';
 import { formatDateDDMMYYYY } from '../utils/dateUtils';
 import { amountToIndianWords, fromPaise, toPaise } from '../utils/clientBillCalculationUtils';
@@ -28,9 +28,8 @@ function getActor() {
   return authService.getStoredSession()?.username || 'admin';
 }
 
-function resolveBranchPrefix(branchId) {
-  const b = MOCK_BRANCHES.find((item) => item.name === branchId || item.code === branchId);
-  return b?.code || 'BHM';
+function resolveBranchPrefix(branchId, companyId = '') {
+  return branchService.resolveBranchCode(branchId, companyId);
 }
 
 function getTypePrefix(voucherType) {
@@ -39,7 +38,7 @@ function getTypePrefix(voucherType) {
 }
 
 function allocateNextPostedVoucherNumber(db, { companyId, branchId, financialYearId, voucherType }) {
-  const bPrefix = resolveBranchPrefix(branchId);
+  const bPrefix = resolveBranchPrefix(branchId, companyId);
   const tPrefix = getTypePrefix(voucherType);
   const fyShort = getFYDateBounds(financialYearId).shortCode;
   const key = `${companyId}::${bPrefix}::${tPrefix}::${fyShort}`;
@@ -264,6 +263,21 @@ export const voucherService = {
   },
 
   async _persistVoucher(payload, existingId = null, { postImmediately = false } = {}) {
+    const db = mockDataService.getDatabase();
+    let existingVoucher = null;
+    if (existingId) {
+      existingVoucher = (db[VOUCHERS_COL] || []).find((v) => v.id === existingId);
+      if (!existingVoucher) throw new Error('Draft voucher not found.');
+      if (existingVoucher.status !== 'Draft') {
+        throw new Error('Posted, Reversed, or Cancelled vouchers cannot be edited.');
+      }
+      if (existingVoucher.branchId !== payload.branchId) {
+        branchService.assertActiveCompanyBranch(payload.branchId, payload.companyId);
+      }
+    } else {
+      branchService.assertActiveCompanyBranch(payload.branchId, payload.companyId);
+    }
+
     const validation = await this.validateVoucher(payload);
     if (!validation.valid) {
       const firstErr =
@@ -274,19 +288,9 @@ export const voucherService = {
       throw err;
     }
 
-    const db = mockDataService.getDatabase();
     const accountsById = Object.fromEntries((db.accounts || []).map((a) => [a.id, a]));
     const actor = getActor();
     const nowIso = new Date().toISOString();
-
-    let existingVoucher = null;
-    if (existingId) {
-      existingVoucher = (db[VOUCHERS_COL] || []).find((v) => v.id === existingId);
-      if (!existingVoucher) throw new Error('Draft voucher not found.');
-      if (existingVoucher.status !== 'Draft') {
-        throw new Error('Posted, Reversed, or Cancelled vouchers cannot be edited.');
-      }
-    }
 
     const id = existingId || `VCH-${getTypePrefix(payload.voucherType)}-${Date.now()}`;
     const grandTotal = computeVoucherGrandTotal(payload.rows);

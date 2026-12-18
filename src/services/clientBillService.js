@@ -3,6 +3,7 @@ import { mockDataService } from './mockDataService';
 import { masterService } from './masterService';
 import { clientBillNumberService } from './clientBillNumberService';
 import { releaseOrderService, enrichReleaseOrder } from './releaseOrderService';
+import { branchService } from './branchService';
 import { isDateWithinFinancialYear } from '../utils/orderCalculationUtils';
 import {
   DEFAULT_ELECTRONIC_TAX_RATE,
@@ -185,7 +186,9 @@ export const clientBillService = {
       (b) =>
         b.companyId === companyId &&
         b.clientId === clientId &&
-        (!branchId || branchId === 'ALL' || b.branchId === branchId) &&
+        (!branchId ||
+          branchId === 'ALL' ||
+          branchService.matchesBranchScope(b.branchId, branchId, companyId)) &&
         b.id !== excludeBillId &&
         (b.lifecycleStatus || 'Issued') === 'Issued'
     );
@@ -409,7 +412,10 @@ export const clientBillService = {
       if ((match.ro.lifecycleStatus || 'Issued') !== 'Issued') {
         throw new Error(`Release Order ${match.ro.roNumber} is not active Issued.`);
       }
-      if (match.ro.companyId !== payload.companyId || match.ro.branchId !== payload.branchId) {
+      if (
+        match.ro.companyId !== payload.companyId ||
+        !branchService.matchesBranchScope(match.ro.branchId, payload.branchId, payload.companyId)
+      ) {
         throw new Error(`RO ${match.ro.roNumber} does not belong to selected Company/Branch scope.`);
       }
       if (match.ro.clientId !== payload.clientId) {
@@ -455,6 +461,9 @@ export const clientBillService = {
       throw new Error(
         `Issued or Cancelled invoices cannot be edited directly. Current status: ${existing.lifecycleStatus}.`
       );
+    }
+    if (!existing || existing.branchId !== payload.branchId) {
+      branchService.assertActiveCompanyBranch(payload.branchId, payload.companyId);
     }
 
     const billId = existingId || masterService.generateId('CB');

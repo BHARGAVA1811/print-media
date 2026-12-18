@@ -5,7 +5,6 @@ import { Breadcrumbs, Button, ReportDocumentActions, SearchableDropdown } from '
 import { AccountsSummaryCards, FinancialReportFilters, LedgerTable } from '../../../components/accounts';
 import { ledgerService } from '../../../services/ledgerService';
 import { accountGroupService } from '../../../services/accountGroupService';
-import { MOCK_BRANCHES } from '../../../mock/branches';
 import { getAccountingTodayISO, getFYDateBounds } from '../../../utils/accountingDateUtils';
 import { formatCurrencyINR } from '../../../utils/formatters';
 import { useCompany } from '../../../hooks/useCompany';
@@ -13,7 +12,7 @@ import './GroupAccountsLedger.css';
 
 export function GroupAccountsLedger() {
   const navigate = useNavigate();
-  const { selectedCompany, selectedFY, activeBranch } = useCompany();
+  const { selectedCompany, selectedFY, activeBranch, companyBranches } = useCompany();
   const companyId = selectedCompany?.id || '';
   const financialYearId = selectedFY?.id || '2026-2027';
 
@@ -109,7 +108,7 @@ export function GroupAccountsLedger() {
       </div>
 
       <FinancialReportFilters
-        branches={MOCK_BRANCHES}
+        branches={companyBranches}
         filters={filters}
         onChange={setFilters}
         onGenerate={() => setQueryTrigger((q) => q + 1)}

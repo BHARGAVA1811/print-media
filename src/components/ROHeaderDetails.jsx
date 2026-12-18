@@ -4,7 +4,8 @@ import DatePicker from './DatePicker';
 import FormSection from './FormSection';
 import InputField from './InputField';
 import SearchableDropdown from './SearchableDropdown';
-import { MOCK_BRANCHES } from '../mock/branches';
+import { useCompany } from '../hooks/useCompany';
+import { getBranchOperationalKey } from '../models/branchModel';
 import './ROHeaderDetails.css';
 
 export function ROHeaderDetails({
@@ -28,6 +29,8 @@ export function ROHeaderDetails({
   onOpenOrderPicker,
   onViewSourceOrder,
 }) {
+  const { companyBranches, activeCompanyBranches } = useCompany();
+  const branchOptions = lockParties ? companyBranches : activeCompanyBranches;
   const isElectronic = mediaType === 'Electronic';
 
   const clientOptions = clients.map((c) => ({
@@ -88,15 +91,22 @@ export function ROHeaderDetails({
           </label>
           <select
             className="ui-ro-header__select"
-            value={form.branchId}
+            value={form.branchId || ''}
             onChange={(e) => onBranchChange?.(e.target.value)}
-            disabled={lockParties}
+            disabled={lockParties || branchOptions.length === 0}
           >
-            {MOCK_BRANCHES.map((b) => (
-              <option key={b.code} value={b.name}>
-                {b.name} ({b.code})
-              </option>
-            ))}
+            {branchOptions.length === 0 ? (
+              <option value="">-- No Active Branch Available --</option>
+            ) : (
+              branchOptions.map((b) => {
+                const val = getBranchOperationalKey(b);
+                return (
+                  <option key={b.id || b.code} value={val}>
+                    {b.name} ({b.code})
+                  </option>
+                );
+              })
+            )}
           </select>
           {errors.branchId ? <span className="ui-field__error">{errors.branchId}</span> : null}
         </div>

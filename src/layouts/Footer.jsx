@@ -4,7 +4,7 @@ import './Footer.css';
 const CURRENT_YEAR = new Date().getFullYear();
 
 export function Footer() {
-  const { selectedCompany, selectedFY, activeBranch } = useCompany();
+  const { selectedCompany, selectedFY, activeBranchName, activeBranch } = useCompany();
 
   return (
     <footer className="layout-footer">
@@ -14,7 +14,7 @@ export function Footer() {
         <span>{selectedCompany?.shortName || 'Enterprise Media ERP'}</span>
       </div>
       <div className="layout-footer__right">
-        <span>Branch: {activeBranch}</span>
+        <span>Branch: {activeBranchName || activeBranch || 'Not Configured'}</span>
         <span className="layout-footer__sep">&middot;</span>
         <span>{selectedFY?.label || '01 Apr 2026 – 31 Mar 2027'}</span>
         <span className="layout-footer__sep">&middot;</span>

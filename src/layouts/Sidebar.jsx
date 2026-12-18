@@ -15,7 +15,9 @@ import brandLogo from '../assets/brand-logo.svg';
 import { SIDEBAR_NAVIGATION, findActiveAncestors } from '../mock/navigationData';
 import { payrollService } from '../services/payrollService';
 import { accountingMappingService } from '../services/accountingMappingService';
+import { canPerformAction } from '../services/permissionService';
 import { useApp } from '../hooks/useApp';
+import { useAuth } from '../hooks/useAuth';
 import { Tooltip } from '../components';
 import './Sidebar.css';
 
@@ -35,6 +37,7 @@ export function Sidebar() {
     mobileDrawerOpen,
     setMobileDrawerOpen,
   } = useApp();
+  const { user } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -222,7 +225,8 @@ export function Sidebar() {
                         .filter(
                           (sub) =>
                             (!sub.requiresSalaryFlag || salaryEnabled) &&
-                            (!sub.requiresAdvancedAccFlag || advAccEnabled)
+                            (!sub.requiresAdvancedAccFlag || advAccEnabled) &&
+                            (!sub.requiresPermission || canPerformAction(user, sub.requiresPermission))
                         )
                         .map((sub) => {
                         const subHasChildren = Boolean(sub.children?.length);
@@ -291,7 +295,9 @@ export function Sidebar() {
                                   .filter(
                                     (leaf) =>
                                       (!leaf.requiresSalaryFlag || salaryEnabled) &&
-                                      (!leaf.requiresAdvancedAccFlag || advAccEnabled)
+                                      (!leaf.requiresAdvancedAccFlag || advAccEnabled) &&
+                                      (!leaf.requiresPermission ||
+                                        canPerformAction(user, leaf.requiresPermission))
                                   )
                                   .map((leaf) => (
                                   <li key={leaf.id}>

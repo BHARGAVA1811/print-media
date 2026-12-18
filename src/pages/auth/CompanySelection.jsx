@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowRight,
@@ -8,11 +8,13 @@ import {
   CheckCircle2,
   LogOut,
   MapPin,
+  Plus,
   Search,
 } from 'lucide-react';
 import brandLogo from '../../assets/brand-logo.svg';
-import { Button, InputField, SearchableDropdown } from '../../components';
+import { Button, InputField, SearchableDropdown, StatusBadge } from '../../components';
 import { companyService } from '../../services/companyService';
+import { canPerformAction } from '../../services/permissionService';
 import { useAuth } from '../../hooks/useAuth';
 import { useCompany } from '../../hooks/useCompany';
 import { useToast } from '../../hooks/useToast';
@@ -23,6 +25,10 @@ export function CompanySelection() {
   const { selectedCompany, selectedFY, selectCompanyAndFY } = useCompany();
   const { addToast } = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
+
+  const canCreateCompany = canPerformAction(user, 'manageCompanies');
+  const handledStateRef = useRef(false);
 
   const [companies, setCompanies] = useState([]);
   const [financialYears, setFinancialYears] = useState([]);
@@ -33,7 +39,22 @@ export function CompanySelection() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
+    if (location.state?.accessDenied && !handledStateRef.current) {
+      handledStateRef.current = true;
+      addToast({
+        type: 'error',
+        title: 'Access Denied',
+        message: location.state.accessDenied,
+      });
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  }, [location.state, location.pathname, navigate, addToast]);
+
+  useEffect(() => {
     let mounted = true;
+    const preselectCompanyId = location.state?.preselectCompanyId || '';
+    const preselectFyId = location.state?.preselectFyId || '';
+
     Promise.all([
       companyService.getCompanies(),
       companyService.getFinancialYears(),
@@ -41,20 +62,31 @@ export function CompanySelection() {
       if (!mounted) return;
       setCompanies(compList);
       setFinancialYears(fyList);
+
+      if (preselectCompanyId || preselectFyId) {
+        const matchedComp = compList.find(
+          (c) => c.id === preselectCompanyId && c.status !== 'Inactive' && c.isActive !== false
+        );
+        const matchedFy = fyList.find((f) => f.id === preselectFyId);
+        if (matchedComp) setCompanyId(matchedComp.id);
+        if (matchedFy) setFyId(matchedFy.id);
+        navigate(location.pathname, { replace: true, state: null });
+      }
     });
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [location.pathname, location.state, navigate]);
 
   const filteredCompanies = useMemo(() => {
     const q = companyQuery.trim().toLowerCase();
     if (!q) return companies;
     return companies.filter(
       (c) =>
-        c.name.toLowerCase().includes(q) ||
-        c.code.toLowerCase().includes(q) ||
-        c.location.toLowerCase().includes(q)
+        (c.name || '').toLowerCase().includes(q) ||
+        (c.shortName || '').toLowerCase().includes(q) ||
+        (c.code || '').toLowerCase().includes(q) ||
+        (c.location || '').toLowerCase().includes(q)
     );
   }, [companies, companyQuery]);
 
@@ -84,6 +116,10 @@ export function CompanySelection() {
       setValidationError(
         'Please select both a Company and a Financial Year before continuing.'
       );
+      return;
+    }
+    if (activeCompany && (activeCompany.status === 'Inactive' || activeCompany.isActive === false)) {
+      setValidationError('Inactive companies cannot be selected for business operations.');
       return;
     }
 
@@ -149,16 +185,29 @@ export function CompanySelection() {
 
         <form className="screen-company-sel__grid" onSubmit={handleContinue}>
           <section className="pm-card screen-company-sel__list-card">
-            <div className="pm-card-header">
+            <div className="pm-card-header screen-company-sel__list-header">
               <div>
                 <h2 className="pm-card-title">1. Select Company</h2>
                 <p className="pm-card-subtitle">
                   Search by company name, code, or city location
                 </p>
               </div>
-              <span className="screen-company-sel__count">
-                {filteredCompanies.length} Available
-              </span>
+              <div className="screen-company-sel__header-actions">
+                <span className="screen-company-sel__count">
+                  {filteredCompanies.length} Available
+                </span>
+                {canCreateCompany && (
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    icon={Plus}
+                    onClick={() => navigate('/company-selection/add')}
+                  >
+                    Add Company
+                  </Button>
+                )}
+              </div>
             </div>
 
             <div className="pm-card-body screen-company-sel__list-body">
@@ -177,38 +226,55 @@ export function CompanySelection() {
                   </p>
                 ) : (
                   filteredCompanies.map((company) => {
-                    const isSelected = company.id === companyId;
+                    const isInactive = company.status === 'Inactive' || company.isActive === false;
+                    const isSelected = !isInactive && company.id === companyId;
                     return (
                       <button
                         key={company.id}
                         type="button"
                         role="radio"
                         aria-checked={isSelected}
+                        aria-disabled={isInactive}
+                        disabled={isInactive}
                         className={`screen-company-sel__company-item ${
                           isSelected ? 'screen-company-sel__company-item--selected' : ''
-                        }`}
+                        } ${isInactive ? 'screen-company-sel__company-item--inactive' : ''}`}
                         onClick={() => {
+                          if (isInactive) return;
                           setCompanyId(company.id);
                           setValidationError('');
                         }}
                       >
                         <div className="screen-company-sel__initials">
-                          {company.initials}
+                          {company.logoDataUrl ? (
+                            <img
+                              src={company.logoDataUrl}
+                              alt={company.shortName || company.name}
+                              className="screen-company-sel__company-logo"
+                            />
+                          ) : (
+                            company.initials
+                          )}
                         </div>
                         <div className="screen-company-sel__company-meta">
                           <div className="screen-company-sel__company-row">
                             <span className="screen-company-sel__company-name">
                               {company.name}
                             </span>
-                            <span className="screen-company-sel__company-code">
-                              {company.code}
-                            </span>
+                            <div className="screen-company-sel__company-badges">
+                              {isInactive && <StatusBadge status="Inactive" tone="neutral" />}
+                              <span className="screen-company-sel__company-code">
+                                {company.code}
+                              </span>
+                            </div>
                           </div>
                           <div className="screen-company-sel__company-sub">
                             <span>
-                              <MapPin size={12} /> {company.location}
+                              <MapPin size={12} /> {company.location || 'Location not specified'}
                             </span>
-                            <span>GSTIN: {company.gstin}</span>
+                            <span>
+                              {company.gstin ? `GSTIN: ${company.gstin}` : 'GST: Unregistered'}
+                            </span>
                           </div>
                         </div>
                         {isSelected && (

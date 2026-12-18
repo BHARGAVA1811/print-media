@@ -33,7 +33,8 @@ export const gstinUpdateService = {
       accountId: updated.id,
       entityName: updated.name,
       entityType: updated.accountCategory || 'Account',
-      branchId: updated.permissionMode === 'All' ? 'ALL' : (updated.allowedBranches?.[0] || 'BHIMAVARAM'),
+      branchId:
+        updated.permissionMode === 'All' ? 'ALL' : (updated.allowedBranches?.[0] || ''),
       previousGstin: prevGstin || '—',
       updatedGstin: updated.gstin,
       hsnSac: updated.hsnSac || '',

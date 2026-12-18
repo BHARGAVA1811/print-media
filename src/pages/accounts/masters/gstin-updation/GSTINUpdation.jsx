@@ -14,14 +14,14 @@ import {
 import { ACCOUNT_CATEGORIES } from '../../../../services/accountService';
 import { gstinUpdateService } from '../../../../services/gstinUpdateService';
 import { getAccountingTodayISO } from '../../../../utils/accountingDateUtils';
-import { MOCK_BRANCHES } from '../../../../mock/branches';
+import { getBranchOperationalKey } from '../../../../models/branchModel';
 import { useCompany } from '../../../../hooks/useCompany';
 import { useToast } from '../../../../hooks/useToast';
 import { isValidGSTIN } from '../../../../utils/validators';
 import './GSTINUpdation.css';
 
 export function GSTINUpdation() {
-  const { selectedCompany } = useCompany();
+  const { selectedCompany, companyBranches } = useCompany();
   const { addToast } = useToast();
   const navigate = useNavigate();
 
@@ -176,9 +176,9 @@ export function GSTINUpdation() {
               }}
             >
               <option value="ALL">All Branches</option>
-              {MOCK_BRANCHES.map((b) => (
-                <option key={b.code} value={b.name}>
-                  {b.name}
+              {companyBranches.map((b) => (
+                <option key={b.id} value={getBranchOperationalKey(b)}>
+                  {b.name}{b.status === 'Inactive' ? ' (Inactive)' : ''}
                 </option>
               ))}
             </select>

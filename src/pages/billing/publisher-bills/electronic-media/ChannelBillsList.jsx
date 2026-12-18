@@ -34,7 +34,7 @@ import { accountService } from '../../../../services/accountService';
 import { publicationService } from '../../../../services/publicationService';
 import { locationService } from '../../../../services/locationService';
 import { triggerCsvDownload } from '../../../../services/clientBillReportService';
-import { MOCK_BRANCHES } from '../../../../mock/branches';
+import { getBranchOperationalKey } from '../../../../models/branchModel';
 import { useCompany } from '../../../../hooks/useCompany';
 import { useToast } from '../../../../hooks/useToast';
 import { usePagination } from '../../../../hooks/usePagination';
@@ -44,7 +44,7 @@ import { roundCurrency } from '../../../../utils/clientBillCalculationUtils';
 import './ChannelBillsList.css';
 
 export function ChannelBillsList() {
-  const { selectedCompany, selectedFY, activeBranch } = useCompany();
+  const { selectedCompany, selectedFY, activeBranch, companyBranches } = useCompany();
   const { addToast } = useToast();
   const navigate = useNavigate();
 
@@ -349,9 +349,9 @@ export function ChannelBillsList() {
             <span>Branch</span>
             <select value={branchFilter} onChange={(e) => setBranchOverride(e.target.value)}>
               <option value="ALL">All Branches</option>
-              {MOCK_BRANCHES.map((b) => (
-                <option key={b.code} value={b.name}>
-                  {b.name}
+              {companyBranches.map((b) => (
+                <option key={b.id} value={getBranchOperationalKey(b)}>
+                  {b.name}{b.status === 'Inactive' ? ' (Inactive)' : ''}
                 </option>
               ))}
             </select>

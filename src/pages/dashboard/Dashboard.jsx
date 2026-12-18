@@ -24,7 +24,7 @@ const SKELETON_KEYS = [1, 2, 3, 4, 5, 6, 7, 8];
 
 export function Dashboard() {
   const { user } = useAuth();
-  const { selectedCompany, selectedFY, activeBranch } = useCompany();
+  const { selectedCompany, selectedFY, activeBranch, activeBranchName } = useCompany();
 
   const [datePreset, setDatePreset] = useState('this_fy');
   const [customStart, setCustomStart] = useState(selectedFY?.startDate || '2026-04-01');
@@ -110,7 +110,7 @@ export function Dashboard() {
         customStart={customStart}
         customEnd={customEnd}
         customError={customError}
-        activeBranch={activeBranch}
+        activeBranch={activeBranchName || activeBranch || 'No Active Branch'}
         selectedFY={selectedFY}
         onPresetChange={setDatePreset}
         onCustomStartChange={setCustomStart}

@@ -2,6 +2,8 @@ import apiClient, { USE_MOCK_API, mockDelay } from './apiClient';
 import { mockDataService } from './mockDataService';
 import { authService } from './authService';
 import { buildScopedRecoveryContext } from './recoveryService';
+import { branchService } from './branchService';
+import { getBranchOperationalKey } from '../models/branchModel';
 import {
   deriveFollowUpDisplayState,
   getLocalTodayISO,
@@ -264,10 +266,16 @@ export const collectionFollowUpService = {
     const execs = await this.getAuthorizedExecutors(payload.companyId);
     const assignee = execs.find((e) => e.id === payload.assignedUserId);
 
+    const defaultCompBranch = branchService.getBranchesSync(payload.companyId, { activeOnly: true })[0];
+    const resolvedBranchId =
+      payload.branchId ||
+      client.branchId ||
+      (defaultCompBranch ? getBranchOperationalKey(defaultCompBranch) : '');
+
     const record = {
       id: generateId('FU'),
       companyId: payload.companyId,
-      branchId: payload.branchId || client.branchId || 'BHIMAVARAM',
+      branchId: resolvedBranchId,
       clientId: payload.clientId,
       invoiceIds,
       assignedUserId: payload.assignedUserId,

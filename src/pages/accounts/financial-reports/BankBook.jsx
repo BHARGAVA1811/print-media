@@ -5,7 +5,6 @@ import { Breadcrumbs, Button, DataTable, ReportDocumentActions, SearchableDropdo
 import { AccountsSummaryCards, FinancialReportFilters } from '../../../components/accounts';
 import { bankBookService } from '../../../services/bankBookService';
 import { accountService } from '../../../services/accountService';
-import { MOCK_BRANCHES } from '../../../mock/branches';
 import { getAccountingTodayISO, getFYDateBounds } from '../../../utils/accountingDateUtils';
 import { PAYMENT_MODES, VOUCHER_TYPES } from '../../../utils/accountingCalculationUtils';
 import { formatCurrencyINR } from '../../../utils/formatters';
@@ -15,7 +14,7 @@ import './BankBook.css';
 
 export function BankBook() {
   const navigate = useNavigate();
-  const { selectedCompany, selectedFY, activeBranch } = useCompany();
+  const { selectedCompany, selectedFY, activeBranch, companyBranches } = useCompany();
   const companyId = selectedCompany?.id || '';
   const financialYearId = selectedFY?.id || '2026-2027';
 
@@ -167,7 +166,7 @@ export function BankBook() {
       </div>
 
       <FinancialReportFilters
-        branches={MOCK_BRANCHES}
+        branches={companyBranches}
         filters={filters}
         showSearch
         onChange={setFilters}

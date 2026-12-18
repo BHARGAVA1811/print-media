@@ -5,7 +5,7 @@ import { Breadcrumbs, Button, DataTable, DatePicker, SearchableDropdown } from '
 import { AccountsSummaryCards } from '../../../components/accounts';
 import { financialReportService } from '../../../services/financialReportService';
 import { accountingMappingService } from '../../../services/accountingMappingService';
-import { MOCK_BRANCHES } from '../../../mock/branches';
+import { getBranchOperationalKey } from '../../../models/branchModel';
 import { getAccountingTodayISO } from '../../../utils/accountingDateUtils';
 import { formatCurrencyINR } from '../../../utils/formatters';
 import { useCompany } from '../../../hooks/useCompany';
@@ -13,7 +13,7 @@ import './BalanceSheet.css';
 
 export function BalanceSheet() {
   const navigate = useNavigate();
-  const { selectedCompany, selectedFY, activeBranch } = useCompany();
+  const { selectedCompany, selectedFY, activeBranch, companyBranches } = useCompany();
   const companyId = selectedCompany?.id || '';
   const financialYearId = selectedFY?.id || '2026-2027';
 
@@ -87,7 +87,16 @@ export function BalanceSheet() {
         <SearchableDropdown
           label="Branch"
           clearable={false}
-          options={[{ value: 'ALL', label: 'All Branches' }, ...MOCK_BRANCHES.map((b) => ({ value: b.name, label: b.name }))]}
+          options={[
+            { value: 'ALL', label: 'All Branches' },
+            ...companyBranches.map((b) => ({
+              value: getBranchOperationalKey(b),
+              label:
+                b.status === 'Inactive'
+                  ? `${b.name} (${b.code}) [Inactive]`
+                  : `${b.name} (${b.code})`,
+            })),
+          ]}
           value={branchId}
           onChange={(v) => setBranchId(v || 'ALL')}
         />

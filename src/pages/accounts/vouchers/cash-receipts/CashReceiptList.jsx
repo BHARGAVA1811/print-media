@@ -15,7 +15,7 @@ import {
 import { VoucherStatusBadge } from '../../../../components/accounts';
 import { cashReceiptService } from '../../../../services/cashReceiptService';
 import { voucherService } from '../../../../services/voucherService';
-import { MOCK_BRANCHES } from '../../../../mock/branches';
+import { getBranchOperationalKey } from '../../../../models/branchModel';
 import { PAYMENT_MODES, VOUCHER_STATUSES } from '../../../../utils/accountingCalculationUtils';
 import { formatCurrencyINR } from '../../../../utils/formatters';
 import { formatDateDDMMYYYY } from '../../../../utils/dateUtils';
@@ -27,7 +27,7 @@ const PAGE_SIZE = 10;
 
 export function CashReceiptList() {
   const navigate = useNavigate();
-  const { selectedCompany, selectedFY, activeBranch } = useCompany();
+  const { selectedCompany, selectedFY, activeBranch, companyBranches } = useCompany();
   const { addToast } = useToast();
 
   const companyId = selectedCompany?.id || '';
@@ -193,7 +193,14 @@ export function CashReceiptList() {
         <SearchableDropdown
           label="Branch"
           clearable={false}
-          options={[{ value: 'ALL', label: 'All Branches' }, ...MOCK_BRANCHES.map((b) => ({ value: b.name, label: b.name }))]}
+          options={[
+            { value: 'ALL', label: 'All Branches' },
+            ...companyBranches.map((b) => ({
+              value: getBranchOperationalKey(b),
+              label:
+                b.status === 'Inactive' ? `${b.name} (${b.code}) [Inactive]` : `${b.name} (${b.code})`,
+            })),
+          ]}
           value={branchId}
           onChange={(v) => {
             setBranchId(v || 'ALL');

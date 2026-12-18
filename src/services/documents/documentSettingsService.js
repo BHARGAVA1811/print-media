@@ -1,7 +1,6 @@
 import apiClient, { USE_MOCK_API, mockDelay } from '../apiClient';
 import { mockDataService } from '../mockDataService';
 import { authService } from '../authService';
-import { MOCK_COMPANIES } from '../../mock/companies';
 import {
   TEMPLATE_CATALOG,
   buildDefaultCompanyDocumentSettings,
@@ -62,9 +61,10 @@ export const documentSettingsService = {
 
   getDocumentSettingsSync(companyId = 'KCPL') {
     const db = mockDataService.getDatabase();
-    const comp = MOCK_COMPANIES.find((c) => c.id === companyId) || MOCK_COMPANIES[0];
+    const companies = mockDataService.getCompanies();
+    const comp = companies.find((c) => c.id === companyId) || companies[0];
     const defaults = buildDefaultCompanyDocumentSettings(comp);
-    const saved = (db[COL] || []).find((s) => s.companyId === comp.id);
+    const saved = (db[COL] || []).find((s) => s.companyId === comp?.id);
     if (!saved) return defaults;
 
     return {
@@ -196,7 +196,8 @@ export const documentSettingsService = {
     if (!perms.canManageDocumentSettings) {
       throw new Error('You do not have permission to reset document settings.');
     }
-    const comp = MOCK_COMPANIES.find((c) => c.id === companyId) || MOCK_COMPANIES[0];
+    const companies = mockDataService.getCompanies();
+    const comp = companies.find((c) => c.id === companyId) || companies[0];
     const defaults = buildDefaultCompanyDocumentSettings(comp);
     mockDataService.updateDatabase((db) => {
       const list = db[COL] || [];

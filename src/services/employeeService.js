@@ -1,7 +1,8 @@
 import apiClient, { USE_MOCK_API, mockDelay } from './apiClient';
 import { mockDataService } from './mockDataService';
 import { authService } from './authService';
-import { MOCK_BRANCHES } from '../mock/branches';
+import { branchService } from './branchService';
+import { getBranchOperationalKey } from '../models/branchModel';
 import { validateEmployeeRecord } from '../utils/payrollValidationUtils';
 import { triggerCsvDownload } from './clientBillReportService';
 
@@ -19,7 +20,13 @@ export const employeeService = {
     const departments = (db.departments || []).filter((d) => !companyId || d.companyId === companyId);
     const designations = (db.designations || []).filter((d) => !companyId || d.companyId === companyId);
     const shifts = (db.workShifts || []).filter((s) => !companyId || s.companyId === companyId);
-    const branches = MOCK_BRANCHES.map((b) => ({ id: b.name, code: b.code, name: b.name }));
+    const branches = branchService.getBranchesSync(companyId, { activeOnly: true }).map((b) => ({
+      id: getBranchOperationalKey(b),
+      branchRecordId: b.id,
+      code: b.code,
+      name: b.name,
+      isDefault: b.isDefault,
+    }));
     return mockDelay({ departments, designations, shifts, branches }, 25);
   },
 
@@ -58,13 +65,19 @@ export const employeeService = {
 
     const rows = (db[COLLECTION] || [])
       .filter((e) => !companyId || e.companyId === companyId)
-      .filter((e) => !branchId || branchId === 'ALL' || e.branchId === branchId)
+      .filter(
+        (e) =>
+          !branchId ||
+          branchId === 'ALL' ||
+          branchService.matchesBranchScope(e.branchId, branchId, companyId || e.companyId)
+      )
       .filter((e) => !departmentId || e.departmentId === departmentId)
       .filter((e) => !designation || e.designation === designation)
       .filter((e) => status === 'all' || e.status === status)
       .filter((e) => employmentType === 'all' || e.employmentType === employmentType)
       .map((e) => ({
         ...e,
+        branchName: branchService.resolveBranchLabel(e.branchId, e.companyId),
         departmentName: deptMap[e.departmentId]?.name || e.departmentName || '—',
         shiftName: shiftMap[e.shiftId]?.name || 'Not Assigned',
         reportingManagerName: empNameMap[e.reportingManagerId] || '—',

@@ -1,6 +1,7 @@
 import SearchableDropdown from './SearchableDropdown';
 import { formatCurrencyINR } from '../utils/formatters';
 import { formatDateDDMMYYYY } from '../utils/dateUtils';
+import { getBranchOperationalKey } from '../models/branchModel';
 import './ClientBillingDetails.css';
 
 export function ClientBillingDetails({
@@ -45,11 +46,14 @@ export function ClientBillingDetails({
             onChange={(e) => onBranchChange(e.target.value)}
           >
             <option value="">-- Select Branch --</option>
-            {branches.map((b) => (
-              <option key={b.code} value={b.name}>
-                {b.name} ({b.code})
-              </option>
-            ))}
+            {branches.map((b) => {
+              const val = b.id || b.legacyBranchKey ? getBranchOperationalKey(b) : b.name;
+              return (
+                <option key={b.id || b.code} value={val}>
+                  {b.name} ({b.code})
+                </option>
+              );
+            })}
           </select>
           {errors.branchId ? <small className="ui-cb-err">{errors.branchId}</small> : null}
         </label>

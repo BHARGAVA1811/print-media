@@ -2,6 +2,7 @@ import { loadPdfEngine } from '../utils/documents/pdfLoader';
 import { formatDateDDMMYYYY } from '../utils/dateUtils';
 import { formatCurrencyINR } from '../utils/formatters';
 import { RECOVERY_AGEING_BUCKETS } from '../utils/recoveryCalculationUtils';
+import { branchService } from './branchService';
 
 function formatPdfCurrency(amount) {
   const num = Number(amount || 0);
@@ -151,7 +152,10 @@ export function buildCanonicalStatementModel({
     title: 'CLIENT RECEIVABLES OUTSTANDING STATEMENT',
     subtitle: 'Outstanding Balance Statement — Not a Tax Invoice or Payment Receipt',
     asOnDateLabel: formatDateDDMMYYYY(asOnDate),
-    branchLabel: branchId === 'ALL' ? 'All Authorized Branches' : branchId,
+    branchLabel:
+      branchId === 'ALL'
+        ? 'All Authorized Branches'
+        : branchService.resolveBranchLabel(branchId, company?.id || ''),
     populationLabel: populationLabel || 'Active Issued Client Invoices',
     reportMode,
     companyInfo,
@@ -323,7 +327,9 @@ export async function downloadAgeingReportPdf({
   doc.setFontSize(8.5);
   doc.text(
     `As On: ${formatDateDDMMYYYY(asOnDate)}  |  Basis: ${ageingBasis}  |  Branch: ${
-      branchId === 'ALL' ? 'All Authorized Branches' : branchId
+      branchId === 'ALL'
+        ? 'All Authorized Branches'
+        : branchService.resolveBranchLabel(branchId, company?.id || '')
     }`,
     32,
     43

@@ -1,6 +1,7 @@
 import apiClient, { USE_MOCK_API, mockDelay } from './apiClient';
 import { mockDataService } from './mockDataService';
-import { MOCK_BRANCHES } from '../mock/branches';
+import { branchService } from './branchService';
+import { getBranchOperationalKey } from '../models/branchModel';
 import {
   buildEffectiveAllocationIndex,
   calculateAgeingBuckets,
@@ -122,7 +123,7 @@ export function buildScopedRecoveryContext({
     allClientAccounts: Object.values(accountLookup),
     states: db.states || [],
     cities: db.cities || [],
-    branches: MOCK_BRANCHES,
+    branches: branchService.getBranchesSync(companyId),
     receipts: companyReceipts,
     receiptAllocations: db.receiptAllocations || [],
     creditAdjustments: companyCreditAdjustments,
@@ -149,12 +150,16 @@ function buildMonthSequenceEndingAt(asOnDate, count = 6) {
 export const recoveryService = {
   async getAuthorizedBranches(companyId = '') {
     const db = mockDataService.getDatabase();
+    const companyBranches = branchService.getBranchesSync(companyId, { activeOnly: true });
     const accPerms = (db.accountBranchPermissions || [])
       .filter((p) => !companyId || p.companyId === companyId)
       .map((p) => p.branchId);
-    const branchSet = new Set([...MOCK_BRANCHES.map((b) => b.name), ...accPerms]);
+    const branchSet = new Set([
+      ...companyBranches.map((b) => getBranchOperationalKey(b)),
+      ...accPerms,
+    ]);
     return mockDelay(
-      MOCK_BRANCHES.filter((b) => branchSet.has(b.name)),
+      companyBranches.filter((b) => branchSet.has(getBranchOperationalKey(b))),
       20
     );
   },
@@ -170,7 +175,7 @@ export const recoveryService = {
         clients,
         states: db.states || [],
         cities: db.cities || [],
-        branches: MOCK_BRANCHES,
+        branches: branchService.getBranchesSync(companyId),
       },
       25
     );

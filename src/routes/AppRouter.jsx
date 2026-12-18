@@ -6,6 +6,7 @@ import { useCompany } from '../hooks/useCompany';
 import PageLoader from '../components/PageLoader';
 import { Login } from '../pages/auth/Login';
 import { CompanySelection } from '../pages/auth/CompanySelection';
+import { canPerformAction } from '../services/permissionService';
 
 const lazyPage = (importer, exportName) =>
   lazy(() =>
@@ -13,6 +14,8 @@ const lazyPage = (importer, exportName) =>
       default: exportName ? mod[exportName] || mod.default : mod.default,
     }))
   );
+
+const AddCompany = lazyPage(() => import('../pages/auth/AddCompany'), 'AddCompany');
 
 const Dashboard = lazyPage(() => import('../pages/dashboard/Dashboard'), 'Dashboard');
 const Favorites = lazyPage(() => import('../pages/favorites/Favorites'), 'Favorites');
@@ -136,10 +139,12 @@ const AreasList = lazyPage(() => import('../pages/admin/places/areas/AreasList')
 const AreaForm = lazyPage(() => import('../pages/admin/places/areas/AreaForm'), 'AreaForm');
 const DocumentPreviewPage = lazyPage(() => import('../pages/documents/DocumentPreviewPage'), 'DocumentPreviewPage');
 const DocumentSettings = lazyPage(() => import('../pages/settings/documents/DocumentSettings'), 'DocumentSettings');
+const BranchesList = lazyPage(() => import('../pages/administration/branches/BranchesList'), 'BranchesList');
+const BranchForm = lazyPage(() => import('../pages/administration/branches/BranchForm'), 'BranchForm');
 const NotFoundPage = lazyPage(() => import('../pages/system/NotFoundPage'), 'NotFoundPage');
 
-function ProtectedRoute({ children, requireCompany = true }) {
-  const { isAuthenticated } = useAuth();
+function ProtectedRoute({ children, requireCompany = true, requiredPermission = '' }) {
+  const { isAuthenticated, user } = useAuth();
   const { hasCompanySelected } = useCompany();
 
   if (!isAuthenticated) {
@@ -147,6 +152,16 @@ function ProtectedRoute({ children, requireCompany = true }) {
   }
   if (requireCompany && !hasCompanySelected) {
     return <Navigate to="/company-selection" replace />;
+  }
+  if (requiredPermission && !canPerformAction(user, requiredPermission)) {
+    const fallbackRoute = requireCompany ? '/dashboard' : '/company-selection';
+    return (
+      <Navigate
+        to={fallbackRoute}
+        replace
+        state={{ accessDenied: 'Unauthorized: Only authorized administrators can access this screen.' }}
+      />
+    );
   }
   return children;
 }
@@ -182,6 +197,14 @@ export function AppRouter() {
             element={
               <ProtectedRoute requireCompany={false}>
                 <CompanySelection />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/company-selection/add"
+            element={
+              <ProtectedRoute requireCompany={false} requiredPermission="manageCompanies">
+                <AddCompany />
               </ProtectedRoute>
             }
           />
@@ -392,6 +415,38 @@ export function AppRouter() {
             <Route path="/accounts/masters/accounts/:id/edit" element={<AccountForm mode="edit" />} />
             <Route path="/accounts/masters/gstin-updation" element={<GSTINUpdation />} />
             <Route path="/accounts/masters/gstin-history" element={<GSTINUpdateHistory />} />
+            <Route
+              path="/admin/branches"
+              element={
+                <ProtectedRoute requiredPermission="manageBranches">
+                  <BranchesList />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/branches/new"
+              element={
+                <ProtectedRoute requiredPermission="manageBranches">
+                  <BranchForm mode="create" />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/branches/:id"
+              element={
+                <ProtectedRoute requiredPermission="manageBranches">
+                  <BranchForm mode="view" />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/branches/:id/edit"
+              element={
+                <ProtectedRoute requiredPermission="manageBranches">
+                  <BranchForm mode="edit" />
+                </ProtectedRoute>
+              }
+            />
             <Route path="/admin/places" element={<Navigate to="/admin/places/countries" replace />} />
             <Route path="/admin/places/countries" element={<CountriesList />} />
             <Route path="/admin/places/countries/new" element={<CountryForm mode="create" />} />
