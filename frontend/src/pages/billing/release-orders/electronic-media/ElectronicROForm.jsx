@@ -22,12 +22,9 @@ import {
   validateElectronicRO,
   validateElectronicROEntry,
 } from '../../../../services/electronicROService';
-import { releaseOrderService } from '../../../../services/releaseOrderService';
-import { orderService } from '../../../../services/orderService';
-import { accountService } from '../../../../services/accountService';
-import { publicationService } from '../../../../services/publicationService';
-import { editionService } from '../../../../services/editionService';
-import { positionService } from '../../../../services/positionService';
+import { electronicReleaseOrderService } from '../../../../services/electronicReleaseOrderService';
+import { electronicMediaOrderService } from '../../../../services/electronicMediaOrderService';
+import { billingMasterService } from '../../../../services/billingMasterService';
 import { masterService } from '../../../../services/masterService';
 import { ELECTRONIC_CATEGORY_SUGGESTIONS } from '../../../../mock/ordersData';
 import {
@@ -101,6 +98,7 @@ export function ElectronicROForm() {
     roDoneBy: user?.username || 'admin',
     lifecycleStatus: 'Draft',
     editReason: '',
+    rowVersion: '',
   });
 
   const [entries, setEntries] = useState([]);
@@ -153,29 +151,28 @@ export function ElectronicROForm() {
   useEffect(() => {
     let active = true;
     Promise.all([
-      accountService.getAll({ companyId, accountCategory: 'Client', status: isEdit ? 'all' : 'Active' }),
-      accountService.getSupplierAccounts({ companyId, mediaType: 'Electronic Media', includeInactive: isEdit }),
-      publicationService.getAll({ companyId, mediaType: 'Electronic Media', status: isEdit ? 'all' : 'Active' }),
-      editionService.getAll({ companyId, mediaType: 'Electronic Media', status: isEdit ? 'all' : 'Active' }),
-      positionService.getAll({ companyId, mediaType: 'Electronic Media', status: isEdit ? 'all' : 'Active' }),
-      orderService.getExecutives({ companyId, branchId: defaultBranch, includeInactive: isEdit }),
-      orderService.getEligibleOrdersForRelease({
+      billingMasterService.getClients({ companyId, status: isEdit ? 'all' : 'Active' }),
+      billingMasterService.getPublishers({ companyId, mediaType: 'Electronic Media', includeInactive: isEdit }),
+      billingMasterService.getPublications({ companyId, mediaType: 'Electronic Media' }),
+      billingMasterService.getEditions({ companyId, mediaType: 'Electronic Media', status: isEdit ? 'all' : 'Active' }),
+      billingMasterService.getPositions({ companyId, mediaType: 'Electronic Media', status: isEdit ? 'all' : 'Active' }),
+      billingMasterService.getExecutives({ companyId, branchId: defaultBranch, includeInactive: isEdit }),
+      electronicReleaseOrderService.getEligibleElectronicOrders({
         companyId,
         financialYearId,
-        mediaType: 'Electronic',
       }),
     ]).then(([cli, sup, chn, prg, spt, exc, eligOrders]) => {
       if (!active) return;
-      setClients(cli);
-      setSuppliers(sup);
-      setChannels(chn);
-      setProgrammes(prg);
-      setSpots(spt);
-      setExecutives(exc);
-      setEligibleOrders(eligOrders);
+      setClients(Array.isArray(cli) ? cli : []);
+      setSuppliers(Array.isArray(sup) ? sup : []);
+      setChannels(Array.isArray(chn) ? chn.filter((c) => isEdit || c.status !== 'Inactive') : []);
+      setProgrammes(Array.isArray(prg) ? prg : []);
+      setSpots(Array.isArray(spt) ? spt : []);
+      setExecutives(Array.isArray(exc) ? exc : []);
+      setEligibleOrders(Array.isArray(eligOrders) ? eligOrders : []);
 
       if (!id && initialOrderIdParam) {
-        const pre = eligOrders.find((o) => o.id === initialOrderIdParam);
+        const pre = (Array.isArray(eligOrders) ? eligOrders : []).find((o) => o.id === initialOrderIdParam);
         if (pre) {
           applySelectedOrderToState(pre);
         }
@@ -183,7 +180,7 @@ export function ElectronicROForm() {
     });
 
     if (id) {
-      electronicROService.getById(id, companyId).then(async (rec) => {
+      electronicReleaseOrderService.getById(id, companyId).then(async (rec) => {
         if (!active || !rec) return;
         setForm({
           branchId: rec.branchId || defaultBranch,
@@ -202,29 +199,30 @@ export function ElectronicROForm() {
           roDoneBy: rec.roDoneBy || user?.username || 'admin',
           lifecycleStatus: rec.lifecycleStatus || 'Draft',
           editReason: '',
+          rowVersion: rec.rowVersion || '',
         });
         setEntries((rec.entries || []).map((e) => electronicROService.calculateEntry(e)));
         setHasExecutedOrBilled(Boolean(rec.hasExecutedOrBilledEntries));
 
         if (rec.sourceOrderId) {
-          const srcOrd = await orderService.getOrderById(rec.sourceOrderId, companyId);
+          const srcOrd = await electronicMediaOrderService.getById(rec.sourceOrderId, companyId).catch(() => null);
           if (active && srcOrd) {
-            const deps = await orderService.checkReleaseOrderDependencies(srcOrd.id);
-            setSelectedOrder({ ...srcOrd, releasedEntryIds: deps.linkedEntryIds });
+            const deps = await electronicMediaOrderService.getReleaseDependencies(srcOrd.id).catch(() => ({ linkedEntryIds: [] }));
+            setSelectedOrder({ ...srcOrd, releasedEntryIds: deps.linkedEntryIds || [] });
           }
         }
       });
-    } else {
-      releaseOrderService
-        .generateRONumber({
+    } else if (defaultBranch) {
+      electronicReleaseOrderService
+        .getNextRONumber({
           companyId,
           branchId: defaultBranch,
           financialYearId,
-          mediaType: 'Electronic',
         })
         .then((num) => {
-          if (active) setForm((p) => ({ ...p, roNumber: num }));
-        });
+          if (active && num) setForm((p) => ({ ...p, roNumber: num }));
+        })
+        .catch(() => {});
     }
 
     return () => {
@@ -462,8 +460,8 @@ export function ElectronicROForm() {
     setSaving(true);
     try {
       const saved = isDraft
-        ? await electronicROService.saveDraft(payload, id || null)
-        : await electronicROService.issueRO(payload, id || null, programmes);
+        ? await electronicReleaseOrderService.saveDraft(payload, id || null)
+        : await electronicReleaseOrderService.issueRO(payload, id || null, programmes);
 
       addToast({
         type: 'success',
@@ -472,12 +470,13 @@ export function ElectronicROForm() {
       });
 
       if (mode === 'saveAndNewIssue') {
-        const nextNum = await releaseOrderService.generateRONumber({
-          companyId,
-          branchId: defaultBranch,
-          financialYearId,
-          mediaType: 'Electronic',
-        });
+        const nextNum = defaultBranch
+          ? await electronicReleaseOrderService.getNextRONumber({
+              companyId,
+              branchId: defaultBranch,
+              financialYearId,
+            })
+          : '';
         setForm({
           branchId: defaultBranch,
           roNumber: nextNum,
@@ -495,6 +494,7 @@ export function ElectronicROForm() {
           roDoneBy: user?.username || 'admin',
           lifecycleStatus: 'Draft',
           editReason: '',
+          rowVersion: '',
         });
         setSelectedOrder(null);
         setEntries([]);
@@ -585,12 +585,11 @@ export function ElectronicROForm() {
         selectedOrder={selectedOrder}
         onChangeField={handleFieldChange}
         onBranchChange={async (nextBranch) => {
-          const nextNum = !isEdit
-            ? await releaseOrderService.generateRONumber({
+          const nextNum = !isEdit && nextBranch
+            ? await electronicReleaseOrderService.getNextRONumber({
                 companyId,
                 branchId: nextBranch,
                 financialYearId,
-                mediaType: 'Electronic',
               })
             : form.roNumber;
           setForm((p) => ({ ...p, branchId: nextBranch, roNumber: nextNum }));
@@ -602,11 +601,11 @@ export function ElectronicROForm() {
           setDirty(true);
         }}
         onRegenerateNumber={async () => {
-          const num = await releaseOrderService.generateRONumber({
+          if (!form.branchId) return;
+          const num = await electronicReleaseOrderService.getNextRONumber({
             companyId,
             branchId: form.branchId,
             financialYearId,
-            mediaType: 'Electronic',
           });
           setForm((p) => ({ ...p, roNumber: num }));
         }}

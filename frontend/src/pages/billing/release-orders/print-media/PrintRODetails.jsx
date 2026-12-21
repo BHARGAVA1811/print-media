@@ -11,6 +11,7 @@ import {
   ROStatusBadge,
 } from '../../../../components';
 import { printROService } from '../../../../services/printROService';
+import { printReleaseOrderService } from '../../../../services/printReleaseOrderService';
 import { attachmentService } from '../../../../services/attachmentService';
 import { accountService } from '../../../../services/accountService';
 import { useCompany } from '../../../../hooks/useCompany';
@@ -39,17 +40,17 @@ export function PrintRODetails() {
 
   useEffect(() => {
     let active = true;
-    printROService
+    printReleaseOrderService
       .getById(id, companyId)
       .then(async (rec) => {
         if (!active) return;
         setRo(rec);
         if (rec) {
           const [cli, sup, atts] = await Promise.all([
-            rec.clientId ? accountService.getById(rec.clientId, companyId) : null,
-            rec.supplierAccountId ? accountService.getById(rec.supplierAccountId, companyId) : null,
+            rec.clientId ? accountService.getById(rec.clientId, companyId).catch(() => null) : null,
+            rec.supplierAccountId ? accountService.getById(rec.supplierAccountId, companyId).catch(() => null) : null,
             rec.attachmentIds?.length
-              ? attachmentService.getAttachmentsByIds(rec.attachmentIds)
+              ? attachmentService.getAttachmentsByIds(rec.attachmentIds).catch(() => [])
               : Promise.resolve([]),
           ]);
           if (!active) return;
@@ -86,7 +87,7 @@ export function PrintRODetails() {
 
   const handleDuplicate = async () => {
     try {
-      const copy = await printROService.duplicateRO(ro.id, {
+      const copy = await printReleaseOrderService.duplicateRO(ro.id, {
         companyId: ro.companyId,
         branchId: ro.branchId,
         financialYearId: ro.financialYearId,
@@ -102,7 +103,7 @@ export function PrintRODetails() {
   const handleCancel = async (reason) => {
     setBusy(true);
     try {
-      await printROService.cancelRO(ro.id, reason);
+      await printReleaseOrderService.cancelRO(ro.id, reason);
       addToast({ type: 'info', title: 'RO Cancelled', message: ro.roNumber });
       setCancelOpen(false);
       setReloadTick((t) => t + 1);

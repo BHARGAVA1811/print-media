@@ -10,15 +10,11 @@ import {
 } from '../../../../components';
 import {
   buildElectronicDuplicateKey,
-  electronicOrderService,
   validateElectronicEntry,
   validateElectronicOrder,
 } from '../../../../services/electronicOrderService';
-import { orderService } from '../../../../services/orderService';
-import { accountService } from '../../../../services/accountService';
-import { publicationService } from '../../../../services/publicationService';
-import { editionService } from '../../../../services/editionService';
-import { positionService } from '../../../../services/positionService';
+import { electronicMediaOrderService } from '../../../../services/electronicMediaOrderService';
+import { billingMasterService } from '../../../../services/billingMasterService';
 import { masterService } from '../../../../services/masterService';
 import {
   calculateElectronicEntry,
@@ -79,6 +75,7 @@ export function ElectronicOrderForm() {
     product: '',
     keyNumber: '',
     status: 'Draft',
+    rowVersion: '',
   });
 
   const [entries, setEntries] = useState([]);
@@ -105,46 +102,44 @@ export function ElectronicOrderForm() {
   useEffect(() => {
     let active = true;
     Promise.all([
-      accountService.getAll({
+      billingMasterService.getClients({
         companyId,
-        accountCategory: 'Client',
         status: isEdit ? 'all' : 'Active',
       }),
-      accountService.getSupplierAccounts({
+      billingMasterService.getPublishers({
         companyId,
         mediaType: 'Electronic Media',
         includeInactive: isEdit,
       }),
-      publicationService.getAll({
+      billingMasterService.getPublications({
+        companyId,
+        mediaType: 'Electronic Media',
+      }),
+      billingMasterService.getEditions({
         companyId,
         mediaType: 'Electronic Media',
         status: isEdit ? 'all' : 'Active',
       }),
-      editionService.getAll({
+      billingMasterService.getPositions({
         companyId,
         mediaType: 'Electronic Media',
         status: isEdit ? 'all' : 'Active',
       }),
-      positionService.getAll({
-        companyId,
-        mediaType: 'Electronic Media',
-        status: isEdit ? 'all' : 'Active',
-      }),
-      orderService.getExecutives({ companyId, branchId: defaultBranch, includeInactive: isEdit }),
+      billingMasterService.getExecutives({ companyId, branchId: defaultBranch, includeInactive: isEdit }),
     ]).then(([cli, sup, chn, prg, spt, exc]) => {
       if (!active) return;
-      setClients(cli);
-      setSuppliers(sup);
-      setChannels(chn);
-      setProgrammes(prg);
-      setSpots(spt);
-      setExecutives(exc);
+      setClients(Array.isArray(cli) ? cli : []);
+      setSuppliers(Array.isArray(sup) ? sup : []);
+      setChannels(Array.isArray(chn) ? chn.filter((c) => isEdit || c.status !== 'Inactive') : []);
+      setProgrammes(Array.isArray(prg) ? prg : []);
+      setSpots(Array.isArray(spt) ? spt : []);
+      setExecutives(Array.isArray(exc) ? exc : []);
     });
 
     if (id) {
       Promise.all([
-        electronicOrderService.getOrderById(id, companyId),
-        electronicOrderService.checkReleaseOrderDependencies(id),
+        electronicMediaOrderService.getById(id, companyId),
+        electronicMediaOrderService.getReleaseDependencies(id),
       ]).then(([rec, deps]) => {
         if (!active || !rec) return;
         setForm({
@@ -159,21 +154,22 @@ export function ElectronicOrderForm() {
           product: rec.product || '',
           keyNumber: rec.keyNumber || '',
           status: rec.status || 'Draft',
+          rowVersion: rec.rowVersion || '',
         });
         setEntries((rec.entries || []).map((e) => calculateElectronicEntry(e)));
-        setRoDeps(deps);
+        setRoDeps(deps || { hasDependencies: false, linkedEntryIds: [] });
       });
-    } else {
-      orderService
-        .generateOrderNumber({
+    } else if (defaultBranch) {
+      electronicMediaOrderService
+        .getNextOrderNumber({
           companyId,
           branchId: defaultBranch,
           financialYearId,
-          mediaType: 'Electronic',
         })
         .then((num) => {
-          if (active) setForm((prev) => ({ ...prev, orderNumber: num }));
-        });
+          if (active && num) setForm((prev) => ({ ...prev, orderNumber: num }));
+        })
+        .catch(() => {});
     }
 
     return () => {
@@ -276,12 +272,11 @@ export function ElectronicOrderForm() {
 
   const handleBranchChange = async (nextBranch) => {
     let nextNumber = form.orderNumber;
-    if (!isEdit) {
-      nextNumber = await orderService.generateOrderNumber({
+    if (!isEdit && nextBranch) {
+      nextNumber = await electronicMediaOrderService.getNextOrderNumber({
         companyId,
         branchId: nextBranch,
         financialYearId,
-        mediaType: 'Electronic',
       });
     }
 
@@ -500,8 +495,8 @@ export function ElectronicOrderForm() {
     setSaving(true);
     try {
       const saved = isDraftSave
-        ? await electronicOrderService.saveDraft(payload, id || null)
-        : await electronicOrderService.confirmOrder(payload, id || null, programmes);
+        ? await electronicMediaOrderService.saveDraft(payload, id || null)
+        : await electronicMediaOrderService.confirmOrder(payload, id || null, programmes);
 
       addToast({
         type: 'success',
@@ -510,12 +505,13 @@ export function ElectronicOrderForm() {
       });
 
       if (actionType === 'saveAndNew') {
-        const nextNum = await orderService.generateOrderNumber({
-          companyId,
-          branchId: defaultBranch,
-          financialYearId,
-          mediaType: 'Electronic',
-        });
+        const nextNum = defaultBranch
+          ? await electronicMediaOrderService.getNextOrderNumber({
+              companyId,
+              branchId: defaultBranch,
+              financialYearId,
+            })
+          : '';
         setForm({
           branchId: defaultBranch,
           orderNumber: nextNum,
@@ -528,6 +524,7 @@ export function ElectronicOrderForm() {
           product: '',
           keyNumber: '',
           status: 'Draft',
+          rowVersion: '',
         });
         setEntries([]);
         setDraftEntry(createEmptyTelecastEntry(defaultDate));
@@ -570,11 +567,11 @@ export function ElectronicOrderForm() {
         onBranchChange={handleBranchChange}
         onSupplierChange={handleSupplierChange}
         onRegenerateNumber={async () => {
-          const nextNum = await orderService.generateOrderNumber({
+          if (!form.branchId) return;
+          const nextNum = await electronicMediaOrderService.getNextOrderNumber({
             companyId,
             branchId: form.branchId,
             financialYearId,
-            mediaType: 'Electronic',
           });
           setForm((p) => ({ ...p, orderNumber: nextNum }));
         }}

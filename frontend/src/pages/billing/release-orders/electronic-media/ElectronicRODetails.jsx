@@ -10,6 +10,7 @@ import {
   ROStatusBadge,
 } from '../../../../components';
 import { electronicROService } from '../../../../services/electronicROService';
+import { electronicReleaseOrderService } from '../../../../services/electronicReleaseOrderService';
 import { accountService } from '../../../../services/accountService';
 import { useCompany } from '../../../../hooks/useCompany';
 import { useAuth } from '../../../../hooks/useAuth';
@@ -36,15 +37,15 @@ export function ElectronicRODetails() {
 
   useEffect(() => {
     let active = true;
-    electronicROService
+    electronicReleaseOrderService
       .getById(id, companyId)
       .then(async (rec) => {
         if (!active) return;
         setRo(rec);
         if (rec) {
           const [cli, sup] = await Promise.all([
-            rec.clientId ? accountService.getById(rec.clientId, companyId) : null,
-            rec.supplierAccountId ? accountService.getById(rec.supplierAccountId, companyId) : null,
+            rec.clientId ? accountService.getById(rec.clientId, companyId).catch(() => null) : null,
+            rec.supplierAccountId ? accountService.getById(rec.supplierAccountId, companyId).catch(() => null) : null,
           ]);
           if (!active) return;
           setClientAccount(cli);
@@ -79,7 +80,7 @@ export function ElectronicRODetails() {
 
   const handleDuplicate = async () => {
     try {
-      const copy = await electronicROService.duplicateRO(ro.id, {
+      const copy = await electronicReleaseOrderService.duplicateRO(ro.id, {
         companyId: ro.companyId,
         branchId: ro.branchId,
         financialYearId: ro.financialYearId,
@@ -95,7 +96,7 @@ export function ElectronicRODetails() {
   const handleCancel = async (reason) => {
     setBusy(true);
     try {
-      await electronicROService.cancelRO(ro.id, reason);
+      await electronicReleaseOrderService.cancelRO(ro.id, reason);
       addToast({ type: 'info', title: 'RO Cancelled', message: ro.roNumber });
       setCancelOpen(false);
       setReloadTick((t) => t + 1);
