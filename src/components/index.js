@@ -100,6 +100,8 @@ export { PaymentReminderModal } from './PaymentReminderModal';
 export { OutstandingStatementDocument } from './OutstandingStatementDocument';
 export { ErrorBoundary } from './ErrorBoundary';
 export { PageLoader } from './PageLoader';
+export { CompanyActionMenu } from './CompanyActionMenu';
+export { CompanyStatusModal, CompanyDeleteModal } from './CompanyManagementModals';
 export * from './payroll';
 export * from './accounts';
 export * from './documents';

@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
+  AlertTriangle,
   ArrowLeft,
   Building2,
   CheckCircle2,
+  GitBranch,
   ImagePlus,
   LogOut,
   MapPin,
@@ -16,6 +18,7 @@ import brandLogo from '../../assets/brand-logo.svg';
 import {
   Button,
   ConfirmDialog,
+  EmptyState,
   FormSection,
   InputField,
   SearchableDropdown,
@@ -23,9 +26,12 @@ import {
 } from '../../components';
 import { deriveCompanyInitials } from '../../adapters/companyAdapter';
 import { COMPANY_TYPES, GST_REGISTRATION_STATUSES } from '../../mock/companies';
+import { getBranchOperationalKey } from '../../models/branchModel';
+import { branchService } from '../../services/branchService';
 import { companyService } from '../../services/companyService';
 import { locationService } from '../../services/locationService';
 import { useAuth } from '../../hooks/useAuth';
+import { useCompany } from '../../hooks/useCompany';
 import { useToast } from '../../hooks/useToast';
 import {
   validateBrandingImageFile,
@@ -73,6 +79,7 @@ function createInitialFormState(defaultFyId = '2026-2027') {
     cin: '',
     stateCode: '',
     defaultFinancialYearId: defaultFyId,
+    defaultBranch: '',
     createInitialHeadOffice: true,
     headOfficeName: '',
     headOfficeCode: 'HO',
@@ -81,12 +88,68 @@ function createInitialFormState(defaultFyId = '2026-2027') {
   };
 }
 
-export function AddCompany() {
+function buildEditFormState(company, companyBranches = []) {
+  const defaultBr =
+    companyBranches.find((b) => b.isDefault && b.status === 'Active') ||
+    companyBranches.find(
+      (b) =>
+        b.status === 'Active' &&
+        (getBranchOperationalKey(b) === company.defaultBranch ||
+          b.id === company.defaultBranch ||
+          b.legacyBranchKey === company.defaultBranch)
+    ) ||
+    null;
+
+  return {
+    name: company.name || '',
+    shortName: company.shortName || '',
+    code: company.code || '',
+    initials: company.initials || deriveCompanyInitials(company.name, company.shortName),
+    companyType: company.companyType || 'Private Limited',
+    logoDataUrl: company.logoDataUrl || '',
+    logoFileName: company.logoDataUrl ? 'Existing logo' : '',
+    contactPerson: company.contactPerson || '',
+    mobile: company.mobile || company.phone || '',
+    alternateMobile: company.alternateMobile || '',
+    email: company.email || '',
+    website: company.website || '',
+    addressLine1: company.addressLine1 || '',
+    addressLine2: company.addressLine2 || '',
+    countryId: company.countryId || '',
+    stateId: company.stateId || '',
+    districtId: company.districtId || '',
+    cityId: company.cityId || '',
+    pinCode: company.pinCode || '',
+    gstRegistrationStatus:
+      company.gstRegistrationStatus || (company.isGstRegistered === false ? 'Unregistered' : 'Registered'),
+    gstin: company.gstin || '',
+    pan: company.pan || '',
+    cin: company.cin || '',
+    stateCode: company.stateCode || '',
+    defaultFinancialYearId: company.defaultFinancialYearId || '2026-2027',
+    defaultBranch: defaultBr ? getBranchOperationalKey(defaultBr) : '',
+    createInitialHeadOffice: false,
+    headOfficeName: '',
+    headOfficeCode: '',
+    status: company.status === 'Inactive' || company.isActive === false ? 'Inactive' : 'Active',
+    remarks: company.remarks || '',
+  };
+}
+
+export function AddCompany({ mode = 'create' }) {
+  const { companyId } = useParams();
+  const isEdit = mode === 'edit' || Boolean(companyId);
   const { logout } = useAuth();
+  const { selectedCompany } = useCompany();
   const { addToast } = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
+  const returnTo = location.state?.returnTo || '/company-selection';
 
   const [form, setForm] = useState(() => createInitialFormState());
+  const [loadedCompany, setLoadedCompany] = useState(null);
+  const [companyBranches, setCompanyBranches] = useState([]);
+  const [loadError, setLoadError] = useState('');
   const [initialsManual, setInitialsManual] = useState(false);
   const [headOfficeManual, setHeadOfficeManual] = useState(false);
   const [errors, setErrors] = useState({});
@@ -110,15 +173,19 @@ export function AddCompany() {
 
   useEffect(() => {
     let active = true;
+    const locStatus = isEdit ? 'all' : 'Active';
+
     Promise.all([
       companyService.getCompanies(),
       companyService.getFinancialYears(),
-      locationService.getCountries({ status: 'Active' }),
-      locationService.getStates({ status: 'Active' }),
-      locationService.getDistricts({ status: 'Active' }),
-      locationService.getCities({ status: 'Active' }),
+      locationService.getCountries({ status: locStatus }),
+      locationService.getStates({ status: locStatus }),
+      locationService.getDistricts({ status: locStatus }),
+      locationService.getCities({ status: locStatus }),
+      isEdit && companyId ? companyService.getCompanyById(companyId) : Promise.resolve(null),
+      isEdit && companyId ? branchService.getBranches(companyId) : Promise.resolve([]),
     ])
-      .then(([compList, fyList, ctrList, stList, dstList, ctyList]) => {
+      .then(([compList, fyList, ctrList, stList, dstList, ctyList, targetComp, compBranches]) => {
         if (!active) return;
         setExistingCompanies(compList || []);
         setFinancialYears(fyList || []);
@@ -126,6 +193,24 @@ export function AddCompany() {
         setStates(stList || []);
         setDistricts(dstList || []);
         setCities(ctyList || []);
+
+        if (isEdit) {
+          if (!targetComp) {
+            setLoadedCompany(null);
+            setCompanyBranches([]);
+            setLoadError(`Company "${companyId}" was not found or may have been deleted.`);
+            return;
+          }
+          setLoadedCompany(targetComp);
+          setCompanyBranches(compBranches || []);
+          const editState = buildEditFormState(targetComp, compBranches || []);
+          setForm(editState);
+          const autoInit = deriveCompanyInitials(targetComp.name, targetComp.shortName);
+          setInitialsManual(Boolean(targetComp.initials && targetComp.initials !== autoInit));
+          setDirty(false);
+          setErrors({});
+          return;
+        }
 
         const preferredFy =
           (fyList || []).find((f) => f.id === '2026-2027')?.id || fyList?.[0]?.id || '';
@@ -139,11 +224,15 @@ export function AddCompany() {
       })
       .catch((err) => {
         if (!active) return;
-        addToast({
-          type: 'error',
-          title: 'Failed to Load Masters',
-          message: err.message || 'Unable to load reference masters for company creation.',
-        });
+        if (isEdit) {
+          setLoadError(err.message || 'Unable to load company details for editing.');
+        } else {
+          addToast({
+            type: 'error',
+            title: 'Failed to Load Masters',
+            message: err.message || 'Unable to load reference masters for company creation.',
+          });
+        }
       })
       .finally(() => {
         if (active) setLoadingMasters(false);
@@ -152,7 +241,17 @@ export function AddCompany() {
     return () => {
       active = false;
     };
-  }, [addToast]);
+  }, [isEdit, companyId, addToast]);
+
+  useEffect(() => {
+    if (!dirty) return undefined;
+    const handleBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [dirty]);
 
   const filteredStates = useMemo(
     () => states.filter((s) => !form.countryId || s.countryId === form.countryId),
@@ -208,6 +307,24 @@ export function AddCompany() {
   }, [selectedCity, selectedState, selectedCountry]);
 
   const isGstRegistered = form.gstRegistrationStatus !== 'Unregistered';
+  const isCurrentActiveWorkspace = Boolean(
+    isEdit && loadedCompany && selectedCompany?.id === loadedCompany.id
+  );
+
+  const activeCompanyBranches = useMemo(
+    () => companyBranches.filter((b) => b.status === 'Active'),
+    [companyBranches]
+  );
+
+  const codeChangeImpact = useMemo(() => {
+    if (!isEdit || !loadedCompany) return { hasReferences: false, details: [] };
+    const origCode = normalizeCompanyCode(loadedCompany.code || '');
+    const nextCode = normalizeCompanyCode(form.code || '');
+    if (!origCode || !nextCode || origCode === nextCode) {
+      return { hasReferences: false, details: [] };
+    }
+    return companyService.inspectCompanyCodeChange(loadedCompany.id, origCode);
+  }, [isEdit, loadedCompany, form.code]);
 
   const fyOptions = useMemo(
     () =>
@@ -363,10 +480,15 @@ export function AddCompany() {
     const cleanStateCode = form.stateCode.trim();
     const isIndia = !form.countryId || form.countryId === 'CTR-IN';
 
+    const peerCompanies =
+      isEdit && loadedCompany
+        ? existingCompanies.filter((c) => c.id !== loadedCompany.id)
+        : existingCompanies;
+
     if (!isRequired(cleanName)) {
       next.name = 'Company Name is required.';
     } else if (
-      existingCompanies.some(
+      peerCompanies.some(
         (c) => normalizeWhitespace(c.name).toLowerCase() === cleanName.toLowerCase()
       )
     ) {
@@ -379,7 +501,7 @@ export function AddCompany() {
 
     if (!isRequired(cleanCode)) {
       next.code = 'Company Code is required.';
-    } else if (existingCompanies.some((c) => normalizeCompanyCode(c.code) === cleanCode)) {
+    } else if (peerCompanies.some((c) => normalizeCompanyCode(c.code) === cleanCode)) {
       next.code = `Company Code "${cleanCode}" already exists. Choose a unique code.`;
     }
 
@@ -421,7 +543,7 @@ export function AddCompany() {
       if (!isValidGSTIN(cleanGstin)) {
         next.gstin = 'GSTIN must be 15 valid alphanumeric characters (e.g., 37AABCK1234F1Z5).';
       } else if (
-        existingCompanies.some((c) => String(c.gstin || '').trim().toUpperCase() === cleanGstin)
+        peerCompanies.some((c) => String(c.gstin || '').trim().toUpperCase() === cleanGstin)
       ) {
         next.gstin = `GSTIN "${cleanGstin}" is already registered to another company.`;
       } else if (cleanStateCode && cleanGstin.slice(0, 2) !== cleanStateCode.padStart(2, '0')) {
@@ -435,7 +557,7 @@ export function AddCompany() {
       if (!isValidPAN(cleanPan)) {
         next.pan = 'PAN must be 10 characters (e.g., AABCK1234F).';
       } else if (
-        existingCompanies.some((c) => String(c.pan || '').trim().toUpperCase() === cleanPan)
+        peerCompanies.some((c) => String(c.pan || '').trim().toUpperCase() === cleanPan)
       ) {
         next.pan = `PAN "${cleanPan}" is already associated with another company.`;
       }
@@ -452,7 +574,7 @@ export function AddCompany() {
       next.defaultFinancialYearId = 'Please select a valid Default Financial Year.';
     }
 
-    if (form.createInitialHeadOffice) {
+    if (!isEdit && form.createInitialHeadOffice) {
       const cleanHoName = normalizeWhitespace(form.headOfficeName || selectedCity?.name || '');
       const cleanHoCode = normalizeCompanyCode(form.headOfficeCode || '');
       if (!isRequired(cleanHoName)) {
@@ -502,7 +624,7 @@ export function AddCompany() {
       );
       const hoCode = normalizeCompanyCode(form.headOfficeCode || 'HO');
 
-      const payload = {
+      const basePayload = {
         ...form,
         name: normalizeWhitespace(form.name),
         shortName: normalizeWhitespace(form.shortName),
@@ -519,6 +641,26 @@ export function AddCompany() {
         pan: form.pan.trim().toUpperCase(),
         cin: form.cin.trim().toUpperCase(),
         stateCode: form.stateCode.trim(),
+      };
+
+      if (isEdit && loadedCompany) {
+        const updated = await companyService.updateCompany(loadedCompany.id, {
+          ...basePayload,
+          defaultBranch: form.defaultBranch,
+          rowVersion: loadedCompany.rowVersion || '',
+        });
+        setDirty(false);
+        addToast({
+          type: 'success',
+          title: 'Company Updated',
+          message: `${updated.name} (${updated.code}) changes have been saved.`,
+        });
+        navigate(returnTo, { replace: true });
+        return;
+      }
+
+      const payload = {
+        ...basePayload,
         createInitialHeadOffice: Boolean(form.createInitialHeadOffice),
         initialHeadOffice: form.createInitialHeadOffice
           ? {
@@ -534,6 +676,7 @@ export function AddCompany() {
       };
 
       const created = await companyService.createCompany(payload);
+      setDirty(false);
       addToast({
         type: 'success',
         title: 'Company Created',
@@ -552,12 +695,16 @@ export function AddCompany() {
         navigate('/company-selection', { replace: true });
       }
     } catch (err) {
-      const msg = err.message || 'Failed to create company.';
+      const msg = err.message || (isEdit ? 'Failed to update company.' : 'Failed to create company.');
       if (/code/i.test(msg)) setErrors((prev) => ({ ...prev, code: msg }));
       else if (/gstin/i.test(msg)) setErrors((prev) => ({ ...prev, gstin: msg }));
       else if (/pan/i.test(msg)) setErrors((prev) => ({ ...prev, pan: msg }));
       else if (/name/i.test(msg)) setErrors((prev) => ({ ...prev, name: msg }));
-      addToast({ type: 'error', title: 'Unable to Create Company', message: msg });
+      addToast({
+        type: 'error',
+        title: isEdit ? 'Unable to Update Company' : 'Unable to Create Company',
+        message: msg,
+      });
     } finally {
       submittingRef.current = false;
       setSavingMode('');
@@ -565,20 +712,32 @@ export function AddCompany() {
   };
 
   const handleConfirmReset = () => {
-    const preferredFy =
-      financialYears.find((f) => f.id === '2026-2027')?.id || financialYears[0]?.id || '2026-2027';
-    const indiaId = countries.find((c) => c.id === 'CTR-IN')?.id || countries[0]?.id || 'CTR-IN';
-    setForm({
-      ...createInitialFormState(preferredFy),
-      countryId: indiaId,
-    });
+    if (isEdit && loadedCompany) {
+      setForm(buildEditFormState(loadedCompany, companyBranches));
+      const autoInit = deriveCompanyInitials(loadedCompany.name, loadedCompany.shortName);
+      setInitialsManual(Boolean(loadedCompany.initials && loadedCompany.initials !== autoInit));
+    } else {
+      const preferredFy =
+        financialYears.find((f) => f.id === '2026-2027')?.id || financialYears[0]?.id || '2026-2027';
+      const indiaId = countries.find((c) => c.id === 'CTR-IN')?.id || countries[0]?.id || 'CTR-IN';
+      setForm({
+        ...createInitialFormState(preferredFy),
+        countryId: indiaId,
+      });
+      setInitialsManual(false);
+      setHeadOfficeManual(false);
+    }
     if (logoInputRef.current) logoInputRef.current.value = '';
-    setInitialsManual(false);
-    setHeadOfficeManual(false);
     setErrors({});
     setDirty(false);
     setResetConfirmOpen(false);
-    addToast({ type: 'info', title: 'Form Reset', message: 'All unsaved company fields were cleared.' });
+    addToast({
+      type: 'info',
+      title: 'Form Reset',
+      message: isEdit
+        ? 'Restored saved company details.'
+        : 'All unsaved company fields were cleared.',
+    });
   };
 
   const handleAttemptCancel = () => {
@@ -586,7 +745,7 @@ export function AddCompany() {
       setCancelConfirmOpen(true);
       return;
     }
-    navigate('/company-selection');
+    navigate(isEdit ? returnTo : '/company-selection');
   };
 
   const handleLogout = async () => {
@@ -638,18 +797,37 @@ export function AddCompany() {
       </header>
 
       <main className="screen-add-company__container">
+        {isEdit && loadingMasters ? (
+          <div className="pm-card screen-add-company__state-card">
+            <p>Loading company details for editing...</p>
+          </div>
+        ) : isEdit && (loadError || !loadedCompany) ? (
+          <div className="pm-card screen-add-company__state-card">
+            <EmptyState
+              icon={AlertTriangle}
+              title="Unable to Edit Company"
+              description={loadError || 'Requested company record was not found.'}
+              actionLabel="Back to Company Selection"
+              onAction={() => navigate('/company-selection')}
+            />
+          </div>
+        ) : (
+        <>
         <div className="screen-add-company__header">
           <div>
             <div className="screen-add-company__crumb">
               <span>Company Selection</span>
               <span>/</span>
-              <span>Add Company</span>
+              <span>{isEdit ? 'Edit Company' : 'Add Company'}</span>
             </div>
-            <h1 className="screen-add-company__title">Create New Operating Company</h1>
+            <h1 className="screen-add-company__title">
+              {isEdit ? 'Edit Company' : 'Create New Operating Company'}
+            </h1>
             <p className="screen-add-company__subtitle">
-              Set up company identity, registered address, GST compliance, and default workspace
-              configuration. Fields marked with <span className="screen-add-company__req">*</span>{' '}
-              are mandatory.
+              {isEdit
+                ? 'Update company profile, contact details, logo, address, GST registration, and workspace defaults. The stable company ID and historical transactions remain preserved.'
+                : 'Set up company identity, registered address, GST compliance, and default workspace configuration.'}{' '}
+              Fields marked with <span className="screen-add-company__req">*</span> are mandatory.
             </p>
           </div>
 
@@ -740,6 +918,16 @@ export function AddCompany() {
                   required
                   disabled={isSaving}
                 />
+                {codeChangeImpact.hasReferences && (
+                  <p className="screen-add-company__code-warn" role="status">
+                    <AlertTriangle size={13} />
+                    <span>
+                      Existing references use <strong>{loadedCompany?.code}</strong>:{' '}
+                      {codeChangeImpact.details.join(', ')}. Historical document numbers will be
+                      preserved and not automatically renamed.
+                    </span>
+                  </p>
+                )}
               </div>
 
               <div ref={(el) => { fieldContainerRefs.current.initials = el; }}>
@@ -1166,68 +1354,107 @@ export function AddCompany() {
                 />
               </div>
 
-              <div className="screen-add-company__full-span">
-                <label className="screen-add-company__ho-toggle">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(form.createInitialHeadOffice)}
-                    onChange={(e) => {
-                      const checked = e.target.checked;
-                      setField('createInitialHeadOffice', checked);
-                      if (!checked) {
-                        setErrors((prev) => ({ ...prev, headOfficeName: '', headOfficeCode: '' }));
-                      }
-                    }}
-                    disabled={isSaving}
+              {isEdit ? (
+                <div ref={(el) => { fieldContainerRefs.current.defaultBranch = el; }}>
+                  <SearchableDropdown
+                    label="Default Branch"
+                    options={activeCompanyBranches.map((b) => ({
+                      value: getBranchOperationalKey(b),
+                      label: `${b.name} (${b.code})`,
+                      meta: b.isHeadOffice ? 'Head Office' : b.branchType,
+                    }))}
+                    value={form.defaultBranch}
+                    onChange={(val) => setField('defaultBranch', val)}
+                    placeholder={
+                      activeCompanyBranches.length === 0
+                        ? 'No active branches configured'
+                        : 'Select default branch...'
+                    }
+                    disabled={isSaving || activeCompanyBranches.length === 0}
+                    helperText="Only active branches belonging to this company can be selected."
                   />
-                  <span>
-                    Configure Initial Head Office Branch now{' '}
-                    <small className="screen-add-company__ho-hint">
-                      (Uncheck to configure branches later in Administration → Branch Master)
-                    </small>
-                  </span>
-                </label>
-              </div>
-
-              {form.createInitialHeadOffice && (
-                <>
-                  <div ref={(el) => { fieldContainerRefs.current.headOfficeName = el; }}>
-                    <InputField
-                      label="Head Office Branch Name"
-                      required
-                      value={
-                        headOfficeManual
-                          ? form.headOfficeName
-                          : form.headOfficeName ||
-                            (selectedCity?.name
-                              ? `${selectedCity.name} Head Office`
-                              : form.shortName
-                                ? `${normalizeWhitespace(form.shortName)} Head Office`
-                                : '')
+                  {loadedCompany && (
+                    <button
+                      type="button"
+                      className="screen-add-company__manage-br-link"
+                      onClick={() =>
+                        navigate(
+                          `/company-selection/company/${encodeURIComponent(loadedCompany.id)}/branches`,
+                          { state: { returnTo: location.pathname } }
+                        )
                       }
-                      onChange={(e) => {
-                        setHeadOfficeManual(true);
-                        setField('headOfficeName', e.target.value);
-                      }}
-                      placeholder="e.g. Vijayawada Head Office"
-                      helperText="Inherits company address & GST/PAN details"
-                      error={errors.headOfficeName}
-                      disabled={isSaving}
-                    />
+                    >
+                      <GitBranch size={13} />
+                      <span>Manage Branches for this Company</span>
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <>
+                  <div className="screen-add-company__full-span">
+                    <label className="screen-add-company__ho-toggle">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(form.createInitialHeadOffice)}
+                        onChange={(e) => {
+                          const checked = e.target.checked;
+                          setField('createInitialHeadOffice', checked);
+                          if (!checked) {
+                            setErrors((prev) => ({ ...prev, headOfficeName: '', headOfficeCode: '' }));
+                          }
+                        }}
+                        disabled={isSaving}
+                      />
+                      <span>
+                        Configure Initial Head Office Branch now{' '}
+                        <small className="screen-add-company__ho-hint">
+                          (Uncheck to configure branches later in Administration → Branch Master)
+                        </small>
+                      </span>
+                    </label>
                   </div>
 
-                  <div ref={(el) => { fieldContainerRefs.current.headOfficeCode = el; }}>
-                    <InputField
-                      label="Head Office Branch Code"
-                      required
-                      value={form.headOfficeCode}
-                      onChange={(e) => setField('headOfficeCode', e.target.value.toUpperCase())}
-                      placeholder="e.g. HO or VJA"
-                      helperText="Unique within this company"
-                      error={errors.headOfficeCode}
-                      disabled={isSaving}
-                    />
-                  </div>
+                  {form.createInitialHeadOffice && (
+                    <>
+                      <div ref={(el) => { fieldContainerRefs.current.headOfficeName = el; }}>
+                        <InputField
+                          label="Head Office Branch Name"
+                          required
+                          value={
+                            headOfficeManual
+                              ? form.headOfficeName
+                              : form.headOfficeName ||
+                                (selectedCity?.name
+                                  ? `${selectedCity.name} Head Office`
+                                  : form.shortName
+                                    ? `${normalizeWhitespace(form.shortName)} Head Office`
+                                    : '')
+                          }
+                          onChange={(e) => {
+                            setHeadOfficeManual(true);
+                            setField('headOfficeName', e.target.value);
+                          }}
+                          placeholder="e.g. Vijayawada Head Office"
+                          helperText="Inherits company address & GST/PAN details"
+                          error={errors.headOfficeName}
+                          disabled={isSaving}
+                        />
+                      </div>
+
+                      <div ref={(el) => { fieldContainerRefs.current.headOfficeCode = el; }}>
+                        <InputField
+                          label="Head Office Branch Code"
+                          required
+                          value={form.headOfficeCode}
+                          onChange={(e) => setField('headOfficeCode', e.target.value.toUpperCase())}
+                          placeholder="e.g. HO or VJA"
+                          helperText="Unique within this company"
+                          error={errors.headOfficeCode}
+                          disabled={isSaving}
+                        />
+                      </div>
+                    </>
+                  )}
                 </>
               )}
 
@@ -1241,15 +1468,23 @@ export function AddCompany() {
                   className="screen-add-company__select"
                   value={form.status}
                   onChange={(e) => setField('status', e.target.value)}
-                  disabled={isSaving}
+                  disabled={isSaving || isEdit}
                 >
                   <option value="Active">Active</option>
                   <option value="Inactive">Inactive</option>
                 </select>
-                {form.status === 'Inactive' && (
-                  <p className="ui-field__helper screen-add-company__warn-hint">
-                    Inactive companies are listed but cannot be selected for billing operations.
+                {isEdit ? (
+                  <p className="ui-field__helper">
+                    {isCurrentActiveWorkspace
+                      ? 'Active workspace status is controlled via Deactivate Company after leaving the workspace.'
+                      : 'Use Activate / Deactivate Company actions for safe status changes.'}
                   </p>
+                ) : (
+                  form.status === 'Inactive' && (
+                    <p className="ui-field__helper screen-add-company__warn-hint">
+                      Inactive companies are listed but cannot be selected for billing operations.
+                    </p>
+                  )
                 )}
               </div>
 
@@ -1293,22 +1528,24 @@ export function AddCompany() {
             </div>
 
             <div className="screen-add-company__actions-right">
-              <Button
-                type="button"
-                variant="outline"
-                size="md"
-                icon={CheckCircle2}
-                loading={savingMode === 'save_select'}
-                disabled={isSaving || form.status === 'Inactive'}
-                title={
-                  form.status === 'Inactive'
-                    ? 'Inactive companies cannot be selected'
-                    : 'Save and pre-select on Company Selection'
-                }
-                onClick={() => handlePersist(true)}
-              >
-                Save &amp; Select Company
-              </Button>
+              {!isEdit && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="md"
+                  icon={CheckCircle2}
+                  loading={savingMode === 'save_select'}
+                  disabled={isSaving || form.status === 'Inactive'}
+                  title={
+                    form.status === 'Inactive'
+                      ? 'Inactive companies cannot be selected'
+                      : 'Save and pre-select on Company Selection'
+                  }
+                  onClick={() => handlePersist(true)}
+                >
+                  Save &amp; Select Company
+                </Button>
+              )}
               <Button
                 type="submit"
                 variant="primary"
@@ -1317,20 +1554,26 @@ export function AddCompany() {
                 loading={savingMode === 'save'}
                 disabled={isSaving}
               >
-                Save Company
+                {isEdit ? 'Save Changes' : 'Save Company'}
               </Button>
             </div>
           </div>
         </form>
+        </>
+        )}
       </main>
 
       <ConfirmDialog
         isOpen={resetConfirmOpen}
         onClose={() => setResetConfirmOpen(false)}
         onConfirm={handleConfirmReset}
-        title="Reset Company Form"
-        message="Are you sure you want to clear all entered fields and reset the form to defaults?"
-        confirmLabel="Reset Fields"
+        title={isEdit ? 'Revert Company Changes' : 'Reset Company Form'}
+        message={
+          isEdit
+            ? 'Are you sure you want to discard unsaved edits and reload the saved company details?'
+            : 'Are you sure you want to clear all entered fields and reset the form to defaults?'
+        }
+        confirmLabel={isEdit ? 'Revert Changes' : 'Reset Fields'}
         tone="warning"
       />
 
@@ -1339,10 +1582,14 @@ export function AddCompany() {
         onClose={() => setCancelConfirmOpen(false)}
         onConfirm={() => {
           setCancelConfirmOpen(false);
-          navigate('/company-selection');
+          navigate(isEdit ? returnTo : '/company-selection');
         }}
         title="Unsaved Changes"
-        message="You have unsaved company details. Leave without creating the company?"
+        message={
+          isEdit
+            ? 'You have unsaved changes to this company. Leave without saving changes?'
+            : 'You have unsaved company details. Leave without creating the company?'
+        }
         confirmLabel="Discard & Leave"
         tone="warning"
       />

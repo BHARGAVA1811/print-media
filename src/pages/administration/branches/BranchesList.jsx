@@ -29,7 +29,7 @@ import { canPerformAction } from '../../../services/permissionService';
 import { exportRowsToCsv } from '../../../utils/exportCsv';
 import './BranchesList.css';
 
-export function BranchesList() {
+export function BranchesList({ scopedCompany = null, basePath = '/admin/branches' }) {
   const {
     selectedCompany,
     activeBranch,
@@ -40,8 +40,12 @@ export function BranchesList() {
   const { addToast } = useToast();
   const navigate = useNavigate();
 
+  const effectiveCompany = scopedCompany || selectedCompany;
+  const isScopedToActiveWorkspace = Boolean(
+    effectiveCompany?.id && selectedCompany?.id === effectiveCompany.id
+  );
   const canManage = canPerformAction(user, 'manageBranches');
-  const companyId = selectedCompany?.id || '';
+  const companyId = effectiveCompany?.id || '';
 
   const [branches, setBranches] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -168,7 +172,9 @@ export function BranchesList() {
       setToggling(true);
       try {
         const updated = await branchService.activateBranch(row.id, companyId);
-        await refreshBranches(companyId);
+        if (isScopedToActiveWorkspace) {
+          await refreshBranches(companyId);
+        }
         await loadBranches();
         addToast({
           type: 'success',
@@ -194,6 +200,7 @@ export function BranchesList() {
     try {
       const targetOpKey = getBranchOperationalKey(deactivateTarget);
       const wasActiveBranch =
+        isScopedToActiveWorkspace &&
         activeBranch &&
         (activeBranch === targetOpKey || activeBranch === deactivateTarget.id);
 
@@ -202,17 +209,19 @@ export function BranchesList() {
         replacementBranchId,
       });
 
-      let preferred = '';
-      if (wasActiveBranch && replacementBranchId) {
-        const rep = branches.find((b) => b.id === replacementBranchId);
-        if (rep) preferred = getBranchOperationalKey(rep);
-      } else if (!wasActiveBranch) {
-        preferred = activeBranch;
-      }
+      if (isScopedToActiveWorkspace) {
+        let preferred = '';
+        if (wasActiveBranch && replacementBranchId) {
+          const rep = branches.find((b) => b.id === replacementBranchId);
+          if (rep) preferred = getBranchOperationalKey(rep);
+        } else if (!wasActiveBranch) {
+          preferred = activeBranch;
+        }
 
-      await refreshBranches(companyId, { preferredBranch: preferred });
-      if (preferred) {
-        setActiveBranch(preferred);
+        await refreshBranches(companyId, { preferredBranch: preferred });
+        if (preferred) {
+          setActiveBranch(preferred);
+        }
       }
       await loadBranches();
 
@@ -246,6 +255,7 @@ export function BranchesList() {
       sortable: true,
       render: (v, row) => {
         const isCurrentActive =
+          isScopedToActiveWorkspace &&
           activeBranch &&
           (activeBranch === getBranchOperationalKey(row) || activeBranch === row.id);
         return (
@@ -311,11 +321,11 @@ export function BranchesList() {
         <div className="screen-branches-list__header-left">
           <div className="screen-branches-list__title-row">
             <h1>Branch Management</h1>
-            {selectedCompany && (
+            {effectiveCompany && (
               <span className="screen-branches-list__company-pill">
                 <Building2 size={13} />
                 <span>
-                  {selectedCompany.name} ({selectedCompany.code})
+                  {effectiveCompany.name} ({effectiveCompany.code})
                 </span>
               </span>
             )}
@@ -344,7 +354,7 @@ export function BranchesList() {
             icon={Download}
             onClick={() =>
               exportRowsToCsv(
-                `branches-${selectedCompany?.id || 'company'}.csv`,
+                `branches-${effectiveCompany?.id || 'company'}.csv`,
                 columns,
                 filtered
               )
@@ -357,7 +367,7 @@ export function BranchesList() {
             <Button
               variant="primary"
               icon={Plus}
-              onClick={() => navigate('/admin/branches/new')}
+              onClick={() => navigate(`${basePath}/new`)}
             >
               Add Branch
             </Button>
@@ -523,10 +533,10 @@ export function BranchesList() {
         <div className="pm-card screen-branches-list__empty-card">
           <EmptyState
             icon={MapPin}
-            title={`No branches configured for ${selectedCompany?.shortName || 'this company'}`}
+            title={`No branches configured for ${effectiveCompany?.shortName || 'this company'}`}
             description="Create the Head Office or first operating branch for this company to enable header branch selection and new transactions."
             actionLabel={canManage ? 'Add First Branch' : ''}
-            onAction={canManage ? () => navigate('/admin/branches/new') : undefined}
+            onAction={canManage ? () => navigate(`${basePath}/new`) : undefined}
           />
         </div>
       ) : (
@@ -536,9 +546,9 @@ export function BranchesList() {
           loading={loading}
           error={error}
           onRetry={loadBranches}
-          onView={(row) => navigate(`/admin/branches/${encodeURIComponent(row.id)}`)}
+          onView={(row) => navigate(`${basePath}/${encodeURIComponent(row.id)}`)}
           onEdit={
-            canManage ? (row) => navigate(`/admin/branches/${encodeURIComponent(row.id)}/edit`) : undefined
+            canManage ? (row) => navigate(`${basePath}/${encodeURIComponent(row.id)}/edit`) : undefined
           }
           onToggleStatus={canManage ? handleToggleRequest : undefined}
           emptyTitle="No matching branches found"
@@ -590,8 +600,9 @@ export function BranchesList() {
 
             {replacementCandidates.length > 0 &&
               (deactivateTarget.isDefault ||
-                activeBranch === getBranchOperationalKey(deactivateTarget) ||
-                activeBranch === deactivateTarget.id) && (
+                (isScopedToActiveWorkspace &&
+                  (activeBranch === getBranchOperationalKey(deactivateTarget) ||
+                    activeBranch === deactivateTarget.id))) && (
                 <div className="screen-branches-list__filter-item">
                   <label
                     className="screen-branches-list__filter-label"

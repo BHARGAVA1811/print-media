@@ -235,6 +235,15 @@ export const branchService = {
     if (!companyId) {
       throw new Error('Please select an active Company first.');
     }
+    const company = mockDataService.getCompanies().find((c) => c.id === companyId);
+    if (!company) {
+      throw new Error('Selected company no longer exists. Please select an active company.');
+    }
+    if (company.status === 'Inactive' || company.isActive === false) {
+      throw new Error(
+        `Company "${company.name}" (${company.code}) is currently Inactive and cannot be used for new transactions.`
+      );
+    }
     if (!branchKey || branchKey === 'ALL') {
       throw new Error('Please select a specific active Branch before recording transactions.');
     }

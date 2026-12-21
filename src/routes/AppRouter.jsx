@@ -16,6 +16,8 @@ const lazyPage = (importer, exportName) =>
   );
 
 const AddCompany = lazyPage(() => import('../pages/auth/AddCompany'), 'AddCompany');
+const CompanyDetails = lazyPage(() => import('../pages/auth/CompanyDetails'), 'CompanyDetails');
+const CompanyBranchesShell = lazyPage(() => import('../pages/auth/CompanyBranchesShell'), 'CompanyBranchesShell');
 
 const Dashboard = lazyPage(() => import('../pages/dashboard/Dashboard'), 'Dashboard');
 const Favorites = lazyPage(() => import('../pages/favorites/Favorites'), 'Favorites');
@@ -203,8 +205,56 @@ export function AppRouter() {
           <Route
             path="/company-selection/add"
             element={
-              <ProtectedRoute requireCompany={false} requiredPermission="manageCompanies">
-                <AddCompany />
+              <ProtectedRoute requireCompany={false} requiredPermission="createCompany">
+                <AddCompany mode="create" />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/company-selection/company/:companyId"
+            element={
+              <ProtectedRoute requireCompany={false} requiredPermission="viewCompany">
+                <CompanyDetails />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/company-selection/company/:companyId/edit"
+            element={
+              <ProtectedRoute requireCompany={false} requiredPermission="editCompany">
+                <AddCompany mode="edit" />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/company-selection/company/:companyId/branches"
+            element={
+              <ProtectedRoute requireCompany={false} requiredPermission="manageBranches">
+                <CompanyBranchesShell view="list" />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/company-selection/company/:companyId/branches/new"
+            element={
+              <ProtectedRoute requireCompany={false} requiredPermission="manageBranches">
+                <CompanyBranchesShell view="form" formMode="create" />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/company-selection/company/:companyId/branches/:id"
+            element={
+              <ProtectedRoute requireCompany={false} requiredPermission="manageBranches">
+                <CompanyBranchesShell view="form" formMode="view" />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/company-selection/company/:companyId/branches/:id/edit"
+            element={
+              <ProtectedRoute requireCompany={false} requiredPermission="manageBranches">
+                <CompanyBranchesShell view="form" formMode="edit" />
               </ProtectedRoute>
             }
           />

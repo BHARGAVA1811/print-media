@@ -119,6 +119,38 @@ export function CompanyProvider({ children }) {
     }
 
     let cancelled = false;
+    companyService
+      .getCompanyById(selectedCompany.id)
+      .then((latest) => {
+        if (cancelled) return;
+        if (!latest || latest.status === 'Inactive' || latest.isActive === false) {
+          companyService.clearContext();
+          setSelectedCompany(null);
+          setSelectedFY(null);
+          setCompanyBranches([]);
+          setActiveBranchState('');
+          return;
+        }
+        // Refresh stored snapshot if key fields changed outside context
+        setSelectedCompany((prev) => {
+          if (!prev || prev.id !== latest.id) return prev;
+          if (
+            latest.updatedAt !== prev.updatedAt ||
+            latest.name !== prev.name ||
+            latest.code !== prev.code ||
+            latest.logoDataUrl !== prev.logoDataUrl ||
+            latest.shortName !== prev.shortName
+          ) {
+            companyService.saveCompany(latest);
+            return latest;
+          }
+          return prev;
+        });
+      })
+      .catch(() => {
+        // Keep current session context on transient network read failure in API mode
+      });
+
     Promise.resolve().then(() => {
       if (!cancelled && !USE_MOCK_API) setBranchesLoading(true);
     });
@@ -144,10 +176,44 @@ export function CompanyProvider({ children }) {
         refreshBranches(selectedCompany.id);
       }
     };
+    const onCompaniesChanged = (e) => {
+      const detail = e?.detail || {};
+      const evtCompId = detail.companyId;
+      if (!evtCompId || evtCompId !== selectedCompany.id) return;
+
+      if (detail.action === 'delete' || detail.action === 'deactivate') {
+        companyService.clearContext();
+        setSelectedCompany(null);
+        setSelectedFY(null);
+        setCompanyBranches([]);
+        setActiveBranchState('');
+        setBranchesLoading(false);
+        return;
+      }
+
+      if (detail.company) {
+        setSelectedCompany(detail.company);
+      } else {
+        companyService.getCompanyById(selectedCompany.id).then((latest) => {
+          if (cancelled) return;
+          if (!latest || latest.status === 'Inactive' || latest.isActive === false) {
+            companyService.clearContext();
+            setSelectedCompany(null);
+            setSelectedFY(null);
+            setCompanyBranches([]);
+            setActiveBranchState('');
+          } else {
+            setSelectedCompany(latest);
+          }
+        });
+      }
+    };
     window.addEventListener('app-branches-changed', onBranchesChanged);
+    window.addEventListener('app-companies-changed', onCompaniesChanged);
     return () => {
       cancelled = true;
       window.removeEventListener('app-branches-changed', onBranchesChanged);
+      window.removeEventListener('app-companies-changed', onCompaniesChanged);
     };
   }, [selectedCompany?.id, refreshBranches]);
 

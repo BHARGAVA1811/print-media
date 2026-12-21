@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -12,31 +12,119 @@ import {
   Search,
 } from 'lucide-react';
 import brandLogo from '../../assets/brand-logo.svg';
-import { Button, InputField, SearchableDropdown, StatusBadge } from '../../components';
+import {
+  Button,
+  CompanyActionMenu,
+  CompanyDeleteModal,
+  CompanyStatusModal,
+  EmptyState,
+  InputField,
+  SearchableDropdown,
+  StatusBadge,
+} from '../../components';
 import { companyService } from '../../services/companyService';
-import { canPerformAction } from '../../services/permissionService';
+import { canPerformAction, getRolePermissionSet } from '../../services/permissionService';
 import { useAuth } from '../../hooks/useAuth';
 import { useCompany } from '../../hooks/useCompany';
 import { useToast } from '../../hooks/useToast';
 import './CompanySelection.css';
 
+function isCompanyInactive(company) {
+  return company?.status === 'Inactive' || company?.isActive === false;
+}
+
 export function CompanySelection() {
   const { user, logout } = useAuth();
-  const { selectedCompany, selectedFY, selectCompanyAndFY } = useCompany();
+  const { selectedCompany, selectedFY, selectCompanyAndFY, clearCompanySelection } = useCompany();
   const { addToast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
 
-  const canCreateCompany = canPerformAction(user, 'manageCompanies');
+  const permissions = useMemo(() => getRolePermissionSet(user), [user]);
+  const canCreateCompany = canPerformAction(user, 'createCompany') || permissions.manageCompanies;
+  const canManageAnyCompany = Boolean(
+    permissions.editCompany ||
+      permissions.activateCompany ||
+      permissions.deactivateCompany ||
+      permissions.deleteCompany ||
+      permissions.manageBranches
+  );
   const handledStateRef = useRef(false);
 
   const [companies, setCompanies] = useState([]);
   const [financialYears, setFinancialYears] = useState([]);
+  const [loadingList, setLoadingList] = useState(true);
+  const [listError, setListError] = useState('');
+
   const [companyQuery, setCompanyQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('active'); // 'all' | 'active' | 'inactive'
+  const [openMenuCompanyId, setOpenMenuCompanyId] = useState('');
+
   const [companyId, setCompanyId] = useState(selectedCompany?.id || '');
   const [fyId, setFyId] = useState(selectedFY?.id || '');
   const [validationError, setValidationError] = useState('');
+  const [contextNotice, setContextNotice] = useState('');
   const [loading, setLoading] = useState(false);
+
+  const [statusModal, setStatusModal] = useState({ open: false, company: null, action: 'deactivate' });
+  const [updatingStatus, setUpdatingStatus] = useState(false);
+
+  const [deleteModal, setDeleteModal] = useState({
+    open: false,
+    company: null,
+    dependencyReport: null,
+    loadingDependencies: false,
+    deleting: false,
+  });
+
+  const loadCompaniesAndFY = useCallback(async ({ preselectCompanyId = '', preselectFyId = '' } = {}) => {
+    setLoadingList(true);
+    setListError('');
+    try {
+      const [compList, fyList] = await Promise.all([
+        companyService.getCompanies(),
+        companyService.getFinancialYears(),
+      ]);
+      const safeCompanies = Array.isArray(compList) ? compList : [];
+      const safeFys = Array.isArray(fyList) ? fyList : [];
+      setCompanies(safeCompanies);
+      setFinancialYears(safeFys);
+
+      if (preselectCompanyId || preselectFyId) {
+        const matchedComp = safeCompanies.find(
+          (c) => c.id === preselectCompanyId && !isCompanyInactive(c)
+        );
+        const matchedFy = safeFys.find((f) => f.id === preselectFyId);
+        if (matchedComp) {
+          setCompanyId(matchedComp.id);
+          setContextNotice('');
+        }
+        if (matchedFy) setFyId(matchedFy.id);
+      } else {
+        setCompanyId((prevId) => {
+          if (!prevId) return '';
+          const match = safeCompanies.find((c) => c.id === prevId);
+          if (!match) {
+            setContextNotice(
+              'The previously selected company is no longer available. Please select an active company.'
+            );
+            return '';
+          }
+          if (isCompanyInactive(match)) {
+            setContextNotice(
+              `"${match.name}" is currently Inactive and cannot be selected for business operations.`
+            );
+            return '';
+          }
+          return prevId;
+        });
+      }
+    } catch (err) {
+      setListError(err.message || 'Unable to load companies.');
+    } finally {
+      setLoadingList(false);
+    }
+  }, []);
 
   useEffect(() => {
     if (location.state?.accessDenied && !handledStateRef.current) {
@@ -51,47 +139,56 @@ export function CompanySelection() {
   }, [location.state, location.pathname, navigate, addToast]);
 
   useEffect(() => {
-    let mounted = true;
     const preselectCompanyId = location.state?.preselectCompanyId || '';
     const preselectFyId = location.state?.preselectFyId || '';
-
-    Promise.all([
-      companyService.getCompanies(),
-      companyService.getFinancialYears(),
-    ]).then(([compList, fyList]) => {
-      if (!mounted) return;
-      setCompanies(compList);
-      setFinancialYears(fyList);
-
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      loadCompaniesAndFY({ preselectCompanyId, preselectFyId });
       if (preselectCompanyId || preselectFyId) {
-        const matchedComp = compList.find(
-          (c) => c.id === preselectCompanyId && c.status !== 'Inactive' && c.isActive !== false
-        );
-        const matchedFy = fyList.find((f) => f.id === preselectFyId);
-        if (matchedComp) setCompanyId(matchedComp.id);
-        if (matchedFy) setFyId(matchedFy.id);
         navigate(location.pathname, { replace: true, state: null });
       }
     });
     return () => {
-      mounted = false;
+      active = false;
     };
-  }, [location.pathname, location.state, navigate]);
+  }, [location.pathname, location.state, navigate, loadCompaniesAndFY]);
+
+  useEffect(() => {
+    const onCompaniesChanged = () => {
+      loadCompaniesAndFY();
+    };
+    window.addEventListener('app-companies-changed', onCompaniesChanged);
+    return () => window.removeEventListener('app-companies-changed', onCompaniesChanged);
+  }, [loadCompaniesAndFY]);
+
+  const counts = useMemo(() => {
+    const all = companies.length;
+    const active = companies.filter((c) => !isCompanyInactive(c)).length;
+    const inactive = all - active;
+    return { all, active, inactive };
+  }, [companies]);
 
   const filteredCompanies = useMemo(() => {
     const q = companyQuery.trim().toLowerCase();
-    if (!q) return companies;
-    return companies.filter(
-      (c) =>
+    return companies.filter((c) => {
+      const inactive = isCompanyInactive(c);
+      if (statusFilter === 'active' && inactive) return false;
+      if (statusFilter === 'inactive' && !inactive) return false;
+      if (!q) return true;
+      return (
         (c.name || '').toLowerCase().includes(q) ||
         (c.shortName || '').toLowerCase().includes(q) ||
         (c.code || '').toLowerCase().includes(q) ||
-        (c.location || '').toLowerCase().includes(q)
-    );
-  }, [companies, companyQuery]);
+        (c.location || '').toLowerCase().includes(q) ||
+        (c.cityName || '').toLowerCase().includes(q) ||
+        (c.stateName || '').toLowerCase().includes(q)
+      );
+    });
+  }, [companies, companyQuery, statusFilter]);
 
   const activeCompany = useMemo(
-    () => companies.find((c) => c.id === companyId) || null,
+    () => companies.find((c) => c.id === companyId && !isCompanyInactive(c)) || null,
     [companies, companyId]
   );
 
@@ -118,8 +215,9 @@ export function CompanySelection() {
       );
       return;
     }
-    if (activeCompany && (activeCompany.status === 'Inactive' || activeCompany.isActive === false)) {
-      setValidationError('Inactive companies cannot be selected for business operations.');
+    const target = companies.find((c) => c.id === companyId);
+    if (!target || isCompanyInactive(target)) {
+      setValidationError('Inactive or unavailable companies cannot be selected for business operations.');
       return;
     }
 
@@ -148,6 +246,182 @@ export function CompanySelection() {
       message: 'Returned to login screen.',
     });
     navigate('/login');
+  };
+
+  const handleViewCompany = (company) => {
+    navigate(`/company-selection/company/${encodeURIComponent(company.id)}`);
+  };
+
+  const handleEditCompany = (company) => {
+    navigate(`/company-selection/company/${encodeURIComponent(company.id)}/edit`, {
+      state: { returnTo: '/company-selection' },
+    });
+  };
+
+  const handleManageBranches = (company) => {
+    navigate(`/company-selection/company/${encodeURIComponent(company.id)}/branches`, {
+      state: { returnTo: '/company-selection' },
+    });
+  };
+
+  const handleOpenStatusModal = (company, action) => {
+    setStatusModal({ open: true, company, action });
+  };
+
+  const handleConfirmStatusChange = async ({ confirmLeaveActiveWorkspace = false } = {}) => {
+    const { company, action } = statusModal;
+    if (!company) return;
+    setUpdatingStatus(true);
+    try {
+      const wasActiveWorkspace = selectedCompany?.id === company.id;
+      const updated =
+        action === 'activate'
+          ? await companyService.activateCompany(company.id)
+          : await companyService.deactivateCompany(company.id, {
+              confirmLeaveActiveWorkspace,
+            });
+
+      if (action === 'deactivate') {
+        if (wasActiveWorkspace && confirmLeaveActiveWorkspace) {
+          clearCompanySelection();
+        }
+        if (companyId === company.id) {
+          setCompanyId('');
+        }
+      }
+
+      setStatusModal({ open: false, company: null, action: 'deactivate' });
+      await loadCompaniesAndFY();
+      addToast({
+        type: 'success',
+        title: action === 'activate' ? 'Company Activated' : 'Company Deactivated',
+        message:
+          action === 'activate'
+            ? `${updated.name} is now Active and selectable for operations.`
+            : `${updated.name} has been deactivated. View it under "Inactive Companies" or "All Companies".`,
+      });
+    } catch (err) {
+      addToast({
+        type: 'error',
+        title: 'Status Update Failed',
+        message: err.message || 'Unable to update company status.',
+      });
+    } finally {
+      setUpdatingStatus(false);
+    }
+  };
+
+  const handleOpenDeleteModal = async (company) => {
+    setDeleteModal({
+      open: true,
+      company,
+      dependencyReport: null,
+      loadingDependencies: true,
+      deleting: false,
+    });
+    try {
+      const report = await companyService.getCompanyDependencies(company.id);
+      setDeleteModal((prev) => ({
+        ...prev,
+        dependencyReport: report,
+        loadingDependencies: false,
+      }));
+    } catch (err) {
+      setDeleteModal((prev) => ({
+        ...prev,
+        dependencyReport: null,
+        loadingDependencies: false,
+      }));
+      addToast({
+        type: 'error',
+        title: 'Dependency Check Failed',
+        message: err.message || 'Unable to verify company dependencies.',
+      });
+    }
+  };
+
+  const handleConfirmDelete = async (confirmationCode) => {
+    const company = deleteModal.company;
+    if (!company) return;
+    setDeleteModal((prev) => ({ ...prev, deleting: true }));
+    try {
+      await companyService.deleteCompany(company.id, { confirmationCode });
+      if (companyId === company.id) {
+        setCompanyId('');
+      }
+      if (selectedCompany?.id === company.id) {
+        clearCompanySelection();
+      }
+      setDeleteModal({
+        open: false,
+        company: null,
+        dependencyReport: null,
+        loadingDependencies: false,
+        deleting: false,
+      });
+      await loadCompaniesAndFY();
+      addToast({
+        type: 'success',
+        title: 'Company Deleted',
+        message: `${company.name} (${company.code}) has been permanently deleted.`,
+      });
+    } catch (err) {
+      setDeleteModal((prev) => ({ ...prev, deleting: false }));
+      addToast({
+        type: 'error',
+        title: 'Deletion Blocked',
+        message: err.message || 'Unable to delete company.',
+      });
+    }
+  };
+
+  const renderEmptyState = () => {
+    if (companies.length === 0) {
+      return (
+        <EmptyState
+          icon={Building2}
+          title="No companies available"
+          description={
+            canCreateCompany
+              ? 'Get started by creating your first operating company.'
+              : 'No authorized companies are currently assigned to your account. Contact an administrator.'
+          }
+          actionLabel={canCreateCompany ? 'Add Company' : ''}
+          onAction={canCreateCompany ? () => navigate('/company-selection/add') : undefined}
+        />
+      );
+    }
+    if (counts.active === 0 && statusFilter === 'active' && !companyQuery.trim()) {
+      return (
+        <EmptyState
+          icon={Building2}
+          title="All companies are currently inactive"
+          description="No active companies are available for business operations."
+          actionLabel={canManageAnyCompany ? 'View Inactive Companies' : ''}
+          onAction={canManageAnyCompany ? () => setStatusFilter('inactive') : undefined}
+        />
+      );
+    }
+    return (
+      <EmptyState
+        icon={Search}
+        title="No matching companies found"
+        description={
+          companyQuery.trim()
+            ? `No ${statusFilter === 'all' ? '' : `${statusFilter} `}companies matched "${companyQuery}".`
+            : `There are no ${statusFilter} companies right now.`
+        }
+        actionLabel={companyQuery.trim() || statusFilter !== 'all' ? 'Show All Companies' : ''}
+        onAction={
+          companyQuery.trim() || statusFilter !== 'all'
+            ? () => {
+                setCompanyQuery('');
+                setStatusFilter('all');
+              }
+            : undefined
+        }
+      />
+    );
   };
 
   return (
@@ -183,6 +457,12 @@ export function CompanySelection() {
           <span className="screen-company-sel__doc-badge">Ref: Legacy p.1</span>
         </div>
 
+        {contextNotice && (
+          <div className="screen-company-sel__notice" role="status">
+            {contextNotice}
+          </div>
+        )}
+
         <form className="screen-company-sel__grid" onSubmit={handleContinue}>
           <section className="pm-card screen-company-sel__list-card">
             <div className="pm-card-header screen-company-sel__list-header">
@@ -194,7 +474,7 @@ export function CompanySelection() {
               </div>
               <div className="screen-company-sel__header-actions">
                 <span className="screen-company-sel__count">
-                  {filteredCompanies.length} Available
+                  {filteredCompanies.length} Shown
                 </span>
                 {canCreateCompany && (
                   <Button
@@ -211,76 +491,135 @@ export function CompanySelection() {
             </div>
 
             <div className="pm-card-body screen-company-sel__list-body">
-              <InputField
-                icon={Search}
-                value={companyQuery}
-                onChange={(e) => setCompanyQuery(e.target.value)}
-                placeholder="Search company name, code, or location..."
-                aria-label="Search companies"
-              />
+              <div className="screen-company-sel__controls">
+                <InputField
+                  icon={Search}
+                  value={companyQuery}
+                  onChange={(e) => setCompanyQuery(e.target.value)}
+                  placeholder="Search company name, code, or location..."
+                  aria-label="Search companies"
+                />
 
-              <div className="screen-company-sel__companies" role="radiogroup" aria-label="Companies">
-                {filteredCompanies.length === 0 ? (
-                  <p className="screen-company-sel__empty">
-                    No matching companies found for &ldquo;{companyQuery}&rdquo;.
-                  </p>
-                ) : (
-                  filteredCompanies.map((company) => {
-                    const isInactive = company.status === 'Inactive' || company.isActive === false;
-                    const isSelected = !isInactive && company.id === companyId;
+                <div
+                  className="screen-company-sel__status-filter"
+                  role="tablist"
+                  aria-label="Filter companies by status"
+                >
+                  {[
+                    { key: 'all', label: 'All Companies', count: counts.all },
+                    { key: 'active', label: 'Active Companies', count: counts.active },
+                    { key: 'inactive', label: 'Inactive Companies', count: counts.inactive },
+                  ].map((tab) => {
+                    const isActiveTab = statusFilter === tab.key;
                     return (
                       <button
-                        key={company.id}
+                        key={tab.key}
                         type="button"
-                        role="radio"
-                        aria-checked={isSelected}
-                        aria-disabled={isInactive}
-                        disabled={isInactive}
-                        className={`screen-company-sel__company-item ${
-                          isSelected ? 'screen-company-sel__company-item--selected' : ''
-                        } ${isInactive ? 'screen-company-sel__company-item--inactive' : ''}`}
-                        onClick={() => {
-                          if (isInactive) return;
-                          setCompanyId(company.id);
-                          setValidationError('');
-                        }}
+                        role="tab"
+                        aria-selected={isActiveTab}
+                        className={`screen-company-sel__filter-btn${
+                          isActiveTab ? ' screen-company-sel__filter-btn--active' : ''
+                        }`}
+                        onClick={() => setStatusFilter(tab.key)}
                       >
-                        <div className="screen-company-sel__initials">
-                          {company.logoDataUrl ? (
-                            <img
-                              src={company.logoDataUrl}
-                              alt={company.shortName || company.name}
-                              className="screen-company-sel__company-logo"
-                            />
-                          ) : (
-                            company.initials
-                          )}
-                        </div>
-                        <div className="screen-company-sel__company-meta">
-                          <div className="screen-company-sel__company-row">
-                            <span className="screen-company-sel__company-name">
-                              {company.name}
-                            </span>
-                            <div className="screen-company-sel__company-badges">
-                              {isInactive && <StatusBadge status="Inactive" tone="neutral" />}
-                              <span className="screen-company-sel__company-code">
-                                {company.code}
+                        <span>{tab.label}</span>
+                        <span className="screen-company-sel__filter-count">{tab.count}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="screen-company-sel__companies" role="radiogroup" aria-label="Companies">
+                {loadingList ? (
+                  <p className="screen-company-sel__empty">Loading companies...</p>
+                ) : listError ? (
+                  <div className="screen-company-sel__error" role="alert">
+                    {listError}
+                  </div>
+                ) : filteredCompanies.length === 0 ? (
+                  renderEmptyState()
+                ) : (
+                  filteredCompanies.map((company) => {
+                    const isInactive = isCompanyInactive(company);
+                    const isSelected = !isInactive && company.id === companyId;
+                    return (
+                      <div
+                        key={company.id}
+                        className={`screen-company-sel__company-card ${
+                          isSelected ? 'screen-company-sel__company-card--selected' : ''
+                        } ${isInactive ? 'screen-company-sel__company-card--inactive' : ''}`}
+                      >
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={isSelected}
+                          aria-disabled={isInactive}
+                          disabled={isInactive}
+                          className="screen-company-sel__company-select-btn"
+                          onClick={() => {
+                            if (isInactive) return;
+                            setCompanyId(company.id);
+                            setValidationError('');
+                            setContextNotice('');
+                          }}
+                        >
+                          <div className="screen-company-sel__initials">
+                            {company.logoDataUrl ? (
+                              <img
+                                src={company.logoDataUrl}
+                                alt={company.shortName || company.name}
+                                className="screen-company-sel__company-logo"
+                              />
+                            ) : (
+                              company.initials
+                            )}
+                          </div>
+                          <div className="screen-company-sel__company-meta">
+                            <div className="screen-company-sel__company-row">
+                              <span className="screen-company-sel__company-name">
+                                {company.name}
+                              </span>
+                              <div className="screen-company-sel__company-badges">
+                                <StatusBadge
+                                  status={isInactive ? 'Inactive' : 'Active'}
+                                  tone={isInactive ? 'neutral' : 'success'}
+                                />
+                                <span className="screen-company-sel__company-code">
+                                  {company.code}
+                                </span>
+                              </div>
+                            </div>
+                            <div className="screen-company-sel__company-sub">
+                              <span>
+                                <MapPin size={12} /> {company.location || 'Location not specified'}
+                              </span>
+                              <span>
+                                {company.gstin ? `GSTIN: ${company.gstin}` : 'GST: Unregistered'}
                               </span>
                             </div>
                           </div>
-                          <div className="screen-company-sel__company-sub">
-                            <span>
-                              <MapPin size={12} /> {company.location || 'Location not specified'}
-                            </span>
-                            <span>
-                              {company.gstin ? `GSTIN: ${company.gstin}` : 'GST: Unregistered'}
-                            </span>
-                          </div>
+                          {isSelected && (
+                            <CheckCircle2 size={18} className="screen-company-sel__check" />
+                          )}
+                        </button>
+
+                        <div className="screen-company-sel__card-menu">
+                          <CompanyActionMenu
+                            company={company}
+                            permissions={permissions}
+                            isOpen={openMenuCompanyId === company.id}
+                            onOpenChange={(nextOpen) =>
+                              setOpenMenuCompanyId(nextOpen ? company.id : '')
+                            }
+                            onView={handleViewCompany}
+                            onEdit={handleEditCompany}
+                            onManageBranches={handleManageBranches}
+                            onToggleStatus={handleOpenStatusModal}
+                            onDelete={handleOpenDeleteModal}
+                          />
                         </div>
-                        {isSelected && (
-                          <CheckCircle2 size={18} className="screen-company-sel__check" />
-                        )}
-                      </button>
+                      </div>
                     );
                   })
                 )}
@@ -326,7 +665,7 @@ export function CompanySelection() {
                     </strong>
                     {activeCompany && (
                       <span className="screen-company-sel__summary-meta">
-                        {activeCompany.code} · {activeCompany.location}
+                        {activeCompany.code} · {activeCompany.location || 'Location not specified'}
                       </span>
                     )}
                   </div>
@@ -383,6 +722,48 @@ export function CompanySelection() {
           </aside>
         </form>
       </main>
+
+      <CompanyStatusModal
+        isOpen={statusModal.open}
+        company={statusModal.company}
+        action={statusModal.action}
+        isCurrentlySelected={Boolean(
+          statusModal.company && selectedCompany?.id === statusModal.company.id
+        )}
+        loading={updatingStatus}
+        onClose={() => !updatingStatus && setStatusModal({ open: false, company: null, action: 'deactivate' })}
+        onConfirm={handleConfirmStatusChange}
+      />
+
+      <CompanyDeleteModal
+        isOpen={deleteModal.open}
+        company={deleteModal.company}
+        dependencyReport={deleteModal.dependencyReport}
+        loadingDependencies={deleteModal.loadingDependencies}
+        deleting={deleteModal.deleting}
+        canDeactivate={permissions.deactivateCompany}
+        onClose={() =>
+          !deleteModal.deleting &&
+          setDeleteModal({
+            open: false,
+            company: null,
+            dependencyReport: null,
+            loadingDependencies: false,
+            deleting: false,
+          })
+        }
+        onConfirmDelete={handleConfirmDelete}
+        onDeactivateInstead={(comp) => {
+          setDeleteModal({
+            open: false,
+            company: null,
+            dependencyReport: null,
+            loadingDependencies: false,
+            deleting: false,
+          });
+          setStatusModal({ open: true, company: comp, action: 'deactivate' });
+        }}
+      />
     </div>
   );
 }

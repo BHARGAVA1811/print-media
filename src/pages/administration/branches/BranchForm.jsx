@@ -43,14 +43,18 @@ import {
 } from '../../../utils/validators';
 import './BranchForm.css';
 
-export function BranchForm({ mode = 'create' }) {
+export function BranchForm({
+  mode = 'create',
+  scopedCompany = null,
+  basePath = '/admin/branches',
+}) {
   const { id } = useParams();
   const isEdit = mode === 'edit';
   const isView = mode === 'view';
 
   const {
     selectedCompany,
-    companyBranches,
+    companyBranches: ctxCompanyBranches,
     activeBranch,
     refreshBranches,
     setActiveBranch,
@@ -59,10 +63,17 @@ export function BranchForm({ mode = 'create' }) {
   const { addToast } = useToast();
   const navigate = useNavigate();
 
+  const effectiveCompany = scopedCompany || selectedCompany;
+  const isScopedToActiveWorkspace = Boolean(
+    effectiveCompany?.id && selectedCompany?.id === effectiveCompany.id
+  );
   const canManage = canPerformAction(user, 'manageBranches');
-  const companyId = selectedCompany?.id || '';
+  const companyId = effectiveCompany?.id || '';
 
-  const [form, setForm] = useState(() => createEmptyBranch(selectedCompany));
+  const [scopedBranches, setScopedBranches] = useState([]);
+  const companyBranches = scopedCompany ? scopedBranches : ctxCompanyBranches;
+
+  const [form, setForm] = useState(() => createEmptyBranch(effectiveCompany));
   const [loadedRecord, setLoadedRecord] = useState(null);
   const [loading, setLoading] = useState(true);
   const [savingMode, setSavingMode] = useState(''); // '' | 'save' | 'save_switch'
@@ -90,37 +101,41 @@ export function BranchForm({ mode = 'create' }) {
       locationService.getDistricts({ status: locStatus }),
       locationService.getCities({ status: locStatus }),
       id && companyId ? branchService.getBranchById(id, companyId) : Promise.resolve(null),
+      scopedCompany && companyId ? branchService.getBranches(companyId) : Promise.resolve(null),
     ])
-      .then(([ctrList, stList, dstList, ctyList, branchRec]) => {
+      .then(([ctrList, stList, dstList, ctyList, branchRec, allScopedBranches]) => {
         if (!active) return;
         setCountries(ctrList || []);
         setStates(stList || []);
         setDistricts(dstList || []);
         setCities(ctyList || []);
+        if (Array.isArray(allScopedBranches)) {
+          setScopedBranches(allScopedBranches);
+        }
 
         if (id) {
           if (!branchRec) {
             addToast({
               type: 'error',
               title: 'Branch Not Found',
-              message: 'Requested branch does not exist under the selected company.',
+              message: 'Requested branch does not exist under this company.',
             });
-            navigate('/admin/branches', { replace: true });
+            navigate(basePath, { replace: true });
             return;
           }
           setLoadedRecord(branchRec);
           setForm({
-            ...createEmptyBranch(selectedCompany),
+            ...createEmptyBranch(effectiveCompany),
             ...branchRec,
             gstin:
               branchRec.gstRegistrationStatus === 'Same as Company'
-                ? selectedCompany?.gstin || branchRec.gstin || ''
+                ? effectiveCompany?.gstin || branchRec.gstin || ''
                 : branchRec.gstin || '',
-            pan: branchRec.pan || selectedCompany?.pan || '',
+            pan: branchRec.pan || effectiveCompany?.pan || '',
           });
         } else {
           setLoadedRecord(null);
-          setForm(createEmptyBranch(selectedCompany));
+          setForm(createEmptyBranch(effectiveCompany));
         }
         setDirty(false);
         setErrors({});
@@ -140,7 +155,7 @@ export function BranchForm({ mode = 'create' }) {
     return () => {
       active = false;
     };
-  }, [id, companyId, selectedCompany, isView, navigate, addToast]);
+  }, [id, companyId, effectiveCompany, scopedCompany, basePath, isView, navigate, addToast]);
 
   const filteredStates = useMemo(
     () => states.filter((s) => !form.countryId || s.countryId === form.countryId),
@@ -293,7 +308,7 @@ export function BranchForm({ mode = 'create' }) {
       gstRegistrationStatus: statusVal,
       gstin:
         statusVal === 'Same as Company'
-          ? selectedCompany?.gstin || ''
+          ? effectiveCompany?.gstin || ''
           : statusVal === 'Unregistered'
             ? ''
             : prev.gstin,
@@ -339,7 +354,7 @@ export function BranchForm({ mode = 'create' }) {
       form.gstRegistrationStatus === 'Unregistered'
         ? ''
         : form.gstRegistrationStatus === 'Same as Company'
-          ? String(selectedCompany?.gstin || form.gstin || '').trim().toUpperCase()
+          ? String(effectiveCompany?.gstin || form.gstin || '').trim().toUpperCase()
           : String(form.gstin || '').trim().toUpperCase();
     const cleanPan = String(form.pan || '').trim().toUpperCase();
     const cleanStateCode = String(form.stateCode || '').trim();
@@ -359,7 +374,7 @@ export function BranchForm({ mode = 'create' }) {
         (b) => b.id !== currentId && normalizeCompanyCode(b.code) === cleanCode
       )
     ) {
-      next.code = `Branch Code "${cleanCode}" already exists for ${selectedCompany?.shortName || 'this company'}.`;
+      next.code = `Branch Code "${cleanCode}" already exists for ${effectiveCompany?.shortName || 'this company'}.`;
     }
 
     if (!BRANCH_TYPES.includes(form.branchType)) {
@@ -473,7 +488,7 @@ export function BranchForm({ mode = 'create' }) {
         location: displayLocation,
         gstin:
           form.gstRegistrationStatus === 'Same as Company'
-            ? selectedCompany?.gstin || form.gstin
+            ? effectiveCompany?.gstin || form.gstin
             : form.gstRegistrationStatus === 'Unregistered'
               ? ''
               : form.gstin,
@@ -484,23 +499,25 @@ export function BranchForm({ mode = 'create' }) {
         : await branchService.createBranch(payload);
 
       const savedOpKey = getBranchOperationalKey(saved);
-      await refreshBranches(companyId, {
-        preferredBranch: switchAfterSave ? savedOpKey : activeBranch,
-      });
+      if (isScopedToActiveWorkspace) {
+        await refreshBranches(companyId, {
+          preferredBranch: switchAfterSave ? savedOpKey : activeBranch,
+        });
 
-      if (switchAfterSave) {
-        setActiveBranch(savedOpKey);
+        if (switchAfterSave) {
+          setActiveBranch(savedOpKey);
+        }
       }
 
       addToast({
         type: 'success',
         title: isEdit ? 'Branch Updated' : 'Branch Created',
-        message: switchAfterSave
+        message: switchAfterSave && isScopedToActiveWorkspace
           ? `${saved.name} (${saved.code}) saved and set as active branch.`
           : `${saved.name} (${saved.code}) has been saved.`,
       });
 
-      navigate('/admin/branches', { replace: true });
+      navigate(basePath, { replace: true });
     } catch (err) {
       const msg = err.message || 'Unable to save branch.';
       if (/code/i.test(msg)) setErrors((prev) => ({ ...prev, code: msg }));
@@ -516,9 +533,9 @@ export function BranchForm({ mode = 'create' }) {
 
   const handleConfirmReset = () => {
     if (isEdit && loadedRecord) {
-      setForm({ ...createEmptyBranch(selectedCompany), ...loadedRecord });
+      setForm({ ...createEmptyBranch(effectiveCompany), ...loadedRecord });
     } else {
-      setForm(createEmptyBranch(selectedCompany));
+      setForm(createEmptyBranch(effectiveCompany));
     }
     setErrors({});
     setDirty(false);
@@ -531,7 +548,7 @@ export function BranchForm({ mode = 'create' }) {
       setCancelConfirmOpen(true);
       return;
     }
-    navigate('/admin/branches');
+    navigate(basePath);
   };
 
   const handleSetDefaultFromView = async () => {
@@ -540,11 +557,13 @@ export function BranchForm({ mode = 'create' }) {
       const updated = await branchService.setDefaultBranch(loadedRecord.id, companyId);
       setLoadedRecord(updated);
       setForm((prev) => ({ ...prev, isDefault: true }));
-      await refreshBranches(companyId);
+      if (isScopedToActiveWorkspace) {
+        await refreshBranches(companyId);
+      }
       addToast({
         type: 'success',
         title: 'Default Branch Updated',
-        message: `${updated.name} is now the default branch for ${selectedCompany?.shortName}.`,
+        message: `${updated.name} is now the default branch for ${effectiveCompany?.shortName}.`,
       });
     } catch (err) {
       addToast({ type: 'error', title: 'Action Failed', message: err.message });
@@ -581,11 +600,11 @@ export function BranchForm({ mode = 'create' }) {
         <div className="screen-branch-form__header-left">
           <div className="screen-branch-form__title-row">
             <h1>{pageTitle}</h1>
-            {selectedCompany && (
+            {effectiveCompany && (
               <span className="screen-branch-form__company-pill">
                 <Building2 size={13} />
                 <span>
-                  {selectedCompany.name} ({selectedCompany.code})
+                  {effectiveCompany.name} ({effectiveCompany.code})
                 </span>
               </span>
             )}
@@ -609,22 +628,24 @@ export function BranchForm({ mode = 'create' }) {
           </Button>
           {isView && loadedRecord && loadedRecord.status === 'Active' && (
             <>
-              <Button
-                variant="outline"
-                size="sm"
-                icon={CheckCircle2}
-                onClick={() => {
-                  const opKey = getBranchOperationalKey(loadedRecord);
-                  setActiveBranch(opKey);
-                  addToast({
-                    type: 'success',
-                    title: 'Branch Switched',
-                    message: `Active branch is now ${loadedRecord.name}.`,
-                  });
-                }}
-              >
-                Switch to Branch
-              </Button>
+              {isScopedToActiveWorkspace && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  icon={CheckCircle2}
+                  onClick={() => {
+                    const opKey = getBranchOperationalKey(loadedRecord);
+                    setActiveBranch(opKey);
+                    addToast({
+                      type: 'success',
+                      title: 'Branch Switched',
+                      message: `Active branch is now ${loadedRecord.name}.`,
+                    });
+                  }}
+                >
+                  Switch to Branch
+                </Button>
+              )}
               {canManage && !loadedRecord.isDefault && (
                 <Button
                   variant="outline"
@@ -642,7 +663,7 @@ export function BranchForm({ mode = 'create' }) {
               variant="primary"
               size="sm"
               icon={Edit3}
-              onClick={() => navigate(`/admin/branches/${encodeURIComponent(loadedRecord.id)}/edit`)}
+              onClick={() => navigate(`${basePath}/${encodeURIComponent(loadedRecord.id)}/edit`)}
             >
               Edit Branch
             </Button>
@@ -673,8 +694,8 @@ export function BranchForm({ mode = 'create' }) {
               <InputField
                 label="Owning Company"
                 value={
-                  selectedCompany
-                    ? `${selectedCompany.name} (${selectedCompany.code})`
+                  effectiveCompany
+                    ? `${effectiveCompany.name} (${effectiveCompany.code})`
                     : ''
                 }
                 disabled
@@ -976,7 +997,7 @@ export function BranchForm({ mode = 'create' }) {
                   required={form.gstRegistrationStatus === 'Separate Registration'}
                   value={
                     form.gstRegistrationStatus === 'Same as Company'
-                      ? selectedCompany?.gstin || form.gstin || ''
+                      ? effectiveCompany?.gstin || form.gstin || ''
                       : form.gstRegistrationStatus === 'Unregistered'
                         ? ''
                         : form.gstin
@@ -1053,7 +1074,7 @@ export function BranchForm({ mode = 'create' }) {
                     disabled={isView || isSaving || form.status === 'Inactive'}
                   />
                   <span className="screen-branch-form__check-meta">
-                    <strong>Set as Default Active Branch for {selectedCompany?.shortName || 'Company'}</strong>
+                    <strong>Set as Default Active Branch for {effectiveCompany?.shortName || 'Company'}</strong>
                     <small>
                       Automatically selected when users sign in or switch to this company (limited to one active branch per company).
                     </small>
@@ -1109,16 +1130,18 @@ export function BranchForm({ mode = 'create' }) {
               </div>
 
               <div className="screen-branch-form__actions-right">
-                <Button
-                  type="button"
-                  variant="outline"
-                  icon={CheckCircle2}
-                  onClick={() => handleSave(true)}
-                  loading={savingMode === 'save_switch'}
-                  disabled={isSaving || form.status === 'Inactive'}
-                >
-                  Save & Switch to Branch
-                </Button>
+                {isScopedToActiveWorkspace && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    icon={CheckCircle2}
+                    onClick={() => handleSave(true)}
+                    loading={savingMode === 'save_switch'}
+                    disabled={isSaving || form.status === 'Inactive'}
+                  >
+                    Save & Switch to Branch
+                  </Button>
+                )}
                 <Button
                   type="submit"
                   variant="primary"
@@ -1149,7 +1172,7 @@ export function BranchForm({ mode = 'create' }) {
         onClose={() => setCancelConfirmOpen(false)}
         onConfirm={() => {
           setCancelConfirmOpen(false);
-          navigate('/admin/branches');
+          navigate(basePath);
         }}
         title="Discard Unsaved Changes"
         message="You have unsaved changes in this branch form. Leave without saving?"

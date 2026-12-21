@@ -1,0 +1,186 @@
+.company-mgmt-modal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.company-mgmt-modal__banner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  font-size: var(--text-sm);
+  line-height: var(--line-normal);
+}
+
+.company-mgmt-modal__banner strong {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.company-mgmt-modal__banner p {
+  margin: 0;
+  font-size: var(--text-xs);
+}
+
+.company-mgmt-modal__banner--success {
+  background-color: var(--color-success-bg);
+  border-color: var(--color-success-border);
+  color: var(--color-success-text);
+}
+
+.company-mgmt-modal__banner--warning {
+  background-color: var(--color-warning-bg);
+  border-color: var(--color-warning-border);
+  color: var(--color-warning-text);
+}
+
+.company-mgmt-modal__banner--danger {
+  background-color: var(--color-danger-bg);
+  border-color: var(--color-danger-border);
+  color: var(--color-danger-text);
+}
+
+.company-mgmt-modal__alert {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-warning-bg);
+  border: 1px solid var(--color-warning-border);
+  color: var(--color-warning-text);
+  font-size: var(--text-xs);
+}
+
+.company-mgmt-modal__alert strong {
+  display: block;
+  margin-bottom: 2px;
+}
+
+.company-mgmt-modal__alert p {
+  margin: 0;
+}
+
+.company-mgmt-modal__summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-subtle);
+  border: 1px solid var(--color-border);
+}
+
+.company-mgmt-modal__summary dt {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.company-mgmt-modal__summary dd {
+  margin: 2px 0 0;
+  font-size: var(--text-sm);
+  font-weight: var(--font-semibold);
+  color: var(--color-text-primary);
+}
+
+.company-mgmt-modal__mono {
+  font-family: var(--font-mono);
+}
+
+.company-mgmt-modal__loading {
+  padding: var(--space-5);
+  text-align: center;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  background-color: var(--color-bg-subtle);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+}
+
+.company-mgmt-modal__deps {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.company-mgmt-modal__deps-title {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-xs);
+  font-weight: var(--font-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  background-color: var(--table-header-bg);
+  color: var(--table-header-text);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.company-mgmt-modal__deps-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.company-mgmt-modal__deps-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-sm);
+  border-bottom: 1px solid var(--color-border-light);
+}
+
+.company-mgmt-modal__deps-list li:last-child {
+  border-bottom: none;
+}
+
+.company-mgmt-modal__deps-list li small {
+  display: block;
+  font-size: 11px;
+  color: var(--color-text-secondary);
+}
+
+.company-mgmt-modal__dep-count {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: var(--font-bold);
+  color: var(--color-danger-text);
+  background-color: var(--color-danger-bg);
+  border: 1px solid var(--color-danger-border);
+  border-radius: var(--radius-full);
+  padding: 1px 8px;
+}
+
+.company-mgmt-modal__recommendation,
+.company-mgmt-modal__hint {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.company-mgmt-modal__btn-activate {
+  background-color: var(--color-success-solid) !important;
+  border-color: var(--color-success-solid) !important;
+  color: #ffffff !important;
+}
+
+.company-mgmt-modal__btn-activate:hover:not(:disabled) {
+  filter: brightness(0.92);
+}
+
+.company-mgmt-modal__btn-deactivate {
+  background-color: var(--color-warning-solid) !important;
+  border-color: var(--color-warning-solid) !important;
+  color: #ffffff !important;
+}
+
+.company-mgmt-modal__btn-deactivate:hover:not(:disabled) {
+  filter: brightness(0.92);
+}

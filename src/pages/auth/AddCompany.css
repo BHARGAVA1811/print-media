@@ -289,6 +289,49 @@
   font-weight: var(--font-medium);
 }
 
+.screen-add-company__state-card {
+  padding: var(--space-8);
+  text-align: center;
+  color: var(--color-text-secondary);
+}
+
+.screen-add-company__code-warn {
+  margin-top: 6px;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: var(--radius-xs);
+  background-color: var(--color-warning-bg);
+  border: 1px solid var(--color-warning-border);
+  color: var(--color-warning-text);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+}
+
+.screen-add-company__code-warn svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.screen-add-company__manage-br-link {
+  margin-top: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-size: var(--text-xs);
+  font-weight: var(--font-semibold);
+  color: var(--color-primary-700);
+  cursor: pointer;
+}
+
+.screen-add-company__manage-br-link:hover {
+  text-decoration: underline;
+}
+
 .screen-add-company__ho-toggle {
   display: inline-flex;
   align-items: center;

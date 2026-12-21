@@ -266,9 +266,17 @@ export function Header() {
 
         <div className="layout-header__context">
           <div className="layout-header__company">
-            <Building2 size={14} className="layout-header__company-icon" />
+            {selectedCompany?.logoDataUrl ? (
+              <img
+                src={selectedCompany.logoDataUrl}
+                alt={selectedCompany.shortName || selectedCompany.name}
+                className="layout-header__company-logo"
+              />
+            ) : (
+              <Building2 size={14} className="layout-header__company-icon" />
+            )}
             <span className="layout-header__company-name">
-              {selectedCompany?.name || 'Kalyani Communications Private Limited'}
+              {selectedCompany?.name || 'No Company Selected'}
             </span>
           </div>
           <div className="layout-header__page-title">

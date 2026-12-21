@@ -20,6 +20,12 @@ export const MODULE_ACTIONS = [
   'export',
   'manageSettings',
   'manageCompanies',
+  'viewCompany',
+  'createCompany',
+  'editCompany',
+  'activateCompany',
+  'deactivateCompany',
+  'deleteCompany',
   'manageBranches',
 ];
 
@@ -41,6 +47,12 @@ export function getRolePermissionSet(user = null) {
       export: false,
       manageSettings: false,
       manageCompanies: false,
+      viewCompany: false,
+      createCompany: false,
+      editCompany: false,
+      activateCompany: false,
+      deactivateCompany: false,
+      deleteCompany: false,
       manageBranches: false,
       viewInternalCommercials: false,
       viewPayroll: false,
@@ -53,6 +65,8 @@ export function getRolePermissionSet(user = null) {
   if (Array.isArray(user.permissions) && user.permissions.length > 0) {
     const permsSet = new Set(user.permissions.map((p) => String(p).toLowerCase()));
     const has = (k) => permsSet.has(k.toLowerCase()) || permsSet.has('*');
+    const hasManageCompanies =
+      has('manageCompanies') || has('createCompany') || has('manageSettings');
     return {
       role: user.role || 'User',
       view: true,
@@ -68,7 +82,13 @@ export function getRolePermissionSet(user = null) {
       download: has('download'),
       export: has('export'),
       manageSettings: has('manageSettings'),
-      manageCompanies: has('manageCompanies') || has('createCompany') || has('manageSettings'),
+      manageCompanies: hasManageCompanies,
+      viewCompany: has('viewCompany') || hasManageCompanies || has('view'),
+      createCompany: has('createCompany') || has('manageCompanies'),
+      editCompany: has('editCompany') || has('manageCompanies'),
+      activateCompany: has('activateCompany') || has('manageCompanies'),
+      deactivateCompany: has('deactivateCompany') || has('manageCompanies'),
+      deleteCompany: has('deleteCompany') || has('manageCompanies'),
       manageBranches: has('manageBranches') || has('manageSettings'),
       viewInternalCommercials: has('viewInternalCommercials'),
       viewPayroll: has('viewPayroll'),
@@ -98,6 +118,12 @@ export function getRolePermissionSet(user = null) {
     export: !isReadOnly,
     manageSettings: isAdmin,
     manageCompanies: isAdmin,
+    viewCompany: true,
+    createCompany: isAdmin,
+    editCompany: isAdmin,
+    activateCompany: isAdmin,
+    deactivateCompany: isAdmin,
+    deleteCompany: isAdmin,
     manageBranches: isAdmin,
     viewInternalCommercials: isAccountsOrBilling,
     viewPayroll: isAdmin,

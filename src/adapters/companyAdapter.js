@@ -84,6 +84,7 @@ export const companyAdapter = {
       createdAt: dto.createdAt || '',
       createdBy: dto.createdBy || '',
       updatedAt: dto.updatedAt || '',
+      updatedBy: dto.updatedBy || '',
       rowVersion: dto.rowVersion || dto.etag || '',
     };
   },
@@ -131,6 +132,41 @@ export const companyAdapter = {
       status,
       isActive: status === 'Active',
       remarks: normalizeWhitespace(data.remarks || ''),
+    };
+  },
+
+  toUpdateCompanyRequest(companyId, data = {}) {
+    return {
+      companyId: companyId || data.id || '',
+      ...this.toCreateCompanyRequest(data),
+      ...(data.rowVersion ? { rowVersion: data.rowVersion } : {}),
+    };
+  },
+
+  toCompanyStatusRequest(status, { confirmLeaveActiveWorkspace = false } = {}) {
+    const normalized = status === 'Inactive' ? 'Inactive' : 'Active';
+    return {
+      status: normalized,
+      isActive: normalized === 'Active',
+      ...(confirmLeaveActiveWorkspace ? { confirmLeaveActiveWorkspace: true } : {}),
+    };
+  },
+
+  fromCompanyDependenciesDto(dto = {}) {
+    if (!dto) return null;
+    const dependencies = Array.isArray(dto.dependencies) ? dto.dependencies : [];
+    const totalBlockingRecords = Number(dto.totalBlockingRecords ?? dependencies.reduce((s, d) => s + Number(d.count || 0), 0));
+    return {
+      companyId: dto.companyId || '',
+      canDelete: Boolean(dto.canDelete) && totalBlockingRecords === 0 && !dto.isCurrentlySelected && !dto.hasAmbiguousOwnership,
+      isCurrentlySelected: Boolean(dto.isCurrentlySelected),
+      hasAmbiguousOwnership: Boolean(dto.hasAmbiguousOwnership),
+      ambiguousCollections: Array.isArray(dto.ambiguousCollections) ? dto.ambiguousCollections : [],
+      totalBlockingRecords,
+      dependencies,
+      autoCleanupItems: Array.isArray(dto.autoCleanupItems) ? dto.autoCleanupItems : [],
+      recommendedAction: dto.recommendedAction || (totalBlockingRecords > 0 ? 'deactivate' : 'delete'),
+      reason: dto.reason || '',
     };
   },
 

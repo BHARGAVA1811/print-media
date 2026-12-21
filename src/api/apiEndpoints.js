@@ -29,6 +29,9 @@ export const API_ENDPOINTS = {
   context: {
     companies: '/companies',
     companyById: (id) => `/companies/${enc(id)}`,
+    companyStatus: (id) => `/companies/${enc(id)}/status`,
+    companyDependencies: (id) => `/companies/${enc(id)}/dependencies`,
+    companyBranches: (id) => `/companies/${enc(id)}/branches`,
     branches: '/branches',
     financialYears: '/financial-years',
     selectContext: '/auth/select-company',

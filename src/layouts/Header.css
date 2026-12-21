@@ -65,6 +65,15 @@
   flex-shrink: 0;
 }
 
+.layout-header__company-logo {
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-xs);
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid var(--color-border);
+}
+
 .layout-header__company-name {
   overflow: hidden;
   text-overflow: ellipsis;

@@ -32,6 +32,341 @@ const FY_KEY = STORAGE_KEYS.SELECTED_FY;
 const BRANCH_KEY = STORAGE_KEYS.SELECTED_BRANCH;
 const COMPANY_BRANCH_PREFS_KEY = STORAGE_KEYS.COMPANY_BRANCH_PREFS;
 
+function emitCompaniesChanged(detail = {}) {
+  if (typeof window !== 'undefined' && typeof CustomEvent !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('app-companies-changed', { detail }));
+  }
+}
+
+export function isUserAuthorizedForCompany(user, companyId) {
+  if (!user || !companyId) return false;
+  if (Array.isArray(user.allowedCompanies) && user.allowedCompanies.length > 0) {
+    const allowed = new Set(user.allowedCompanies.map((v) => String(v).toUpperCase()));
+    return allowed.has(String(companyId).toUpperCase());
+  }
+  return true;
+}
+
+function isCustomizedDocumentSettings(settings = null) {
+  if (!settings || typeof settings !== 'object') return false;
+  if (settings.updatedBy && settings.updatedBy !== 'system') return true;
+  if (settings.branding?.signatureDataUrl) return true;
+  const bank = settings.branding?.bankDetails || {};
+  if (bank.bankName || bank.accountNumber || bank.ifsc) return true;
+  return false;
+}
+
+function evaluateCompanyDependenciesFromDb(db, companyId, storedCompanyId = '') {
+  const companies = Array.isArray(db.companies) ? db.companies : [];
+  const company = companies.find((c) => c.id === companyId) || null;
+  const dependencies = [];
+  const ambiguousCollections = [];
+  const autoCleanupItems = [];
+
+  const pushDep = (key, label, count, category = 'Business Data') => {
+    if (count > 0) dependencies.push({ key, label, count, category });
+  };
+
+  const directCollections = [
+    { key: 'branches', label: 'Branches', category: 'Organization' },
+    { key: 'accountGroups', label: 'Account Groups', category: 'Accounts Masters' },
+    { key: 'accounts', label: 'Account Masters (Clients / Suppliers / Ledgers)', category: 'Accounts Masters' },
+    { key: 'clients', label: 'Customer Accounts', category: 'Accounts Masters' },
+    { key: 'accountBranchPermissions', label: 'Account Branch Permissions', category: 'Accounts Masters' },
+    { key: 'accountOpeningBalances', label: 'Opening Balances', category: 'Accounting' },
+    { key: 'publications', label: 'Publications / Channels', category: 'Billing Masters' },
+    { key: 'positions', label: 'Ad Positions', category: 'Billing Masters' },
+    { key: 'editions', label: 'Editions', category: 'Billing Masters' },
+    { key: 'orderForms', label: 'Print & Electronic Media Orders', category: 'Billing' },
+    { key: 'releaseOrders', label: 'Release Orders & Media Diaries', category: 'Billing' },
+    { key: 'clientBills', label: 'Client Bills', category: 'Billing' },
+    { key: 'publisherBills', label: 'Publisher Bills', category: 'Billing' },
+    { key: 'channelBills', label: 'Channel Bills', category: 'Billing' },
+    { key: 'cashReceipts', label: 'Recovery / Cash Receipts', category: 'Recovery' },
+    { key: 'bankPayments', label: 'Bank Payments', category: 'Accounting' },
+    { key: 'collectionFollowUps', label: 'Collection Follow-ups', category: 'Recovery' },
+    { key: 'creditAdjustments', label: 'Credit Adjustments', category: 'Recovery' },
+    { key: 'vouchers', label: 'Accounting Vouchers', category: 'Accounting' },
+    { key: 'journalEntries', label: 'Journal Entries', category: 'Accounting' },
+    { key: 'bankDeposits', label: 'Bank Deposits', category: 'Accounting' },
+    { key: 'cashPayments', label: 'Cash Payments', category: 'Accounting' },
+    { key: 'bankReconciliationRecords', label: 'Bank Reconciliation Records', category: 'Accounting' },
+    { key: 'gstinUpdateHistory', label: 'GSTIN Update History', category: 'Accounting' },
+    { key: 'financialPeriodLocks', label: 'Financial Period Locks', category: 'Accounting' },
+    { key: 'accountingMappings', label: 'Accounting Mappings', category: 'Accounting' },
+    { key: 'accountingActivity', label: 'Accounting Activity Logs', category: 'Accounting' },
+    { key: 'executives', label: 'Employees / Executives', category: 'Payroll & HR' },
+    { key: 'departments', label: 'Departments', category: 'Payroll & HR' },
+    { key: 'designations', label: 'Designations', category: 'Payroll & HR' },
+    { key: 'workShifts', label: 'Work Shifts', category: 'Payroll & HR' },
+    { key: 'attendanceRecords', label: 'Attendance Records', category: 'Payroll & HR' },
+    { key: 'holidayCalendar', label: 'Holiday Calendar', category: 'Payroll & HR' },
+    { key: 'leavePolicies', label: 'Leave Policies', category: 'Payroll & HR' },
+    { key: 'leaveLedger', label: 'Leave Ledger', category: 'Payroll & HR' },
+    { key: 'leaveApplications', label: 'Leave Applications', category: 'Payroll & HR' },
+    { key: 'optionalHolidayLedger', label: 'Optional Holiday Ledger', category: 'Payroll & HR' },
+    { key: 'optionalHolidayApplications', label: 'Optional Holiday Applications', category: 'Payroll & HR' },
+    { key: 'salaryStructures', label: 'Salary Structures', category: 'Payroll & HR' },
+    { key: 'salaryAssignments', label: 'Salary Assignments', category: 'Payroll & HR' },
+    { key: 'payrollBatches', label: 'Payroll Batches', category: 'Payroll & HR' },
+    { key: 'payrollActivity', label: 'Payroll Activity Logs', category: 'Payroll & HR' },
+  ];
+
+  for (const col of directCollections) {
+    const rows = Array.isArray(db[col.key]) ? db[col.key] : [];
+    let matchCount = 0;
+    let missingOwnerCount = 0;
+    for (const rec of rows) {
+      if (!rec || typeof rec !== 'object') continue;
+      if (!rec.companyId) {
+        missingOwnerCount += 1;
+      } else if (rec.companyId === companyId) {
+        matchCount += 1;
+      }
+    }
+    pushDep(col.key, col.label, matchCount, col.category);
+    if (missingOwnerCount > 0) {
+      ambiguousCollections.push({
+        key: col.key,
+        label: col.label,
+        unownedCount: missingOwnerCount,
+      });
+    }
+  }
+
+  // Child / relational collections without direct companyId column
+  const buildIdMap = (colKey) => {
+    const map = new Map();
+    for (const rec of Array.isArray(db[colKey]) ? db[colKey] : []) {
+      if (rec?.id) map.set(rec.id, rec.companyId || '');
+    }
+    return map;
+  };
+  const receiptCompMap = buildIdMap('cashReceipts');
+  const clientBillCompMap = buildIdMap('clientBills');
+  const bankPayCompMap = buildIdMap('bankPayments');
+  const pubBillCompMap = buildIdMap('publisherBills');
+  const chBillCompMap = buildIdMap('channelBills');
+  const followUpCompMap = buildIdMap('collectionFollowUps');
+  const leaveAppCompMap = buildIdMap('leaveApplications');
+  const voucherCompMap = buildIdMap('vouchers');
+  const orderCompMap = buildIdMap('orderForms');
+  const roCompMap = buildIdMap('releaseOrders');
+
+  const checkChildCollection = (key, label, category, resolveOwnerCompanyId) => {
+    const rows = Array.isArray(db[key]) ? db[key] : [];
+    let matchCount = 0;
+    let unknownCount = 0;
+    for (const rec of rows) {
+      if (!rec || typeof rec !== 'object') continue;
+      const ownerId = rec.companyId || resolveOwnerCompanyId(rec);
+      if (!ownerId) {
+        unknownCount += 1;
+      } else if (ownerId === companyId) {
+        matchCount += 1;
+      }
+    }
+    pushDep(key, label, matchCount, category);
+    if (unknownCount > 0) {
+      ambiguousCollections.push({ key, label, unownedCount: unknownCount });
+    }
+  };
+
+  checkChildCollection(
+    'receiptAllocations',
+    'Receipt Allocations',
+    'Recovery',
+    (r) => receiptCompMap.get(r.receiptId) || clientBillCompMap.get(r.clientBillId) || ''
+  );
+  checkChildCollection(
+    'paymentAllocations',
+    'Payment Allocations',
+    'Accounting',
+    (r) =>
+      bankPayCompMap.get(r.paymentId) ||
+      pubBillCompMap.get(r.supplierBillId) ||
+      chBillCompMap.get(r.supplierBillId) ||
+      ''
+  );
+  checkChildCollection(
+    'followUpActivities',
+    'Follow-up Activities',
+    'Recovery',
+    (r) => followUpCompMap.get(r.followUpId) || ''
+  );
+  checkChildCollection(
+    'leaveApprovalHistory',
+    'Leave Approval History',
+    'Payroll & HR',
+    (r) => leaveAppCompMap.get(r.applicationId) || ''
+  );
+  checkChildCollection(
+    'voucherRows',
+    'Voucher Line Items',
+    'Accounting',
+    (r) => voucherCompMap.get(r.voucherId) || ''
+  );
+
+  // Attachment ownership map derived from orderForms, releaseOrders, publisherBills, channelBills
+  const attachmentOwnerMap = new Map();
+  const indexAttachments = (rows) => {
+    for (const rec of Array.isArray(rows) ? rows : []) {
+      const owner = rec?.companyId || '';
+      const ids = Array.isArray(rec?.attachmentIds) ? rec.attachmentIds : [];
+      for (const attId of ids) {
+        if (attId && owner && !attachmentOwnerMap.has(attId)) {
+          attachmentOwnerMap.set(attId, owner);
+        }
+      }
+    }
+  };
+  indexAttachments(db.orderForms);
+  indexAttachments(db.releaseOrders);
+  indexAttachments(db.publisherBills);
+  indexAttachments(db.channelBills);
+
+  checkChildCollection(
+    'orderAttachments',
+    'Uploaded Order / RO Attachments',
+    'Documents & Files',
+    (att) =>
+      att.companyId ||
+      orderCompMap.get(att.orderId) ||
+      roCompMap.get(att.releaseOrderId) ||
+      attachmentOwnerMap.get(att.id) ||
+      ''
+  );
+  checkChildCollection(
+    'supplierAttachments',
+    'Uploaded Supplier Bill Attachments',
+    'Documents & Files',
+    (att) =>
+      att.companyId ||
+      pubBillCompMap.get(att.supplierBillId) ||
+      chBillCompMap.get(att.supplierBillId) ||
+      attachmentOwnerMap.get(att.id) ||
+      ''
+  );
+
+  // Document Settings: block only if customized; untouched default auto-created settings can be cleaned safely
+  const docSettingsList = Array.isArray(db.documentSettings) ? db.documentSettings : [];
+  const docSettingRow = docSettingsList.find((s) => s && s.companyId === companyId) || null;
+  if (docSettingRow) {
+    if (isCustomizedDocumentSettings(docSettingRow)) {
+      pushDep('documentSettings', 'Customized Document Settings & Branding', 1, 'Documents & Files');
+    } else {
+      autoCleanupItems.push({
+        key: 'documentSettings',
+        label: 'Default untouched document settings',
+        count: 1,
+      });
+    }
+  }
+
+  // Numbering counters referencing this company ID or company code
+  const counterCollections = [
+    'orderNumberCounters',
+    'roNumberCounters',
+    'clientBillNumberCounters',
+    'supplierBillNumberCounters',
+    'voucherNumberCounters',
+    'payrollCounters',
+  ];
+  let counterRefs = 0;
+  const upperId = String(companyId || '').toUpperCase();
+  const upperCode = String(company?.code || '').toUpperCase();
+  for (const ck of counterCollections) {
+    const obj = db[ck];
+    if (!obj || typeof obj !== 'object') continue;
+    for (const key of Object.keys(obj)) {
+      const upperKey = key.toUpperCase();
+      if (
+        (upperId && (upperKey.startsWith(`${upperId}-`) || upperKey.startsWith(`${upperId}_`) || upperKey.startsWith(`${upperId}:`) || upperKey.includes(`:${upperId}:`))) ||
+        (upperCode && upperKey.includes(upperCode))
+      ) {
+        counterRefs += 1;
+      }
+    }
+  }
+  pushDep('numberingCounters', 'Document Numbering Sequences', counterRefs, 'Configuration');
+
+  const totalBlockingRecords = dependencies.reduce((sum, d) => sum + d.count, 0);
+  const isCurrentlySelected = Boolean(storedCompanyId && storedCompanyId === companyId);
+  const hasAmbiguousOwnership = ambiguousCollections.length > 0;
+  const canDelete =
+    Boolean(company) && !isCurrentlySelected && totalBlockingRecords === 0 && !hasAmbiguousOwnership;
+
+  let reason = '';
+  if (!company) {
+    reason = 'Company record not found.';
+  } else if (isCurrentlySelected) {
+    reason =
+      'This company is currently selected as the active operating workspace. Switch or leave the active workspace before deleting or deactivating it.';
+  } else if (totalBlockingRecords > 0) {
+    reason = `This company has ${totalBlockingRecords} linked record${
+      totalBlockingRecords === 1 ? '' : 's'
+    } across ${dependencies.length} module collection${
+      dependencies.length === 1 ? '' : 's'
+    }. Permanent deletion is blocked to preserve data integrity. Deactivate the company instead.`;
+  } else if (hasAmbiguousOwnership) {
+    reason =
+      'Permanent deletion is blocked because some existing records have ambiguous or missing company ownership metadata. Deactivate the company instead.';
+  }
+
+  return {
+    companyId,
+    canDelete,
+    isCurrentlySelected,
+    hasAmbiguousOwnership,
+    ambiguousCollections,
+    totalBlockingRecords,
+    dependencies,
+    autoCleanupItems,
+    recommendedAction: canDelete ? 'delete' : 'deactivate',
+    reason,
+  };
+}
+
+function getCompanyCodeChangeImpact(db, companyId, oldCode) {
+  const cleanOld = normalizeCompanyCode(oldCode || '');
+  if (!cleanOld) return { hasReferences: false, details: [] };
+  const details = [];
+  const counterCollections = [
+    { key: 'orderNumberCounters', label: 'Order numbering counters' },
+    { key: 'roNumberCounters', label: 'Release order numbering counters' },
+    { key: 'clientBillNumberCounters', label: 'Client bill numbering counters' },
+    { key: 'supplierBillNumberCounters', label: 'Supplier bill numbering counters' },
+    { key: 'voucherNumberCounters', label: 'Voucher numbering counters' },
+    { key: 'payrollCounters', label: 'Payroll numbering counters' },
+  ];
+  for (const ck of counterCollections) {
+    const obj = db[ck.key];
+    if (!obj || typeof obj !== 'object') continue;
+    const count = Object.keys(obj).filter((k) => k.toUpperCase().includes(cleanOld)).length;
+    if (count > 0) details.push(`${ck.label} (${count})`);
+  }
+
+  const docCols = [
+    { key: 'orderForms', field: 'orderNumber', label: 'Orders' },
+    { key: 'releaseOrders', field: 'roNumber', label: 'Release Orders' },
+    { key: 'clientBills', field: 'billNumber', label: 'Client Bills' },
+    { key: 'publisherBills', field: 'billNumber', label: 'Publisher Bills' },
+    { key: 'channelBills', field: 'billNumber', label: 'Channel Bills' },
+    { key: 'vouchers', field: 'voucherNumber', label: 'Vouchers' },
+  ];
+  for (const col of docCols) {
+    const rows = Array.isArray(db[col.key]) ? db[col.key] : [];
+    const count = rows.filter(
+      (r) =>
+        r &&
+        r.companyId === companyId &&
+        String(r[col.field] || '').toUpperCase().includes(cleanOld)
+    ).length;
+    if (count > 0) details.push(`${col.label} (${count})`);
+  }
+  return { hasReferences: details.length > 0, details };
+}
+
 function generateUniqueCompanyId(code = '', shortName = '', existingCompanies = []) {
   const usedIds = new Set(existingCompanies.map((c) => String(c.id || '').toUpperCase()));
   const codeBase = normalizeCompanyCode(code).split('-')[0].replace(/[^A-Z0-9]/g, '');
@@ -55,8 +390,11 @@ function generateUniqueCompanyId(code = '', shortName = '', existingCompanies = 
 export function validateAndNormalizeCompanyInput(
   rawInput = {},
   existingCompanies = [],
-  { financialYears = MOCK_FINANCIAL_YEARS } = {}
+  { financialYears = MOCK_FINANCIAL_YEARS, excludeCompanyId = null } = {}
 ) {
+  const peerCompanies = excludeCompanyId
+    ? existingCompanies.filter((c) => c.id !== excludeCompanyId)
+    : existingCompanies;
   const name = normalizeWhitespace(rawInput.name || rawInput.companyName || '');
   const shortName = normalizeWhitespace(rawInput.shortName || '');
   const code = normalizeCompanyCode(rawInput.code || rawInput.companyCode || '');
@@ -126,11 +464,11 @@ export function validateAndNormalizeCompanyInput(
     throw new Error('Selected Default Financial Year is invalid.');
   }
 
-  if (existingCompanies.some((c) => normalizeCompanyCode(c.code) === code)) {
+  if (peerCompanies.some((c) => normalizeCompanyCode(c.code) === code)) {
     throw new Error(`Company Code "${code}" already exists. Please use a unique code.`);
   }
   const normalizedTargetName = name.toLowerCase();
-  if (existingCompanies.some((c) => normalizeWhitespace(c.name).toLowerCase() === normalizedTargetName)) {
+  if (peerCompanies.some((c) => normalizeWhitespace(c.name).toLowerCase() === normalizedTargetName)) {
     throw new Error(`A company named "${name}" already exists.`);
   }
 
@@ -167,7 +505,7 @@ export function validateAndNormalizeCompanyInput(
     if (!isValidGSTIN(gstin)) {
       throw new Error('GSTIN must be a valid 15-character GST Identification Number.');
     }
-    if (existingCompanies.some((c) => String(c.gstin || '').trim().toUpperCase() === gstin)) {
+    if (peerCompanies.some((c) => String(c.gstin || '').trim().toUpperCase() === gstin)) {
       throw new Error(`GSTIN "${gstin}" is already assigned to another company.`);
     }
     const effectiveStateCode = stateCode ? stateCode.padStart(2, '0') : '';
@@ -184,7 +522,7 @@ export function validateAndNormalizeCompanyInput(
     if (!isValidPAN(pan)) {
       throw new Error('PAN Number must be a valid 10-character PAN (e.g., AABCK1234F).');
     }
-    if (existingCompanies.some((c) => String(c.pan || '').trim().toUpperCase() === pan)) {
+    if (peerCompanies.some((c) => String(c.pan || '').trim().toUpperCase() === pan)) {
       throw new Error(`A company with PAN "${pan}" already exists.`);
     }
   }
@@ -316,7 +654,12 @@ export const companyService = {
 
   async getCompanies() {
     return dataProvider.dispatch({
-      mockHandler: () => mockDelay(mockDataService.getCompanies(), 100),
+      mockHandler: () => {
+        const user = authService.getStoredSession();
+        const all = mockDataService.getCompanies();
+        const visible = user ? all.filter((c) => isUserAuthorizedForCompany(user, c.id)) : all;
+        return mockDelay(visible, 100);
+      },
       httpHandler: async () => {
         const res = await apiClient.get(API_ENDPOINTS.context.companies);
         return Array.isArray(res) ? res.map((c) => companyAdapter.fromCompanyDto(c)) : res;
@@ -324,9 +667,33 @@ export const companyService = {
     });
   },
 
+  async getActiveCompanies() {
+    return dataProvider.dispatch({
+      mockHandler: () => {
+        const user = authService.getStoredSession();
+        const active = mockDataService
+          .getCompanies()
+          .filter((c) => c.status !== 'Inactive' && c.isActive !== false);
+        const visible = user ? active.filter((c) => isUserAuthorizedForCompany(user, c.id)) : active;
+        return mockDelay(visible, 80);
+      },
+      httpHandler: async () => {
+        const res = await apiClient.get(API_ENDPOINTS.context.companies, {
+          params: { status: 'Active' },
+        });
+        const list = Array.isArray(res) ? res.map((c) => companyAdapter.fromCompanyDto(c)) : [];
+        return list.filter((c) => c.status !== 'Inactive' && c.isActive !== false);
+      },
+    });
+  },
+
   async getCompanyById(id) {
     return dataProvider.dispatch({
       mockHandler: () => {
+        const user = authService.getStoredSession();
+        if (user && !isUserAuthorizedForCompany(user, id)) {
+          throw new Error('Unauthorized: You do not have access to this company.');
+        }
         const match = mockDataService.getCompanies().find((c) => c.id === id) || null;
         return mockDelay(match, 60);
       },
@@ -337,6 +704,11 @@ export const companyService = {
     });
   },
 
+  inspectCompanyCodeChange(companyId, oldCode = '') {
+    const db = mockDataService.getDatabase();
+    return getCompanyCodeChangeImpact(db, companyId, oldCode);
+  },
+
   async createCompany(companyData) {
     return dataProvider.dispatch({
       mockHandler: () => {
@@ -344,7 +716,10 @@ export const companyService = {
         if (!activeUser) {
           throw new Error('Unauthorized: Sign in as an authorized administrator to create a company.');
         }
-        if (!canPerformAction(activeUser, 'manageCompanies')) {
+        if (
+          !canPerformAction(activeUser, 'createCompany') &&
+          !canPerformAction(activeUser, 'manageCompanies')
+        ) {
           throw new Error('Unauthorized: You do not have permission to create a company.');
         }
 
@@ -468,6 +843,7 @@ export const companyService = {
             new CustomEvent('app-branches-changed', { detail: { companyId: createdCompany?.id || '' } })
           );
         }
+        emitCompaniesChanged({ action: 'create', companyId: createdCompany?.id || '' });
 
         return mockDelay(createdCompany, 150);
       },
@@ -476,7 +852,438 @@ export const companyService = {
         const res = await apiClient.post(API_ENDPOINTS.context.companies, dto, {
           idempotencyPrefix: 'company-create',
         });
-        return companyAdapter.fromCompanyDto(res);
+        const mapped = companyAdapter.fromCompanyDto(res);
+        emitCompaniesChanged({ action: 'create', companyId: mapped?.id || '' });
+        return mapped;
+      },
+    });
+  },
+
+  async updateCompany(companyId, companyData = {}) {
+    return dataProvider.dispatch({
+      mockHandler: () => {
+        const activeUser = authService.getStoredSession();
+        if (!activeUser) {
+          throw new Error('Unauthorized: Sign in as an authorized administrator to edit a company.');
+        }
+        if (
+          !canPerformAction(activeUser, 'editCompany') &&
+          !canPerformAction(activeUser, 'manageCompanies')
+        ) {
+          throw new Error('Unauthorized: You do not have permission to edit companies.');
+        }
+        if (!isUserAuthorizedForCompany(activeUser, companyId)) {
+          throw new Error('Unauthorized: You do not have access to edit this company.');
+        }
+
+        let updatedCompany = null;
+        let codeChangeImpact = { hasReferences: false, details: [] };
+        mockDataService.updateDatabase((db) => {
+          const deletedSet = new Set(Array.isArray(db.deletedCompanyIds) ? db.deletedCompanyIds : []);
+          const existing = Array.isArray(db.companies) ? db.companies : [];
+          const activeCompanies = existing.filter((c) => c && c.id && !deletedSet.has(c.id));
+          const target = activeCompanies.find((c) => c.id === companyId);
+          if (!target) {
+            throw new Error('Company record not found.');
+          }
+
+          const mergedInput = {
+            ...target,
+            ...companyData,
+            id: target.id,
+            // Preserve current status via Edit unless explicitly toggling status via activate/deactivate
+            status:
+              companyData.status === 'Active' || companyData.status === 'Inactive'
+                ? companyData.status
+                : target.status || (target.isActive === false ? 'Inactive' : 'Active'),
+          };
+
+          const normalized = validateAndNormalizeCompanyInput(mergedInput, activeCompanies, {
+            financialYears: MOCK_FINANCIAL_YEARS,
+            excludeCompanyId: target.id,
+          });
+
+          const oldCode = normalizeCompanyCode(target.code || '');
+          const nextCode = normalized.code;
+          if (oldCode && nextCode && oldCode !== nextCode) {
+            codeChangeImpact = getCompanyCodeChangeImpact(db, target.id, oldCode);
+          }
+
+          // Guard against setting inactive company via edit while it is currently selected as active workspace
+          const storedComp = this.getStoredCompany();
+          if (
+            storedComp?.id === target.id &&
+            normalized.status === 'Inactive' &&
+            target.status !== 'Inactive'
+          ) {
+            throw new Error(
+              'This company is currently selected as the active workspace. Use Deactivate Company after leaving the active workspace.'
+            );
+          }
+
+          // Validate defaultBranch belongs to this company if provided
+          const compBranches = (Array.isArray(db.branches) ? db.branches : []).filter(
+            (b) => b.companyId === target.id
+          );
+          let resolvedDefaultBranch = target.defaultBranch || '';
+          if (companyData.defaultBranch !== undefined) {
+            if (!companyData.defaultBranch) {
+              resolvedDefaultBranch = '';
+            } else {
+              const tokenUpper = String(companyData.defaultBranch).trim().toUpperCase();
+              const matchedBranch = compBranches.find(
+                (b) =>
+                  String(b.id || '').toUpperCase() === tokenUpper ||
+                  String(b.legacyBranchKey || '').toUpperCase() === tokenUpper ||
+                  String(b.name || '').toUpperCase() === tokenUpper ||
+                  String(b.code || '').toUpperCase() === tokenUpper
+              );
+              if (!matchedBranch) {
+                throw new Error('Selected Default Branch does not belong to this company.');
+              }
+              if (matchedBranch.status === 'Inactive') {
+                throw new Error('An Inactive branch cannot be selected as the Default Branch.');
+              }
+              resolvedDefaultBranch = getBranchOperationalKey(matchedBranch);
+            }
+          }
+
+          const nowIso = new Date().toISOString();
+          updatedCompany = {
+            ...target,
+            ...normalized,
+            id: target.id, // Immutable stable company ID
+            defaultBranch: resolvedDefaultBranch,
+            createdAt: target.createdAt || '',
+            createdBy: target.createdBy || '',
+            updatedAt: nowIso,
+            updatedBy: activeUser.username || 'admin',
+          };
+
+          const nextCompanies = existing.map((c) => (c.id === target.id ? updatedCompany : c));
+
+          // Update untouched default document settings branding to stay consistent without touching historical document snapshots
+          const existingDocSettings = Array.isArray(db.documentSettings) ? db.documentSettings : [];
+          const nextDocSettings = existingDocSettings.map((ds) => {
+            if (ds.companyId !== target.id) return ds;
+            if (isCustomizedDocumentSettings(ds)) return ds;
+            const refreshed = buildDefaultCompanyDocumentSettings(updatedCompany);
+            return {
+              ...refreshed,
+              templates: ds.templates || refreshed.templates,
+              page: ds.page || refreshed.page,
+              headerFooter: ds.headerFooter || refreshed.headerFooter,
+              terms: ds.terms || refreshed.terms,
+            };
+          });
+
+          // Ensure default branch flag remains synced when admin picked a different default branch
+          const nextBranches =
+            companyData.defaultBranch !== undefined && resolvedDefaultBranch
+              ? (Array.isArray(db.branches) ? db.branches : []).map((b) => {
+                  if (b.companyId !== target.id) return b;
+                  const isMatch = getBranchOperationalKey(b) === resolvedDefaultBranch || b.id === resolvedDefaultBranch;
+                  if (Boolean(b.isDefault) === isMatch) return b;
+                  return { ...b, isDefault: isMatch, updatedAt: nowIso };
+                })
+              : db.branches;
+
+          return {
+            ...db,
+            companies: nextCompanies,
+            branches: nextBranches,
+            documentSettings: nextDocSettings,
+          };
+        });
+
+        // If the currently selected operating company was edited, sync stored context immediately
+        const currentStored = this.getStoredCompany();
+        if (currentStored?.id === updatedCompany.id) {
+          this.saveCompany(updatedCompany);
+        }
+
+        emitCompaniesChanged({
+          action: 'update',
+          companyId: updatedCompany.id,
+          company: updatedCompany,
+          codeChangeImpact,
+        });
+        if (typeof window !== 'undefined' && typeof CustomEvent !== 'undefined') {
+          window.dispatchEvent(
+            new CustomEvent('app-branches-changed', { detail: { companyId: updatedCompany.id } })
+          );
+        }
+
+        return mockDelay(updatedCompany, 140);
+      },
+      httpHandler: async () => {
+        const dto = companyAdapter.toUpdateCompanyRequest(companyId, companyData);
+        const res = await apiClient.put(API_ENDPOINTS.context.companyById(companyId), dto, {
+          ...(companyData.rowVersion ? { headers: { 'If-Match': companyData.rowVersion } } : {}),
+        });
+        const mapped = companyAdapter.fromCompanyDto(res);
+        emitCompaniesChanged({ action: 'update', companyId, company: mapped });
+        return mapped;
+      },
+    });
+  },
+
+  async activateCompany(companyId) {
+    return dataProvider.dispatch({
+      mockHandler: () => {
+        const activeUser = authService.getStoredSession();
+        if (!activeUser) {
+          throw new Error('Unauthorized: Please sign in as an administrator to activate a company.');
+        }
+        if (
+          !canPerformAction(activeUser, 'activateCompany') &&
+          !canPerformAction(activeUser, 'manageCompanies')
+        ) {
+          throw new Error('Unauthorized: You do not have permission to activate companies.');
+        }
+        if (!isUserAuthorizedForCompany(activeUser, companyId)) {
+          throw new Error('Unauthorized: You do not have access to this company.');
+        }
+
+        let updatedCompany = null;
+        mockDataService.updateDatabase((db) => {
+          const existing = Array.isArray(db.companies) ? db.companies : [];
+          const deletedSet = new Set(Array.isArray(db.deletedCompanyIds) ? db.deletedCompanyIds : []);
+          const target = existing.find((c) => c.id === companyId && !deletedSet.has(c.id));
+          if (!target) {
+            throw new Error('Company record not found.');
+          }
+          const nowIso = new Date().toISOString();
+          updatedCompany = {
+            ...target,
+            status: 'Active',
+            isActive: true,
+            createdAt: target.createdAt || '',
+            createdBy: target.createdBy || '',
+            updatedAt: nowIso,
+            updatedBy: activeUser.username || 'admin',
+          };
+          // Explicitly do NOT touch branches: inactive branches remain inactive.
+          return {
+            ...db,
+            companies: existing.map((c) => (c.id === companyId ? updatedCompany : c)),
+          };
+        });
+
+        const currentStored = this.getStoredCompany();
+        if (currentStored?.id === updatedCompany.id) {
+          this.saveCompany(updatedCompany);
+        }
+
+        emitCompaniesChanged({
+          action: 'activate',
+          companyId: updatedCompany.id,
+          company: updatedCompany,
+        });
+        return mockDelay(updatedCompany, 110);
+      },
+      httpHandler: async () => {
+        const res = await apiClient.patch(
+          API_ENDPOINTS.context.companyStatus(companyId),
+          companyAdapter.toCompanyStatusRequest('Active')
+        );
+        const mapped = companyAdapter.fromCompanyDto(res);
+        emitCompaniesChanged({ action: 'activate', companyId, company: mapped });
+        return mapped;
+      },
+    });
+  },
+
+  async deactivateCompany(companyId, { confirmLeaveActiveWorkspace = false } = {}) {
+    return dataProvider.dispatch({
+      mockHandler: () => {
+        const activeUser = authService.getStoredSession();
+        if (!activeUser) {
+          throw new Error('Unauthorized: Please sign in as an administrator to deactivate a company.');
+        }
+        if (
+          !canPerformAction(activeUser, 'deactivateCompany') &&
+          !canPerformAction(activeUser, 'manageCompanies')
+        ) {
+          throw new Error('Unauthorized: You do not have permission to deactivate companies.');
+        }
+        if (!isUserAuthorizedForCompany(activeUser, companyId)) {
+          throw new Error('Unauthorized: You do not have access to this company.');
+        }
+
+        const currentStored = this.getStoredCompany();
+        const isActiveWorkspace = Boolean(currentStored?.id && currentStored.id === companyId);
+        if (isActiveWorkspace && !confirmLeaveActiveWorkspace) {
+          throw new Error(
+            'This company is currently selected as the active operating workspace. Leave or switch the active workspace before deactivating it.'
+          );
+        }
+
+        let updatedCompany = null;
+        mockDataService.updateDatabase((db) => {
+          const existing = Array.isArray(db.companies) ? db.companies : [];
+          const deletedSet = new Set(Array.isArray(db.deletedCompanyIds) ? db.deletedCompanyIds : []);
+          const target = existing.find((c) => c.id === companyId && !deletedSet.has(c.id));
+          if (!target) {
+            throw new Error('Company record not found.');
+          }
+          const nowIso = new Date().toISOString();
+          updatedCompany = {
+            ...target,
+            status: 'Inactive',
+            isActive: false,
+            createdAt: target.createdAt || '',
+            createdBy: target.createdBy || '',
+            updatedAt: nowIso,
+            updatedBy: activeUser.username || 'admin',
+          };
+          return {
+            ...db,
+            companies: existing.map((c) => (c.id === companyId ? updatedCompany : c)),
+          };
+        });
+
+        let workspaceCleared = false;
+        if (isActiveWorkspace && confirmLeaveActiveWorkspace) {
+          this.clearContext();
+          storage.remove(BRANCH_KEY);
+          workspaceCleared = true;
+        }
+
+        emitCompaniesChanged({
+          action: 'deactivate',
+          companyId: updatedCompany.id,
+          company: updatedCompany,
+          workspaceCleared,
+        });
+        return mockDelay(updatedCompany, 110);
+      },
+      httpHandler: async () => {
+        const res = await apiClient.patch(
+          API_ENDPOINTS.context.companyStatus(companyId),
+          companyAdapter.toCompanyStatusRequest('Inactive', { confirmLeaveActiveWorkspace })
+        );
+        const mapped = companyAdapter.fromCompanyDto(res);
+        emitCompaniesChanged({ action: 'deactivate', companyId, company: mapped });
+        return mapped;
+      },
+    });
+  },
+
+  async getCompanyDependencies(companyId) {
+    return dataProvider.dispatch({
+      mockHandler: () => {
+        const activeUser = authService.getStoredSession();
+        if (!activeUser) {
+          throw new Error('Unauthorized: Please sign in to inspect company dependencies.');
+        }
+        if (!isUserAuthorizedForCompany(activeUser, companyId)) {
+          throw new Error('Unauthorized: You do not have access to this company.');
+        }
+        const db = mockDataService.getDatabase();
+        const storedCompanyId = this.getStoredCompany()?.id || '';
+        const report = evaluateCompanyDependenciesFromDb(db, companyId, storedCompanyId);
+        return mockDelay(report, 80);
+      },
+      httpHandler: async () => {
+        const res = await apiClient.get(API_ENDPOINTS.context.companyDependencies(companyId));
+        return companyAdapter.fromCompanyDependenciesDto(res);
+      },
+    });
+  },
+
+  async canDeleteCompany(companyId) {
+    const report = await this.getCompanyDependencies(companyId);
+    return {
+      canDelete: report.canDelete,
+      reason: report.reason,
+      isCurrentlySelected: report.isCurrentlySelected,
+      hasAmbiguousOwnership: report.hasAmbiguousOwnership,
+      totalBlockingRecords: report.totalBlockingRecords,
+      dependencies: report.dependencies,
+      ambiguousCollections: report.ambiguousCollections,
+      autoCleanupItems: report.autoCleanupItems,
+      recommendedAction: report.recommendedAction,
+    };
+  },
+
+  async deleteCompany(companyId, { confirmationCode = '' } = {}) {
+    return dataProvider.dispatch({
+      mockHandler: () => {
+        const activeUser = authService.getStoredSession();
+        if (!activeUser) {
+          throw new Error('Unauthorized: Please sign in as an administrator to delete a company.');
+        }
+        if (
+          !canPerformAction(activeUser, 'deleteCompany') &&
+          !canPerformAction(activeUser, 'manageCompanies')
+        ) {
+          throw new Error('Unauthorized: You do not have permission to delete companies.');
+        }
+        if (!isUserAuthorizedForCompany(activeUser, companyId)) {
+          throw new Error('Unauthorized: You do not have access to delete this company.');
+        }
+
+        let deletedCompany = null;
+        mockDataService.updateDatabase((db) => {
+          const existing = Array.isArray(db.companies) ? db.companies : [];
+          const deletedIds = Array.isArray(db.deletedCompanyIds) ? db.deletedCompanyIds : [];
+          const deletedSet = new Set(deletedIds);
+          const target = existing.find((c) => c.id === companyId && !deletedSet.has(c.id));
+          if (!target) {
+            throw new Error('Company record not found or already deleted.');
+          }
+
+          const enteredCode = normalizeCompanyCode(confirmationCode || '');
+          const actualCode = normalizeCompanyCode(target.code || '');
+          if (!enteredCode || enteredCode !== actualCode) {
+            throw new Error(
+              `Confirmation failed: Please enter the exact company code "${target.code}" to delete permanently.`
+            );
+          }
+
+          const storedCompanyId = this.getStoredCompany()?.id || '';
+          const depReport = evaluateCompanyDependenciesFromDb(db, target.id, storedCompanyId);
+          if (!depReport.canDelete) {
+            throw new Error(
+              depReport.reason ||
+                'Permanent deletion is blocked due to existing dependencies. Deactivate the company instead.'
+            );
+          }
+
+          deletedCompany = target;
+          const nextDeletedIds = deletedSet.has(target.id) ? deletedIds : [...deletedIds, target.id];
+          const nextCompanies = existing.filter((c) => c.id !== target.id);
+          // Remove only untouched default document settings for the deleted company
+          const nextDocSettings = (Array.isArray(db.documentSettings) ? db.documentSettings : []).filter(
+            (ds) => !(ds.companyId === target.id && !isCustomizedDocumentSettings(ds))
+          );
+
+          return {
+            ...db,
+            companies: nextCompanies,
+            deletedCompanyIds: nextDeletedIds,
+            documentSettings: nextDocSettings,
+          };
+        });
+
+        // Clean obsolete company-specific branch preference safely
+        const prefs = storage.get(COMPANY_BRANCH_PREFS_KEY, {});
+        if (prefs && typeof prefs === 'object' && companyId in prefs) {
+          const nextPrefs = { ...prefs };
+          delete nextPrefs[companyId];
+          storage.set(COMPANY_BRANCH_PREFS_KEY, nextPrefs);
+        }
+
+        emitCompaniesChanged({ action: 'delete', companyId, company: deletedCompany });
+        return mockDelay({ deleted: true, company: deletedCompany }, 120);
+      },
+      httpHandler: async () => {
+        const res = await apiClient.delete(API_ENDPOINTS.context.companyById(companyId), {
+          params: confirmationCode ? { confirmationCode } : undefined,
+        });
+        emitCompaniesChanged({ action: 'delete', companyId });
+        return res;
       },
     });
   },

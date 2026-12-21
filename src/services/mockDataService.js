@@ -92,6 +92,9 @@ const INITIAL_DB = {
   // Operating companies (seeded once from MOCK_COMPANIES, persisted dynamically)
   companies: MOCK_COMPANIES.map((c) => ({ ...c })),
 
+  // Deletion tombstones so intentionally deleted seed companies never reappear after refresh/migration
+  deletedCompanyIds: [],
+
   // Company-scoped branches (seeded via controlled migration from verified company records)
   branches: buildInitialCompanyBranches(),
 
@@ -440,11 +443,13 @@ function migrateDbNonDestructively(existing) {
   }
 
   if (!Array.isArray(db.documentSettings) || db.documentSettings.length === 0) {
-    db.documentSettings = SEED_DOCUMENT_SETTINGS;
+    const deletedSet = new Set(Array.isArray(db.deletedCompanyIds) ? db.deletedCompanyIds : []);
+    db.documentSettings = SEED_DOCUMENT_SETTINGS.filter((s) => !deletedSet.has(s.companyId));
     mutated = true;
   } else {
+    const deletedSet = new Set(Array.isArray(db.deletedCompanyIds) ? db.deletedCompanyIds : []);
     const missingDocSets = SEED_DOCUMENT_SETTINGS.filter(
-      (s) => !db.documentSettings.some((x) => x.companyId === s.companyId)
+      (s) => !deletedSet.has(s.companyId) && !db.documentSettings.some((x) => x.companyId === s.companyId)
     );
     if (missingDocSets.length > 0) {
       db.documentSettings = [...db.documentSettings, ...missingDocSets];
@@ -474,12 +479,15 @@ export const mockDataService = {
 
   getCompanies() {
     const db = ensureSeeded();
-    const list = Array.isArray(db.companies) && db.companies.length > 0 ? db.companies : MOCK_COMPANIES;
-    return list.map((c) => ({
-      ...c,
-      status: c.status || (c.isActive === false ? 'Inactive' : 'Active'),
-      isActive: c.status ? c.status !== 'Inactive' : c.isActive !== false,
-    }));
+    const deletedSet = new Set(Array.isArray(db.deletedCompanyIds) ? db.deletedCompanyIds : []);
+    const list = Array.isArray(db.companies) ? db.companies : MOCK_COMPANIES;
+    return list
+      .filter((c) => c && c.id && !deletedSet.has(c.id))
+      .map((c) => ({
+        ...c,
+        status: c.status || (c.isActive === false ? 'Inactive' : 'Active'),
+        isActive: c.status ? c.status !== 'Inactive' : c.isActive !== false,
+      }));
   },
 
   getBranches(companyId = '', { activeOnly = false } = {}) {
