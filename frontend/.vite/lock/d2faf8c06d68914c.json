@@ -1,0 +1,14 @@
+{
+  "command": "dev",
+  "root": "D:/print media",
+  "configFile": null,
+  "mode": "development",
+  "pid": 17996,
+  "startTime": "win32:639334292749475688",
+  "urls": {
+    "local": [
+      "http://localhost:5173/"
+    ],
+    "network": []
+  }
+}
