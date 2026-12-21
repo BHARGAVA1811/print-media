@@ -1,0 +1,72 @@
+@Printmedia_HostAddress = http://localhost:5128
+@accessToken = REPLACE_WITH_ACCESS_TOKEN
+
+### 1. Login
+POST {{Printmedia_HostAddress}}/api/v1/auth/login
+Content-Type: application/json
+Accept: application/json
+
+{
+  "username": "admin",
+  "password": "Admin@123"
+}
+
+### 2. Get Current User Profile
+GET {{Printmedia_HostAddress}}/api/v1/auth/me
+Authorization: Bearer {{accessToken}}
+Accept: application/json
+
+### 3. Validate Active Session
+GET {{Printmedia_HostAddress}}/api/v1/auth/validate
+Authorization: Bearer {{accessToken}}
+Accept: application/json
+
+### 4. Get Resolved Permission Matrix
+GET {{Printmedia_HostAddress}}/api/v1/auth/permissions
+Authorization: Bearer {{accessToken}}
+Accept: application/json
+
+### 5. Refresh Access Token (uses HttpOnly cookie automatically in browser; or pass refreshToken in body)
+POST {{Printmedia_HostAddress}}/api/v1/auth/refresh
+Content-Type: application/json
+Accept: application/json
+
+{}
+
+### 6. Change Password
+POST {{Printmedia_HostAddress}}/api/v1/auth/change-password
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "currentPassword": "Admin@123",
+  "newPassword": "NewStrongPassword@123"
+}
+
+### 7. Forgot Password
+POST {{Printmedia_HostAddress}}/api/v1/auth/forgot-password
+Content-Type: application/json
+Accept: application/json
+
+{
+  "usernameOrEmail": "admin"
+}
+
+### 8. Reset Password
+POST {{Printmedia_HostAddress}}/api/v1/auth/reset-password
+Content-Type: application/json
+Accept: application/json
+
+{
+  "usernameOrEmail": "admin",
+  "token": "REPLACE_WITH_RESET_TOKEN",
+  "newPassword": "NewStrongPassword@123"
+}
+
+### 9. Logout
+POST {{Printmedia_HostAddress}}/api/v1/auth/logout
+Content-Type: application/json
+Accept: application/json
+
+{}
