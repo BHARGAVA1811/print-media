@@ -7,10 +7,40 @@ public sealed class Company
     public string Name { get; set; } = string.Empty;
     public string ShortName { get; set; } = string.Empty;
     public string Initials { get; set; } = string.Empty;
+    public string CompanyType { get; set; } = "Private Limited";
+    public string? LogoDataUrl { get; set; }
+    public string? Location { get; set; }
+    public string? ContactPerson { get; set; }
+    public string? Mobile { get; set; }
+    public string? AlternateMobile { get; set; }
+    public string? Email { get; set; }
+    public string? Website { get; set; }
+    public string? AddressLine1 { get; set; }
+    public string? AddressLine2 { get; set; }
+    public string? CountryId { get; set; }
+    public string? CountryName { get; set; }
+    public string? StateId { get; set; }
+    public string? StateName { get; set; }
+    public string? DistrictId { get; set; }
+    public string? DistrictName { get; set; }
+    public string? CityId { get; set; }
+    public string? CityName { get; set; }
+    public string? PinCode { get; set; }
+    public string GstRegistrationStatus { get; set; } = "Registered";
+    public bool IsGstRegistered { get; set; } = true;
+    public string? Gstin { get; set; }
+    public string? Pan { get; set; }
+    public string? Cin { get; set; }
+    public string? StateCode { get; set; }
     public string? DefaultFinancialYearId { get; set; }
     public string? DefaultBranch { get; set; }
     public bool IsActive { get; set; } = true;
+    public string? Remarks { get; set; }
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+    public string? CreatedBy { get; set; }
+    public DateTime? UpdatedAtUtc { get; set; }
+    public string? UpdatedBy { get; set; }
+    public string RowVersion { get; set; } = Guid.NewGuid().ToString("N");
 
     public ICollection<Branch> Branches { get; set; } = new List<Branch>();
 }
@@ -23,7 +53,82 @@ public sealed class Branch
 
     public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
+    public string? ShortName { get; set; }
+    public string BranchType { get; set; } = "Branch Office";
+    public bool IsHeadOffice { get; set; }
+    public bool IsDefault { get; set; }
+    public string? Gstin { get; set; }
+    public string? Pan { get; set; }
+    public string? StateCode { get; set; }
+    public string? CityName { get; set; }
+    public string? StateName { get; set; }
+    public string? PinCode { get; set; }
+    public string? Remarks { get; set; }
     public bool IsActive { get; set; } = true;
+}
+
+public sealed class Country
+{
+    public string Id { get; set; } = string.Empty;
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public bool IsActive { get; set; } = true;
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+    public DateTime? UpdatedAtUtc { get; set; }
+}
+
+public sealed class State
+{
+    public string Id { get; set; } = string.Empty;
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string CountryId { get; set; } = string.Empty;
+    public string? GstStateCode { get; set; }
+    public bool IsActive { get; set; } = true;
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+    public DateTime? UpdatedAtUtc { get; set; }
+}
+
+public sealed class District
+{
+    public string Id { get; set; } = string.Empty;
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string CountryId { get; set; } = string.Empty;
+    public string StateId { get; set; } = string.Empty;
+    public bool IsActive { get; set; } = true;
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+    public DateTime? UpdatedAtUtc { get; set; }
+}
+
+public sealed class City
+{
+    public string Id { get; set; } = string.Empty;
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string CountryId { get; set; } = string.Empty;
+    public string StateId { get; set; } = string.Empty;
+    public string DistrictId { get; set; } = string.Empty;
+    public string? PinCode { get; set; }
+    public bool IsActive { get; set; } = true;
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+    public DateTime? UpdatedAtUtc { get; set; }
+}
+
+public sealed class Area
+{
+    public string Id { get; set; } = string.Empty;
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string CountryId { get; set; } = string.Empty;
+    public string StateId { get; set; } = string.Empty;
+    public string DistrictId { get; set; } = string.Empty;
+    public string CityId { get; set; } = string.Empty;
+    public string? PinCode { get; set; }
+    public string? Description { get; set; }
+    public bool IsActive { get; set; } = true;
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+    public DateTime? UpdatedAtUtc { get; set; }
 }
 
 public sealed class FinancialYear
