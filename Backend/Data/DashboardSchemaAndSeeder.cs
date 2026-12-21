@@ -14,10 +14,40 @@ public static class DashboardSchemaAndSeeder
             `Name` varchar(200) NOT NULL,
             `ShortName` varchar(120) NOT NULL,
             `Initials` varchar(8) NOT NULL,
+            `CompanyType` varchar(64) NOT NULL DEFAULT 'Private Limited',
+            `LogoDataUrl` longtext NULL,
+            `Location` varchar(200) NULL,
+            `ContactPerson` varchar(150) NULL,
+            `Mobile` varchar(32) NULL,
+            `AlternateMobile` varchar(32) NULL,
+            `Email` varchar(200) NULL,
+            `Website` varchar(250) NULL,
+            `AddressLine1` varchar(250) NULL,
+            `AddressLine2` varchar(250) NULL,
+            `CountryId` varchar(64) NULL,
+            `CountryName` varchar(120) NULL,
+            `StateId` varchar(64) NULL,
+            `StateName` varchar(120) NULL,
+            `DistrictId` varchar(64) NULL,
+            `DistrictName` varchar(120) NULL,
+            `CityId` varchar(64) NULL,
+            `CityName` varchar(120) NULL,
+            `PinCode` varchar(16) NULL,
+            `GstRegistrationStatus` varchar(32) NOT NULL DEFAULT 'Registered',
+            `IsGstRegistered` tinyint(1) NOT NULL DEFAULT 1,
+            `Gstin` varchar(20) NULL,
+            `Pan` varchar(16) NULL,
+            `Cin` varchar(32) NULL,
+            `StateCode` varchar(8) NULL,
             `DefaultFinancialYearId` varchar(32) NULL,
             `DefaultBranch` varchar(100) NULL,
             `IsActive` tinyint(1) NOT NULL DEFAULT 1,
+            `Remarks` varchar(500) NULL,
             `CreatedAtUtc` datetime(6) NOT NULL,
+            `CreatedBy` varchar(100) NULL,
+            `UpdatedAtUtc` datetime(6) NULL,
+            `UpdatedBy` varchar(100) NULL,
+            `RowVersion` varchar(64) NOT NULL DEFAULT '',
             PRIMARY KEY (`Id`),
             UNIQUE KEY `IX_companies_Code` (`Code`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -28,10 +58,95 @@ public static class DashboardSchemaAndSeeder
             `CompanyId` varchar(32) NOT NULL,
             `Code` varchar(32) NOT NULL,
             `Name` varchar(120) NOT NULL,
+            `ShortName` varchar(80) NULL,
+            `BranchType` varchar(32) NOT NULL DEFAULT 'Branch Office',
+            `IsHeadOffice` tinyint(1) NOT NULL DEFAULT 0,
+            `IsDefault` tinyint(1) NOT NULL DEFAULT 0,
+            `Gstin` varchar(20) NULL,
+            `Pan` varchar(16) NULL,
+            `StateCode` varchar(8) NULL,
+            `CityName` varchar(120) NULL,
+            `StateName` varchar(120) NULL,
+            `PinCode` varchar(16) NULL,
+            `Remarks` varchar(500) NULL,
             `IsActive` tinyint(1) NOT NULL DEFAULT 1,
             PRIMARY KEY (`Id`),
             UNIQUE KEY `IX_branches_CompanyId_Code` (`CompanyId`, `Code`),
             CONSTRAINT `FK_branches_companies_CompanyId` FOREIGN KEY (`CompanyId`) REFERENCES `companies` (`Id`) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS `countries` (
+            `Id` varchar(32) NOT NULL,
+            `Code` varchar(16) NOT NULL,
+            `Name` varchar(120) NOT NULL,
+            `IsActive` tinyint(1) NOT NULL DEFAULT 1,
+            `CreatedAtUtc` datetime(6) NOT NULL,
+            `UpdatedAtUtc` datetime(6) NULL,
+            PRIMARY KEY (`Id`),
+            UNIQUE KEY `IX_countries_Code` (`Code`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS `states` (
+            `Id` varchar(32) NOT NULL,
+            `Code` varchar(16) NOT NULL,
+            `Name` varchar(120) NOT NULL,
+            `CountryId` varchar(32) NOT NULL,
+            `GstStateCode` varchar(8) NULL,
+            `IsActive` tinyint(1) NOT NULL DEFAULT 1,
+            `CreatedAtUtc` datetime(6) NOT NULL,
+            `UpdatedAtUtc` datetime(6) NULL,
+            PRIMARY KEY (`Id`),
+            UNIQUE KEY `IX_states_CountryId_Code` (`CountryId`, `Code`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS `districts` (
+            `Id` varchar(32) NOT NULL,
+            `Code` varchar(16) NOT NULL,
+            `Name` varchar(120) NOT NULL,
+            `CountryId` varchar(32) NOT NULL,
+            `StateId` varchar(32) NOT NULL,
+            `IsActive` tinyint(1) NOT NULL DEFAULT 1,
+            `CreatedAtUtc` datetime(6) NOT NULL,
+            `UpdatedAtUtc` datetime(6) NULL,
+            PRIMARY KEY (`Id`),
+            UNIQUE KEY `IX_districts_StateId_Code` (`StateId`, `Code`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS `cities` (
+            `Id` varchar(32) NOT NULL,
+            `Code` varchar(16) NOT NULL,
+            `Name` varchar(120) NOT NULL,
+            `CountryId` varchar(32) NOT NULL,
+            `StateId` varchar(32) NOT NULL,
+            `DistrictId` varchar(32) NOT NULL,
+            `PinCode` varchar(16) NULL,
+            `IsActive` tinyint(1) NOT NULL DEFAULT 1,
+            `CreatedAtUtc` datetime(6) NOT NULL,
+            `UpdatedAtUtc` datetime(6) NULL,
+            PRIMARY KEY (`Id`),
+            UNIQUE KEY `IX_cities_Code` (`Code`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS `areas` (
+            `Id` varchar(32) NOT NULL,
+            `Code` varchar(24) NOT NULL,
+            `Name` varchar(120) NOT NULL,
+            `CountryId` varchar(32) NOT NULL,
+            `StateId` varchar(32) NOT NULL,
+            `DistrictId` varchar(32) NOT NULL,
+            `CityId` varchar(32) NOT NULL,
+            `PinCode` varchar(16) NULL,
+            `Description` varchar(300) NULL,
+            `IsActive` tinyint(1) NOT NULL DEFAULT 1,
+            `CreatedAtUtc` datetime(6) NOT NULL,
+            `UpdatedAtUtc` datetime(6) NULL,
+            PRIMARY KEY (`Id`),
+            UNIQUE KEY `IX_areas_Code` (`Code`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
         """,
         """
@@ -237,6 +352,55 @@ public static class DashboardSchemaAndSeeder
         """
     ];
 
+    private static readonly (string Name, string Definition)[] CompanyProfileColumns =
+    [
+        ("CompanyType", "varchar(64) NOT NULL DEFAULT 'Private Limited'"),
+        ("LogoDataUrl", "longtext NULL"),
+        ("Location", "varchar(200) NULL"),
+        ("ContactPerson", "varchar(150) NULL"),
+        ("Mobile", "varchar(32) NULL"),
+        ("AlternateMobile", "varchar(32) NULL"),
+        ("Email", "varchar(200) NULL"),
+        ("Website", "varchar(250) NULL"),
+        ("AddressLine1", "varchar(250) NULL"),
+        ("AddressLine2", "varchar(250) NULL"),
+        ("CountryId", "varchar(64) NULL"),
+        ("CountryName", "varchar(120) NULL"),
+        ("StateId", "varchar(64) NULL"),
+        ("StateName", "varchar(120) NULL"),
+        ("DistrictId", "varchar(64) NULL"),
+        ("DistrictName", "varchar(120) NULL"),
+        ("CityId", "varchar(64) NULL"),
+        ("CityName", "varchar(120) NULL"),
+        ("PinCode", "varchar(16) NULL"),
+        ("GstRegistrationStatus", "varchar(32) NOT NULL DEFAULT 'Registered'"),
+        ("IsGstRegistered", "tinyint(1) NOT NULL DEFAULT 1"),
+        ("Gstin", "varchar(20) NULL"),
+        ("Pan", "varchar(16) NULL"),
+        ("Cin", "varchar(32) NULL"),
+        ("StateCode", "varchar(8) NULL"),
+        ("Remarks", "varchar(500) NULL"),
+        ("CreatedBy", "varchar(100) NULL"),
+        ("UpdatedAtUtc", "datetime(6) NULL"),
+        ("UpdatedBy", "varchar(100) NULL"),
+        ("RowVersion", "varchar(64) NOT NULL DEFAULT ''")
+    ];
+
+    private static readonly (string Name, string Definition)[] BranchProfileColumns =
+    [
+        ("ShortName", "varchar(80) NULL"),
+        ("BranchType", "varchar(32) NOT NULL DEFAULT 'Branch Office'"),
+        ("IsHeadOffice", "tinyint(1) NOT NULL DEFAULT 0"),
+        ("IsDefault", "tinyint(1) NOT NULL DEFAULT 0"),
+        ("Gstin", "varchar(20) NULL"),
+        ("Pan", "varchar(16) NULL"),
+        ("StateCode", "varchar(8) NULL"),
+        ("CityName", "varchar(120) NULL"),
+        ("StateName", "varchar(120) NULL"),
+        ("PinCode", "varchar(16) NULL"),
+        ("Remarks", "varchar(500) NULL")
+    ];
+
     public static async Task EnsureSchemaAsync(AppDbContext db, ILogger logger, CancellationToken ct = default)
     {
         foreach (var sql in CreateTableStatements)
@@ -244,7 +408,174 @@ public static class DashboardSchemaAndSeeder
             await db.Database.ExecuteSqlRawAsync(sql, ct);
         }
 
+        await EnsureMissingColumnsAsync(db, "companies", CompanyProfileColumns, logger, ct);
+        await EnsureMissingColumnsAsync(db, "branches", BranchProfileColumns, logger, ct);
+        await BackfillSeedCompanyProfilesAsync(db, logger, ct);
+        await SeedLocationsIfEmptyAsync(db, logger, ct);
+
         logger.LogInformation("Dashboard & ERP schema tables verified.");
+    }
+
+    private static async Task EnsureMissingColumnsAsync(
+        AppDbContext db,
+        string tableName,
+        (string Name, string Definition)[] columns,
+        ILogger logger,
+        CancellationToken ct)
+    {
+        var conn = db.Database.GetDbConnection();
+        var shouldClose = conn.State != System.Data.ConnectionState.Open;
+        if (shouldClose) await conn.OpenAsync(ct);
+
+        try
+        {
+            var existingColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            using (var cmd = conn.CreateCommand())
+            {
+                cmd.CommandText =
+                    $"SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS " +
+                    $"WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '{tableName}';";
+                using var reader = await cmd.ExecuteReaderAsync(ct);
+                while (await reader.ReadAsync(ct))
+                {
+                    existingColumns.Add(reader.GetString(0));
+                }
+            }
+
+            foreach (var (colName, definition) in columns)
+            {
+                if (existingColumns.Contains(colName)) continue;
+                using var alterCmd = conn.CreateCommand();
+                alterCmd.CommandText = $"ALTER TABLE `{tableName}` ADD COLUMN `{colName}` {definition};";
+                await alterCmd.ExecuteNonQueryAsync(ct);
+                logger.LogInformation("Added missing column '{Table}.{Column}'.", tableName, colName);
+            }
+        }
+        finally
+        {
+            if (shouldClose) await conn.CloseAsync();
+        }
+    }
+
+    private static async Task SeedLocationsIfEmptyAsync(
+        AppDbContext db,
+        ILogger logger,
+        CancellationToken ct)
+    {
+        if (await db.Countries.AnyAsync(ct))
+        {
+            return;
+        }
+
+        var seededAt = new DateTime(2026, 4, 1, 9, 0, 0, DateTimeKind.Utc);
+        db.Countries.AddRange(
+            new Country { Id = "CTR-IN", Code = "IN", Name = "India", IsActive = true, CreatedAtUtc = seededAt },
+            new Country { Id = "CTR-US", Code = "US", Name = "United States", IsActive = true, CreatedAtUtc = seededAt },
+            new Country { Id = "CTR-UK", Code = "UK", Name = "United Kingdom", IsActive = true, CreatedAtUtc = seededAt },
+            new Country { Id = "CTR-AE", Code = "AE", Name = "United Arab Emirates", IsActive = true, CreatedAtUtc = seededAt }
+        );
+
+        db.States.AddRange(
+            new State { Id = "ST-AP", Code = "AP", Name = "Andhra Pradesh", CountryId = "CTR-IN", GstStateCode = "37", IsActive = true, CreatedAtUtc = seededAt },
+            new State { Id = "ST-TS", Code = "TS", Name = "Telangana", CountryId = "CTR-IN", GstStateCode = "36", IsActive = true, CreatedAtUtc = seededAt },
+            new State { Id = "ST-TN", Code = "TN", Name = "Tamil Nadu", CountryId = "CTR-IN", GstStateCode = "33", IsActive = true, CreatedAtUtc = seededAt },
+            new State { Id = "ST-KA", Code = "KA", Name = "Karnataka", CountryId = "CTR-IN", GstStateCode = "29", IsActive = true, CreatedAtUtc = seededAt },
+            new State { Id = "ST-MH", Code = "MH", Name = "Maharashtra", CountryId = "CTR-IN", GstStateCode = "27", IsActive = true, CreatedAtUtc = seededAt },
+            new State { Id = "ST-KL", Code = "KL", Name = "Kerala", CountryId = "CTR-IN", GstStateCode = "32", IsActive = true, CreatedAtUtc = seededAt },
+            new State { Id = "ST-OD", Code = "OD", Name = "Odisha", CountryId = "CTR-IN", GstStateCode = "21", IsActive = true, CreatedAtUtc = seededAt }
+        );
+
+        db.Districts.AddRange(
+            new District { Id = "DST-WG", Code = "WG", Name = "West Godavari", CountryId = "CTR-IN", StateId = "ST-AP", IsActive = true, CreatedAtUtc = seededAt },
+            new District { Id = "DST-ELR", Code = "ELR", Name = "Eluru", CountryId = "CTR-IN", StateId = "ST-AP", IsActive = true, CreatedAtUtc = seededAt },
+            new District { Id = "DST-NTR", Code = "NTR", Name = "NTR (Vijayawada)", CountryId = "CTR-IN", StateId = "ST-AP", IsActive = true, CreatedAtUtc = seededAt },
+            new District { Id = "DST-GNT", Code = "GNT", Name = "Guntur", CountryId = "CTR-IN", StateId = "ST-AP", IsActive = true, CreatedAtUtc = seededAt },
+            new District { Id = "DST-EG", Code = "EG", Name = "East Godavari", CountryId = "CTR-IN", StateId = "ST-AP", IsActive = true, CreatedAtUtc = seededAt },
+            new District { Id = "DST-VSP", Code = "VSP", Name = "Visakhapatnam", CountryId = "CTR-IN", StateId = "ST-AP", IsActive = true, CreatedAtUtc = seededAt },
+            new District { Id = "DST-HYD", Code = "HYD", Name = "Hyderabad", CountryId = "CTR-IN", StateId = "ST-TS", IsActive = true, CreatedAtUtc = seededAt },
+            new District { Id = "DST-CHN", Code = "CHN", Name = "Chennai", CountryId = "CTR-IN", StateId = "ST-TN", IsActive = true, CreatedAtUtc = seededAt },
+            new District { Id = "DST-BLR", Code = "BLR", Name = "Bengaluru Urban", CountryId = "CTR-IN", StateId = "ST-KA", IsActive = true, CreatedAtUtc = seededAt }
+        );
+
+        db.Cities.AddRange(
+            new City { Id = "CTY-BHM", Code = "BHM", Name = "Bhimavaram", CountryId = "CTR-IN", StateId = "ST-AP", DistrictId = "DST-WG", PinCode = "534201", IsActive = true, CreatedAtUtc = seededAt },
+            new City { Id = "CTY-ELR", Code = "ELR", Name = "Eluru", CountryId = "CTR-IN", StateId = "ST-AP", DistrictId = "DST-ELR", PinCode = "534001", IsActive = true, CreatedAtUtc = seededAt },
+            new City { Id = "CTY-VJA", Code = "VJA", Name = "Vijayawada", CountryId = "CTR-IN", StateId = "ST-AP", DistrictId = "DST-NTR", PinCode = "520001", IsActive = true, CreatedAtUtc = seededAt },
+            new City { Id = "CTY-GNT", Code = "GNT", Name = "Guntur", CountryId = "CTR-IN", StateId = "ST-AP", DistrictId = "DST-GNT", PinCode = "522001", IsActive = true, CreatedAtUtc = seededAt },
+            new City { Id = "CTY-RJY", Code = "RJY", Name = "Rajahmundry", CountryId = "CTR-IN", StateId = "ST-AP", DistrictId = "DST-EG", PinCode = "533101", IsActive = true, CreatedAtUtc = seededAt },
+            new City { Id = "CTY-VSP", Code = "VSP", Name = "Visakhapatnam", CountryId = "CTR-IN", StateId = "ST-AP", DistrictId = "DST-VSP", PinCode = "530001", IsActive = true, CreatedAtUtc = seededAt },
+            new City { Id = "CTY-HYD", Code = "HYD", Name = "Hyderabad", CountryId = "CTR-IN", StateId = "ST-TS", DistrictId = "DST-HYD", PinCode = "500001", IsActive = true, CreatedAtUtc = seededAt },
+            new City { Id = "CTY-CHN", Code = "CHN", Name = "Chennai", CountryId = "CTR-IN", StateId = "ST-TN", DistrictId = "DST-CHN", PinCode = "600001", IsActive = true, CreatedAtUtc = seededAt },
+            new City { Id = "CTY-BLR", Code = "BLR", Name = "Bengaluru", CountryId = "CTR-IN", StateId = "ST-KA", DistrictId = "DST-BLR", PinCode = "560001", IsActive = true, CreatedAtUtc = seededAt }
+        );
+
+        db.Areas.AddRange(
+            new Area { Id = "ARE-01", Code = "AR-BHM-01", Name = "Juvvalapalem Road", CountryId = "CTR-IN", StateId = "ST-AP", DistrictId = "DST-WG", CityId = "CTY-BHM", PinCode = "534202", Description = "Commercial retail hub in Bhimavaram", IsActive = true, CreatedAtUtc = seededAt },
+            new Area { Id = "ARE-02", Code = "AR-BHM-02", Name = "PP Road", CountryId = "CTR-IN", StateId = "ST-AP", DistrictId = "DST-WG", CityId = "CTY-BHM", PinCode = "534201", Description = "Main market & jewellery stretch", IsActive = true, CreatedAtUtc = seededAt },
+            new Area { Id = "ARE-03", Code = "AR-VJA-01", Name = "Benz Circle", CountryId = "CTR-IN", StateId = "ST-AP", DistrictId = "DST-NTR", CityId = "CTY-VJA", PinCode = "520010", Description = "Central Vijayawada commercial corridor", IsActive = true, CreatedAtUtc = seededAt },
+            new Area { Id = "ARE-04", Code = "AR-GNT-01", Name = "Brodipet", CountryId = "CTR-IN", StateId = "ST-AP", DistrictId = "DST-GNT", CityId = "CTY-GNT", PinCode = "522002", Description = "Guntur business & media zone", IsActive = true, CreatedAtUtc = seededAt },
+            new Area { Id = "ARE-05", Code = "AR-HYD-01", Name = "Somajiguda", CountryId = "CTR-IN", StateId = "ST-TS", DistrictId = "DST-HYD", CityId = "CTY-HYD", PinCode = "500082", Description = "Press & media headquarters district", IsActive = true, CreatedAtUtc = seededAt },
+            new Area { Id = "ARE-06", Code = "AR-VSP-01", Name = "Dwaraka Nagar", CountryId = "CTR-IN", StateId = "ST-AP", DistrictId = "DST-VSP", CityId = "CTY-VSP", PinCode = "530016", Description = "Visakhapatnam central commercial area", IsActive = true, CreatedAtUtc = seededAt }
+        );
+
+        await db.SaveChangesAsync(ct);
+        logger.LogInformation("Seeded location master data (countries, states, districts, cities, areas).");
+    }
+
+    private static async Task BackfillSeedCompanyProfilesAsync(
+        AppDbContext db,
+        ILogger logger,
+        CancellationToken ct)
+    {
+        var seedProfiles = new Dictionary<string, (
+            string CompanyType, string Location, string City, string State,
+            string Gstin, string Pan, string StateCode)>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["KCPL"] = ("Private Limited", "Vijayawada, Andhra Pradesh", "Vijayawada", "Andhra Pradesh", "37AABCK1234F1Z5", "AABCK1234F", "37"),
+            ["NPMP"] = ("Private Limited", "Hyderabad, Telangana", "Hyderabad", "Telangana", "36AABCN5678G1Z2", "AABCN5678G", "36"),
+            ["CAPA"] = ("Partnership", "Visakhapatnam, Andhra Pradesh", "Visakhapatnam", "Andhra Pradesh", "37AABCC9012H1Z8", "AABCC9012H", "37"),
+            ["DSMA"] = ("LLP", "Guntur, Andhra Pradesh", "Guntur", "Andhra Pradesh", "37AABCD3456J1Z4", "AABCD3456J", "37")
+        };
+
+        var companies = await db.Companies.ToListAsync(ct);
+        var updated = false;
+
+        foreach (var company in companies)
+        {
+            if (string.IsNullOrWhiteSpace(company.RowVersion))
+            {
+                company.RowVersion = Guid.NewGuid().ToString("N");
+                updated = true;
+            }
+
+            if (seedProfiles.TryGetValue(company.Id, out var profile))
+            {
+                if (string.IsNullOrWhiteSpace(company.Location))
+                {
+                    company.Location = profile.Location;
+                    company.CityName = profile.City;
+                    company.StateName = profile.State;
+                    company.CountryName = "India";
+                    company.CompanyType = profile.CompanyType;
+                    updated = true;
+                }
+                if (string.IsNullOrWhiteSpace(company.Gstin))
+                {
+                    company.Gstin = profile.Gstin;
+                    company.Pan = profile.Pan;
+                    company.StateCode = profile.StateCode;
+                    company.GstRegistrationStatus = "Registered";
+                    company.IsGstRegistered = true;
+                    updated = true;
+                }
+            }
+        }
+
+        if (updated)
+        {
+            await db.SaveChangesAsync(ct);
+            logger.LogInformation("Backfilled company profile metadata for existing records.");
+        }
     }
 
     public static async Task SeedSampleDataIfEmptyAsync(
@@ -259,10 +590,10 @@ public static class DashboardSchemaAndSeeder
 
         var companies = new[]
         {
-            new Company { Id = "KCPL", Code = "KCPL-01", Name = "Kalyani Communications Private Limited", ShortName = "Kalyani Communications", Initials = "KC", DefaultFinancialYearId = "2026-2027", DefaultBranch = "BHIMAVARAM" },
-            new Company { Id = "NPMP", Code = "NPMP-02", Name = "Navodaya Print & Media House Pvt. Ltd.", ShortName = "Navodaya Media", Initials = "NM", DefaultFinancialYearId = "2026-2027", DefaultBranch = "HYDERABAD" },
-            new Company { Id = "CAPA", Code = "CAPA-03", Name = "Coastal Andhra Press & Advertising Co.", ShortName = "Coastal Press", Initials = "CP", DefaultFinancialYearId = "2026-2027", DefaultBranch = "VISAKHAPATNAM" },
-            new Company { Id = "DSMA", Code = "DSMA-04", Name = "Deccan Chronicle Ad & Syndicate LLP", ShortName = "Deccan Syndicate", Initials = "DS", DefaultFinancialYearId = "2026-2027", DefaultBranch = "GUNTUR" }
+            new Company { Id = "KCPL", Code = "KCPL-01", Name = "Kalyani Communications Private Limited", ShortName = "Kalyani Communications", Initials = "KC", CompanyType = "Private Limited", Location = "Vijayawada, Andhra Pradesh", CityName = "Vijayawada", StateName = "Andhra Pradesh", CountryName = "India", GstRegistrationStatus = "Registered", IsGstRegistered = true, Gstin = "37AABCK1234F1Z5", Pan = "AABCK1234F", StateCode = "37", DefaultFinancialYearId = "2026-2027", DefaultBranch = "BHIMAVARAM", CreatedBy = "system", RowVersion = Guid.NewGuid().ToString("N") },
+            new Company { Id = "NPMP", Code = "NPMP-02", Name = "Navodaya Print & Media House Pvt. Ltd.", ShortName = "Navodaya Media", Initials = "NM", CompanyType = "Private Limited", Location = "Hyderabad, Telangana", CityName = "Hyderabad", StateName = "Telangana", CountryName = "India", GstRegistrationStatus = "Registered", IsGstRegistered = true, Gstin = "36AABCN5678G1Z2", Pan = "AABCN5678G", StateCode = "36", DefaultFinancialYearId = "2026-2027", DefaultBranch = "HYDERABAD", CreatedBy = "system", RowVersion = Guid.NewGuid().ToString("N") },
+            new Company { Id = "CAPA", Code = "CAPA-03", Name = "Coastal Andhra Press & Advertising Co.", ShortName = "Coastal Press", Initials = "CP", CompanyType = "Partnership", Location = "Visakhapatnam, Andhra Pradesh", CityName = "Visakhapatnam", StateName = "Andhra Pradesh", CountryName = "India", GstRegistrationStatus = "Registered", IsGstRegistered = true, Gstin = "37AABCC9012H1Z8", Pan = "AABCC9012H", StateCode = "37", DefaultFinancialYearId = "2026-2027", DefaultBranch = "VISAKHAPATNAM", CreatedBy = "system", RowVersion = Guid.NewGuid().ToString("N") },
+            new Company { Id = "DSMA", Code = "DSMA-04", Name = "Deccan Chronicle Ad & Syndicate LLP", ShortName = "Deccan Syndicate", Initials = "DS", CompanyType = "LLP", Location = "Guntur, Andhra Pradesh", CityName = "Guntur", StateName = "Andhra Pradesh", CountryName = "India", GstRegistrationStatus = "Registered", IsGstRegistered = true, Gstin = "37AABCD3456J1Z4", Pan = "AABCD3456J", StateCode = "37", DefaultFinancialYearId = "2026-2027", DefaultBranch = "GUNTUR", CreatedBy = "system", RowVersion = Guid.NewGuid().ToString("N") }
         };
         db.Companies.AddRange(companies);
 

@@ -22,6 +22,11 @@ public sealed class AppDbContext : DbContext
     public DbSet<Company> Companies => Set<Company>();
     public DbSet<Branch> Branches => Set<Branch>();
     public DbSet<FinancialYear> FinancialYears => Set<FinancialYear>();
+    public DbSet<Country> Countries => Set<Country>();
+    public DbSet<State> States => Set<State>();
+    public DbSet<District> Districts => Set<District>();
+    public DbSet<City> Cities => Set<City>();
+    public DbSet<Area> Areas => Set<Area>();
     public DbSet<ClientAccount> Clients => Set<ClientAccount>();
     public DbSet<ReleaseOrder> ReleaseOrders => Set<ReleaseOrder>();
     public DbSet<ReleaseOrderEntry> ReleaseOrderEntries => Set<ReleaseOrderEntry>();
@@ -187,9 +192,39 @@ public sealed class AppDbContext : DbContext
             entity.Property(x => x.Name).HasMaxLength(200).IsRequired();
             entity.Property(x => x.ShortName).HasMaxLength(120).IsRequired();
             entity.Property(x => x.Initials).HasMaxLength(8).IsRequired();
+            entity.Property(x => x.CompanyType).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.LogoDataUrl).HasColumnType("longtext");
+            entity.Property(x => x.Location).HasMaxLength(200);
+            entity.Property(x => x.ContactPerson).HasMaxLength(150);
+            entity.Property(x => x.Mobile).HasMaxLength(32);
+            entity.Property(x => x.AlternateMobile).HasMaxLength(32);
+            entity.Property(x => x.Email).HasMaxLength(200);
+            entity.Property(x => x.Website).HasMaxLength(250);
+            entity.Property(x => x.AddressLine1).HasMaxLength(250);
+            entity.Property(x => x.AddressLine2).HasMaxLength(250);
+            entity.Property(x => x.CountryId).HasMaxLength(64);
+            entity.Property(x => x.CountryName).HasMaxLength(120);
+            entity.Property(x => x.StateId).HasMaxLength(64);
+            entity.Property(x => x.StateName).HasMaxLength(120);
+            entity.Property(x => x.DistrictId).HasMaxLength(64);
+            entity.Property(x => x.DistrictName).HasMaxLength(120);
+            entity.Property(x => x.CityId).HasMaxLength(64);
+            entity.Property(x => x.CityName).HasMaxLength(120);
+            entity.Property(x => x.PinCode).HasMaxLength(16);
+            entity.Property(x => x.GstRegistrationStatus).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.IsGstRegistered);
+            entity.Property(x => x.Gstin).HasMaxLength(20);
+            entity.Property(x => x.Pan).HasMaxLength(16);
+            entity.Property(x => x.Cin).HasMaxLength(32);
+            entity.Property(x => x.StateCode).HasMaxLength(8);
             entity.Property(x => x.DefaultFinancialYearId).HasMaxLength(32);
             entity.Property(x => x.DefaultBranch).HasMaxLength(100);
+            entity.Property(x => x.Remarks).HasMaxLength(500);
             entity.Property(x => x.CreatedAtUtc).HasColumnType("datetime(6)");
+            entity.Property(x => x.CreatedBy).HasMaxLength(100);
+            entity.Property(x => x.UpdatedAtUtc).HasColumnType("datetime(6)");
+            entity.Property(x => x.UpdatedBy).HasMaxLength(100);
+            entity.Property(x => x.RowVersion).HasMaxLength(64).IsConcurrencyToken();
             entity.HasIndex(x => x.Code).IsUnique();
         });
 
@@ -201,11 +236,94 @@ public sealed class AppDbContext : DbContext
             entity.Property(x => x.CompanyId).HasMaxLength(32).IsRequired();
             entity.Property(x => x.Code).HasMaxLength(32).IsRequired();
             entity.Property(x => x.Name).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.ShortName).HasMaxLength(80);
+            entity.Property(x => x.BranchType).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Gstin).HasMaxLength(20);
+            entity.Property(x => x.Pan).HasMaxLength(16);
+            entity.Property(x => x.StateCode).HasMaxLength(8);
+            entity.Property(x => x.CityName).HasMaxLength(120);
+            entity.Property(x => x.StateName).HasMaxLength(120);
+            entity.Property(x => x.PinCode).HasMaxLength(16);
+            entity.Property(x => x.Remarks).HasMaxLength(500);
             entity.HasIndex(x => new { x.CompanyId, x.Code }).IsUnique();
             entity.HasOne(x => x.Company)
                 .WithMany(c => c.Branches)
                 .HasForeignKey(x => x.CompanyId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Country>(entity =>
+        {
+            entity.ToTable("countries");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasMaxLength(32);
+            entity.Property(x => x.Code).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.Name).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.CreatedAtUtc).HasColumnType("datetime(6)");
+            entity.Property(x => x.UpdatedAtUtc).HasColumnType("datetime(6)");
+            entity.HasIndex(x => x.Code).IsUnique();
+        });
+
+        modelBuilder.Entity<State>(entity =>
+        {
+            entity.ToTable("states");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasMaxLength(32);
+            entity.Property(x => x.Code).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.Name).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.CountryId).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.GstStateCode).HasMaxLength(8);
+            entity.Property(x => x.CreatedAtUtc).HasColumnType("datetime(6)");
+            entity.Property(x => x.UpdatedAtUtc).HasColumnType("datetime(6)");
+            entity.HasIndex(x => new { x.CountryId, x.Code }).IsUnique();
+        });
+
+        modelBuilder.Entity<District>(entity =>
+        {
+            entity.ToTable("districts");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasMaxLength(32);
+            entity.Property(x => x.Code).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.Name).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.CountryId).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.StateId).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.CreatedAtUtc).HasColumnType("datetime(6)");
+            entity.Property(x => x.UpdatedAtUtc).HasColumnType("datetime(6)");
+            entity.HasIndex(x => new { x.StateId, x.Code }).IsUnique();
+        });
+
+        modelBuilder.Entity<City>(entity =>
+        {
+            entity.ToTable("cities");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasMaxLength(32);
+            entity.Property(x => x.Code).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.Name).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.CountryId).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.StateId).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.DistrictId).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.PinCode).HasMaxLength(16);
+            entity.Property(x => x.CreatedAtUtc).HasColumnType("datetime(6)");
+            entity.Property(x => x.UpdatedAtUtc).HasColumnType("datetime(6)");
+            entity.HasIndex(x => x.Code).IsUnique();
+        });
+
+        modelBuilder.Entity<Area>(entity =>
+        {
+            entity.ToTable("areas");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasMaxLength(32);
+            entity.Property(x => x.Code).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.Name).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.CountryId).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.StateId).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.DistrictId).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.CityId).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.PinCode).HasMaxLength(16);
+            entity.Property(x => x.Description).HasMaxLength(300);
+            entity.Property(x => x.CreatedAtUtc).HasColumnType("datetime(6)");
+            entity.Property(x => x.UpdatedAtUtc).HasColumnType("datetime(6)");
+            entity.HasIndex(x => x.Code).IsUnique();
         });
 
         modelBuilder.Entity<FinancialYear>(entity =>
