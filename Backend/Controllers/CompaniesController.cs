@@ -141,22 +141,6 @@ public sealed class CompaniesController : ControllerBase
         return Ok(result);
     }
 
-    /// <summary>Returns branches belonging to the specified company.</summary>
-    [HttpGet("{id}/branches")]
-    [ProducesResponseType(typeof(IReadOnlyList<BranchSummaryDto>), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<IReadOnlyList<BranchSummaryDto>>> GetCompanyBranches(
-        string id,
-        [FromQuery] bool activeOnly = false,
-        CancellationToken ct = default)
-    {
-        var userId = RequireCurrentUserId();
-        var branches = await _companyService.GetCompanyBranchesAsync(userId, id, activeOnly, ct);
-        return Ok(branches);
-    }
-
     private string RequireCurrentUserId()
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue(JwtRegisteredClaimNames.Sub);

@@ -392,13 +392,36 @@ public static class DashboardSchemaAndSeeder
         ("BranchType", "varchar(32) NOT NULL DEFAULT 'Branch Office'"),
         ("IsHeadOffice", "tinyint(1) NOT NULL DEFAULT 0"),
         ("IsDefault", "tinyint(1) NOT NULL DEFAULT 0"),
+        ("ManagerName", "varchar(150) NULL"),
+        ("ContactPerson", "varchar(150) NULL"),
+        ("Mobile", "varchar(32) NULL"),
+        ("AlternateMobile", "varchar(32) NULL"),
+        ("Email", "varchar(200) NULL"),
+        ("Landline", "varchar(32) NULL"),
+        ("AddressLine1", "varchar(250) NULL"),
+        ("AddressLine2", "varchar(250) NULL"),
+        ("CountryId", "varchar(64) NULL"),
+        ("CountryName", "varchar(120) NULL"),
+        ("StateId", "varchar(64) NULL"),
+        ("StateName", "varchar(120) NULL"),
+        ("DistrictId", "varchar(64) NULL"),
+        ("DistrictName", "varchar(120) NULL"),
+        ("CityId", "varchar(64) NULL"),
+        ("CityName", "varchar(120) NULL"),
+        ("PinCode", "varchar(16) NULL"),
+        ("Location", "varchar(200) NULL"),
+        ("GstRegistrationStatus", "varchar(32) NOT NULL DEFAULT 'Unregistered'"),
         ("Gstin", "varchar(20) NULL"),
         ("Pan", "varchar(16) NULL"),
         ("StateCode", "varchar(8) NULL"),
-        ("CityName", "varchar(120) NULL"),
-        ("StateName", "varchar(120) NULL"),
-        ("PinCode", "varchar(16) NULL"),
-        ("Remarks", "varchar(500) NULL")
+        ("OpeningDate", "date NULL"),
+        ("Remarks", "varchar(500) NULL"),
+        ("LegacyBranchKey", "varchar(100) NULL"),
+        ("CreatedAtUtc", "datetime(6) NOT NULL DEFAULT '2026-04-01 09:00:00'"),
+        ("CreatedBy", "varchar(100) NULL"),
+        ("UpdatedAtUtc", "datetime(6) NULL"),
+        ("UpdatedBy", "varchar(100) NULL"),
+        ("RowVersion", "varchar(64) NOT NULL DEFAULT ''")
     ];
 
     public static async Task EnsureSchemaAsync(AppDbContext db, ILogger logger, CancellationToken ct = default)
@@ -412,6 +435,7 @@ public static class DashboardSchemaAndSeeder
         await EnsureMissingColumnsAsync(db, "branches", BranchProfileColumns, logger, ct);
         await BackfillSeedCompanyProfilesAsync(db, logger, ct);
         await SeedLocationsIfEmptyAsync(db, logger, ct);
+        await BackfillSeedBranchProfilesAsync(db, logger, ct);
 
         logger.LogInformation("Dashboard & ERP schema tables verified.");
     }
@@ -520,6 +544,99 @@ public static class DashboardSchemaAndSeeder
 
         await db.SaveChangesAsync(ct);
         logger.LogInformation("Seeded location master data (countries, states, districts, cities, areas).");
+    }
+
+    private static async Task BackfillSeedBranchProfilesAsync(
+        AppDbContext db,
+        ILogger logger,
+        CancellationToken ct)
+    {
+        var locationPresets = new Dictionary<string, (
+            string CountryId, string Country, string StateId, string State, string StateCode,
+            string DistrictId, string District, string CityId, string City, string PinCode, string Location)>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["BHIMAVARAM"] = ("CTR-IN", "India", "ST-AP", "Andhra Pradesh", "37", "DST-WG", "West Godavari", "CTY-BHM", "Bhimavaram", "534201", "Bhimavaram, Andhra Pradesh"),
+            ["VIJAYAWADA"] = ("CTR-IN", "India", "ST-AP", "Andhra Pradesh", "37", "DST-NTR", "NTR (Vijayawada)", "CTY-VJA", "Vijayawada", "520001", "Vijayawada, Andhra Pradesh"),
+            ["HYDERABAD"] = ("CTR-IN", "India", "ST-TS", "Telangana", "36", "DST-HYD", "Hyderabad", "CTY-HYD", "Hyderabad", "500001", "Hyderabad, Telangana"),
+            ["GUNTUR"] = ("CTR-IN", "India", "ST-AP", "Andhra Pradesh", "37", "DST-GNT", "Guntur", "CTY-GNT", "Guntur", "522001", "Guntur, Andhra Pradesh"),
+            ["VISAKHAPATNAM"] = ("CTR-IN", "India", "ST-AP", "Andhra Pradesh", "37", "DST-VSP", "Visakhapatnam", "CTY-VSP", "Visakhapatnam", "530001", "Visakhapatnam, Andhra Pradesh"),
+            ["ELURU"] = ("CTR-IN", "India", "ST-AP", "Andhra Pradesh", "37", "DST-ELR", "Eluru", "CTY-ELR", "Eluru", "534001", "Eluru, Andhra Pradesh")
+        };
+
+        var companies = await db.Companies.AsNoTracking().ToDictionaryAsync(c => c.Id, ct);
+        var branches = await db.Branches.ToListAsync(ct);
+        var updated = false;
+
+        foreach (var b in branches)
+        {
+            if (string.IsNullOrWhiteSpace(b.RowVersion))
+            {
+                b.RowVersion = Guid.NewGuid().ToString("N");
+                updated = true;
+            }
+
+            if (string.IsNullOrWhiteSpace(b.LegacyBranchKey))
+            {
+                b.LegacyBranchKey = b.Name;
+                updated = true;
+            }
+
+            if (locationPresets.TryGetValue(b.Name, out var preset) && string.IsNullOrWhiteSpace(b.Location))
+            {
+                b.CountryId = preset.CountryId;
+                b.CountryName = preset.Country;
+                b.StateId = preset.StateId;
+                b.StateName = preset.State;
+                b.StateCode = preset.StateCode;
+                b.DistrictId = preset.DistrictId;
+                b.DistrictName = preset.District;
+                b.CityId = preset.CityId;
+                b.CityName = preset.City;
+                b.PinCode = preset.PinCode;
+                b.Location = preset.Location;
+                updated = true;
+            }
+
+            if (companies.TryGetValue(b.CompanyId, out var comp))
+            {
+                var isDefault = string.Equals(comp.DefaultBranch, b.Name, StringComparison.OrdinalIgnoreCase);
+                if (isDefault && !b.IsHeadOffice && !b.IsDefault)
+                {
+                    b.BranchType = "Head Office";
+                    b.IsHeadOffice = true;
+                    b.IsDefault = true;
+                    if (string.IsNullOrWhiteSpace(b.ShortName)) b.ShortName = $"{b.CityName ?? b.Name} HO";
+                    updated = true;
+                }
+                else if (string.Equals(b.Name, "VIJAYAWADA", StringComparison.OrdinalIgnoreCase) && b.BranchType == "Branch Office")
+                {
+                    b.BranchType = "Regional Office";
+                    updated = true;
+                }
+                else if (string.Equals(b.Name, "HYDERABAD", StringComparison.OrdinalIgnoreCase) && b.BranchType == "Branch Office" && b.CompanyId == "KCPL")
+                {
+                    b.BranchType = "Regional Office";
+                    updated = true;
+                }
+
+                if (b.GstRegistrationStatus == "Unregistered" &&
+                    comp.IsGstRegistered &&
+                    !string.IsNullOrWhiteSpace(comp.Gstin) &&
+                    string.Equals(b.StateCode, comp.StateCode, StringComparison.OrdinalIgnoreCase))
+                {
+                    b.GstRegistrationStatus = "Same as Company";
+                    b.Gstin = comp.Gstin;
+                    b.Pan = comp.Pan;
+                    updated = true;
+                }
+            }
+        }
+
+        if (updated)
+        {
+            await db.SaveChangesAsync(ct);
+            logger.LogInformation("Backfilled branch profile metadata for existing records.");
+        }
     }
 
     private static async Task BackfillSeedCompanyProfilesAsync(
