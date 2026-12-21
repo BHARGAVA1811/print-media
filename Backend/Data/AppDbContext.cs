@@ -34,6 +34,19 @@ public sealed class AppDbContext : DbContext
     public DbSet<LeaveApplication> LeaveApplications => Set<LeaveApplication>();
     public DbSet<OptionalHolidayApplication> OptionalHolidayApplications => Set<OptionalHolidayApplication>();
 
+    // Print Media Order Forms & Billing Masters entities
+    public DbSet<PublisherAccount> Publishers => Set<PublisherAccount>();
+    public DbSet<PublicationMaster> Publications => Set<PublicationMaster>();
+    public DbSet<ExecutiveMaster> Executives => Set<ExecutiveMaster>();
+    public DbSet<EditionMaster> Editions => Set<EditionMaster>();
+    public DbSet<PositionMaster> Positions => Set<PositionMaster>();
+    public DbSet<LanguageMaster> Languages => Set<LanguageMaster>();
+    public DbSet<OrderForm> OrderForms => Set<OrderForm>();
+    public DbSet<OrderFormEntry> OrderFormEntries => Set<OrderFormEntry>();
+    public DbSet<OrderNumberCounter> OrderNumberCounters => Set<OrderNumberCounter>();
+    public DbSet<RoNumberCounter> RoNumberCounters => Set<RoNumberCounter>();
+    public DbSet<OrderReleaseLink> OrderReleaseLinks => Set<OrderReleaseLink>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -174,6 +187,7 @@ public sealed class AppDbContext : DbContext
         });
 
         ConfigureErpDashboardEntities(modelBuilder);
+        ConfigurePrintMediaOrderEntities(modelBuilder);
     }
 
     private static void ConfigureErpDashboardEntities(ModelBuilder modelBuilder)
@@ -257,6 +271,30 @@ public sealed class AppDbContext : DbContext
             entity.Property(x => x.LifecycleStatus).HasMaxLength(32).IsRequired();
             entity.Property(x => x.Status).HasMaxLength(32).IsRequired();
             entity.Property(x => x.CreatedAtUtc).HasColumnType("datetime(6)");
+            entity.Property(x => x.SourceType).HasMaxLength(20);
+            entity.Property(x => x.SourceOrderId).HasMaxLength(64);
+            entity.Property(x => x.SourceOrderNumber).HasMaxLength(64);
+            entity.Property(x => x.PublicationId).HasMaxLength(64);
+            entity.Property(x => x.ProgrammeId).HasMaxLength(64);
+            entity.Property(x => x.ProgrammeName).HasMaxLength(200);
+            entity.Property(x => x.Product).HasMaxLength(150);
+            entity.Property(x => x.KeyNumber).HasMaxLength(100);
+            entity.Property(x => x.ExecutiveId).HasMaxLength(64);
+            entity.Property(x => x.ExecutiveName).HasMaxLength(150);
+            entity.Property(x => x.SupplierName).HasMaxLength(200);
+            entity.Property(x => x.Caption).HasMaxLength(300);
+            entity.Property(x => x.Scheme).HasMaxLength(150);
+            entity.Property(x => x.Request).HasMaxLength(200);
+            entity.Property(x => x.SpecialInstructions).HasMaxLength(1000);
+            entity.Property(x => x.RoDoneBy).HasMaxLength(100);
+            entity.Property(x => x.TotalSupplierValue).HasPrecision(18, 2);
+            entity.Property(x => x.EstimatedMargin).HasPrecision(18, 2);
+            entity.Property(x => x.IssuedAtUtc).HasColumnType("datetime(6)");
+            entity.Property(x => x.UpdatedAtUtc).HasColumnType("datetime(6)");
+            entity.Property(x => x.CancelledAtUtc).HasColumnType("datetime(6)");
+            entity.Property(x => x.CancellationReason).HasMaxLength(500);
+            entity.Property(x => x.EditReason).HasMaxLength(500);
+            entity.Property(x => x.RowVersion).HasMaxLength(64);
             entity.HasIndex(x => new { x.CompanyId, x.BranchId, x.FinancialYearId, x.TransactionDate });
             entity.HasIndex(x => x.RoNumber).IsUnique();
             entity.HasOne(x => x.Client)
@@ -278,6 +316,36 @@ public sealed class AppDbContext : DbContext
             entity.Property(x => x.PublisherBillingStatus).HasMaxLength(32).IsRequired();
             entity.Property(x => x.ClientValue).HasPrecision(18, 2);
             entity.Property(x => x.SupplierValue).HasPrecision(18, 2);
+            entity.Property(x => x.SourceOrderEntryId).HasMaxLength(64);
+            entity.Property(x => x.PublishDate).HasColumnType("date");
+            entity.Property(x => x.PublicationId).HasMaxLength(64);
+            entity.Property(x => x.PublicationName).HasMaxLength(200);
+            entity.Property(x => x.EditionId).HasMaxLength(64);
+            entity.Property(x => x.EditionName).HasMaxLength(160);
+            entity.Property(x => x.PositionId).HasMaxLength(64);
+            entity.Property(x => x.PositionName).HasMaxLength(160);
+            entity.Property(x => x.LanguageId).HasMaxLength(64);
+            entity.Property(x => x.LanguageName).HasMaxLength(80);
+            entity.Property(x => x.Material).HasMaxLength(200);
+            entity.Property(x => x.Width).HasPrecision(10, 2);
+            entity.Property(x => x.Height).HasPrecision(10, 2);
+            entity.Property(x => x.ClientRate).HasPrecision(18, 2);
+            entity.Property(x => x.ExtraPercentage).HasPrecision(8, 2);
+            entity.Property(x => x.DesignCharges).HasPrecision(18, 2);
+            entity.Property(x => x.PublisherWidth).HasPrecision(10, 2);
+            entity.Property(x => x.PublisherHeight).HasPrecision(10, 2);
+            entity.Property(x => x.PublisherColumnCm).HasPrecision(10, 2);
+            entity.Property(x => x.PublisherRate).HasPrecision(18, 2);
+            entity.Property(x => x.OriginalClientValue).HasPrecision(18, 2);
+            entity.Property(x => x.OriginalPublisherValue).HasPrecision(18, 2);
+            entity.Property(x => x.TelecastTimeFrom).HasMaxLength(16);
+            entity.Property(x => x.TelecastTimeTo).HasMaxLength(16);
+            entity.Property(x => x.Category).HasMaxLength(120);
+            entity.Property(x => x.DurationSeconds).HasPrecision(10, 2);
+            entity.Property(x => x.ClientRateBasis).HasMaxLength(32);
+            entity.Property(x => x.MediaCompanyDurationSeconds).HasPrecision(10, 2);
+            entity.Property(x => x.MediaCompanyRateBasis).HasMaxLength(32);
+            entity.Property(x => x.MediaCompanyRate).HasPrecision(18, 2);
             entity.HasIndex(x => x.ReleaseOrderId);
             entity.HasOne(x => x.ReleaseOrder)
                 .WithMany(r => r.Entries)
@@ -428,6 +496,195 @@ public sealed class AppDbContext : DbContext
             entity.Property(x => x.HolidayDate).HasColumnType("date");
             entity.Property(x => x.Status).HasMaxLength(32).IsRequired();
             entity.HasIndex(x => new { x.CompanyId, x.BranchId, x.Status });
+        });
+    }
+
+    private static void ConfigurePrintMediaOrderEntities(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<PublisherAccount>(entity =>
+        {
+            entity.ToTable("publishers");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasMaxLength(64);
+            entity.Property(x => x.CompanyId).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Code).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Name).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.MediaType).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Gstin).HasMaxLength(20);
+            entity.HasIndex(x => new { x.CompanyId, x.MediaType, x.Code });
+        });
+
+        modelBuilder.Entity<PublicationMaster>(entity =>
+        {
+            entity.ToTable("publications");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasMaxLength(64);
+            entity.Property(x => x.CompanyId).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.SupplierId).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.Code).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Name).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.MediaType).HasMaxLength(32).IsRequired();
+            entity.HasIndex(x => new { x.CompanyId, x.SupplierId, x.MediaType });
+        });
+
+        modelBuilder.Entity<ExecutiveMaster>(entity =>
+        {
+            entity.ToTable("executives");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasMaxLength(64);
+            entity.Property(x => x.CompanyId).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.BranchId).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.Code).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Name).HasMaxLength(150).IsRequired();
+            entity.HasIndex(x => new { x.CompanyId, x.BranchId });
+        });
+
+        modelBuilder.Entity<EditionMaster>(entity =>
+        {
+            entity.ToTable("editions");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasMaxLength(64);
+            entity.Property(x => x.CompanyId).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.PublicationId).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.Code).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Name).HasMaxLength(160).IsRequired();
+            entity.Property(x => x.MediaType).HasMaxLength(32).IsRequired();
+            entity.HasIndex(x => new { x.CompanyId, x.PublicationId, x.MediaType });
+        });
+
+        modelBuilder.Entity<PositionMaster>(entity =>
+        {
+            entity.ToTable("positions");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasMaxLength(64);
+            entity.Property(x => x.CompanyId).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.PublicationId).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.Code).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Name).HasMaxLength(160).IsRequired();
+            entity.Property(x => x.MediaType).HasMaxLength(32).IsRequired();
+            entity.HasIndex(x => new { x.CompanyId, x.PublicationId, x.MediaType });
+        });
+
+        modelBuilder.Entity<LanguageMaster>(entity =>
+        {
+            entity.ToTable("languages");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasMaxLength(64);
+            entity.Property(x => x.Code).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Name).HasMaxLength(80).IsRequired();
+        });
+
+        modelBuilder.Entity<OrderForm>(entity =>
+        {
+            entity.ToTable("order_forms");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasMaxLength(64);
+            entity.Property(x => x.CompanyId).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.BranchId).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.FinancialYearId).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.OrderNumber).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.OrderDate).HasColumnType("date");
+            entity.Property(x => x.MediaType).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.ClientId).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.ClientNameSnapshot).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.SupplierAccountId).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.SupplierNameSnapshot).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.PublicationId).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.PublicationNameSnapshot).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.ProgrammeId).HasMaxLength(64);
+            entity.Property(x => x.ProgrammeNameSnapshot).HasMaxLength(200);
+            entity.Property(x => x.ExecutiveId).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.ExecutiveNameSnapshot).HasMaxLength(150).IsRequired();
+            entity.Property(x => x.Caption).HasMaxLength(300);
+            entity.Property(x => x.Scheme).HasMaxLength(150);
+            entity.Property(x => x.Request).HasMaxLength(200);
+            entity.Property(x => x.Product).HasMaxLength(150);
+            entity.Property(x => x.KeyNumber).HasMaxLength(100);
+            entity.Property(x => x.Status).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.TotalClientValue).HasPrecision(18, 2);
+            entity.Property(x => x.TotalSupplierValue).HasPrecision(18, 2);
+            entity.Property(x => x.EstimatedMargin).HasPrecision(18, 2);
+            entity.Property(x => x.CancelledAtUtc).HasColumnType("datetime(6)");
+            entity.Property(x => x.CancellationReason).HasMaxLength(500);
+            entity.Property(x => x.CreatedBy).HasMaxLength(100).IsRequired();
+            entity.Property(x => x.CreatedAtUtc).HasColumnType("datetime(6)");
+            entity.Property(x => x.UpdatedAtUtc).HasColumnType("datetime(6)");
+            entity.Property(x => x.RowVersion).HasMaxLength(64).IsConcurrencyToken();
+
+            entity.HasIndex(x => new { x.CompanyId, x.FinancialYearId, x.OrderNumber }).IsUnique();
+            entity.HasIndex(x => new { x.CompanyId, x.BranchId, x.FinancialYearId, x.MediaType, x.OrderDate });
+            entity.HasIndex(x => new { x.CompanyId, x.Status });
+        });
+
+        modelBuilder.Entity<OrderFormEntry>(entity =>
+        {
+            entity.ToTable("order_form_entries");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasMaxLength(64);
+            entity.Property(x => x.OrderFormId).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.PublishDate).HasColumnType("date");
+            entity.Property(x => x.PublicationId).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.PublicationName).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.EditionId).HasMaxLength(64);
+            entity.Property(x => x.EditionName).HasMaxLength(160);
+            entity.Property(x => x.PositionId).HasMaxLength(64);
+            entity.Property(x => x.PositionName).HasMaxLength(160);
+            entity.Property(x => x.LanguageId).HasMaxLength(64);
+            entity.Property(x => x.LanguageName).HasMaxLength(80);
+            entity.Property(x => x.Material).HasMaxLength(200);
+            entity.Property(x => x.Width).HasPrecision(10, 2);
+            entity.Property(x => x.Height).HasPrecision(10, 2);
+            entity.Property(x => x.ClientRate).HasPrecision(18, 2);
+            entity.Property(x => x.ExtraPercentage).HasPrecision(8, 2);
+            entity.Property(x => x.DesignCharges).HasPrecision(18, 2);
+            entity.Property(x => x.ClientValue).HasPrecision(18, 2);
+            entity.Property(x => x.PublisherColumnCm).HasPrecision(10, 2);
+            entity.Property(x => x.PublisherRate).HasPrecision(18, 2);
+            entity.Property(x => x.SupplierValue).HasPrecision(18, 2);
+            entity.Property(x => x.TelecastTime).HasMaxLength(16);
+            entity.Property(x => x.Category).HasMaxLength(120);
+            entity.Property(x => x.DurationSeconds).HasPrecision(10, 2);
+            entity.Property(x => x.ClientRateBasis).HasMaxLength(32);
+            entity.Property(x => x.MediaCompanyDurationSeconds).HasPrecision(10, 2);
+            entity.Property(x => x.MediaCompanyRateBasis).HasMaxLength(32);
+            entity.Property(x => x.MediaCompanyRate).HasPrecision(18, 2);
+
+            entity.HasIndex(x => x.OrderFormId);
+            entity.HasOne(x => x.OrderForm)
+                .WithMany(o => o.Entries)
+                .HasForeignKey(x => x.OrderFormId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<OrderNumberCounter>(entity =>
+        {
+            entity.ToTable("order_number_counters");
+            entity.HasKey(x => x.CounterKey);
+            entity.Property(x => x.CounterKey).HasMaxLength(180);
+            entity.Property(x => x.UpdatedAtUtc).HasColumnType("datetime(6)");
+        });
+
+        modelBuilder.Entity<RoNumberCounter>(entity =>
+        {
+            entity.ToTable("ro_number_counters");
+            entity.HasKey(x => x.CounterKey);
+            entity.Property(x => x.CounterKey).HasMaxLength(180);
+            entity.Property(x => x.UpdatedAtUtc).HasColumnType("datetime(6)");
+        });
+
+        modelBuilder.Entity<OrderReleaseLink>(entity =>
+        {
+            entity.ToTable("order_release_links");
+            entity.HasKey(x => new { x.OrderFormId, x.ReleaseOrderId });
+            entity.Property(x => x.OrderFormId).HasMaxLength(64);
+            entity.Property(x => x.ReleaseOrderId).HasMaxLength(64);
+            entity.Property(x => x.SourceOrderEntryId).HasMaxLength(64);
+            entity.Property(x => x.CreatedAtUtc).HasColumnType("datetime(6)");
+
+            entity.HasOne(x => x.OrderForm)
+                .WithMany(o => o.ReleaseLinks)
+                .HasForeignKey(x => x.OrderFormId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

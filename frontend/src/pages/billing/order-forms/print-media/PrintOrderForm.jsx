@@ -9,13 +9,9 @@ import {
   OrderFormActions,
   PrintPublicationEntry,
 } from '../../../../components';
-import { printOrderService, buildPrintDuplicateKey, validatePrintEntry, validatePrintOrder } from '../../../../services/printOrderService';
-import { orderService } from '../../../../services/orderService';
-import { accountService } from '../../../../services/accountService';
-import { publicationService } from '../../../../services/publicationService';
-import { editionService } from '../../../../services/editionService';
-import { positionService } from '../../../../services/positionService';
-import { languageService } from '../../../../services/languageService';
+import { buildPrintDuplicateKey, validatePrintEntry, validatePrintOrder } from '../../../../services/printOrderService';
+import { printMediaOrderService } from '../../../../services/printMediaOrderService';
+import { billingMasterService } from '../../../../services/billingMasterService';
 import { attachmentService } from '../../../../services/attachmentService';
 import { masterService } from '../../../../services/masterService';
 import {
@@ -77,6 +73,7 @@ export function PrintOrderForm() {
     scheme: '',
     request: '',
     status: 'Draft',
+    rowVersion: '',
   });
 
   const [entries, setEntries] = useState([]);
@@ -105,28 +102,28 @@ export function PrintOrderForm() {
   useEffect(() => {
     let active = true;
     Promise.all([
-      accountService.getAll({ companyId, accountCategory: 'Client', status: isEdit ? 'all' : 'Active' }),
-      accountService.getSupplierAccounts({ companyId, mediaType: 'Print Media', includeInactive: isEdit }),
-      publicationService.getAll({ companyId, mediaType: 'Print Media', status: isEdit ? 'all' : 'Active' }),
-      editionService.getAll({ companyId, mediaType: 'Print Media', status: isEdit ? 'all' : 'Active' }),
-      positionService.getAll({ companyId, mediaType: 'Print Media', status: isEdit ? 'all' : 'Active' }),
-      languageService.getAll({ status: isEdit ? 'all' : 'Active' }),
-      orderService.getExecutives({ companyId, branchId: defaultBranch, includeInactive: isEdit }),
+      billingMasterService.getClients({ companyId, status: isEdit ? 'all' : 'Active' }),
+      billingMasterService.getPublishers({ companyId, mediaType: 'Print Media', includeInactive: isEdit }),
+      billingMasterService.getPublications({ companyId, mediaType: 'Print Media' }),
+      billingMasterService.getEditions({ companyId, mediaType: 'Print Media', status: isEdit ? 'all' : 'Active' }),
+      billingMasterService.getPositions({ companyId, mediaType: 'Print Media', status: isEdit ? 'all' : 'Active' }),
+      billingMasterService.getLanguages({ status: isEdit ? 'all' : 'Active' }),
+      billingMasterService.getExecutives({ companyId, branchId: defaultBranch, includeInactive: isEdit }),
     ]).then(([cli, sup, pub, edt, pos, lng, exc]) => {
       if (!active) return;
-      setClients(cli);
-      setSuppliers(sup);
-      setPublications(pub);
-      setEditions(edt);
-      setPositions(pos);
-      setLanguages(lng);
-      setExecutives(exc);
+      setClients(Array.isArray(cli) ? cli : []);
+      setSuppliers(Array.isArray(sup) ? sup : []);
+      setPublications(Array.isArray(pub) ? pub.filter((p) => isEdit || p.status !== 'Inactive') : []);
+      setEditions(Array.isArray(edt) ? edt : []);
+      setPositions(Array.isArray(pos) ? pos : []);
+      setLanguages(Array.isArray(lng) ? lng : []);
+      setExecutives(Array.isArray(exc) ? exc : []);
     });
 
     if (id) {
       Promise.all([
-        printOrderService.getOrderById(id, companyId),
-        printOrderService.checkReleaseOrderDependencies(id),
+        printMediaOrderService.getById(id, companyId),
+        printMediaOrderService.getReleaseDependencies(id),
       ]).then(async ([rec, deps]) => {
         if (!active || !rec) return;
         setForm({
@@ -141,25 +138,26 @@ export function PrintOrderForm() {
           scheme: rec.scheme || '',
           request: rec.request || '',
           status: rec.status || 'Draft',
+          rowVersion: rec.rowVersion || '',
         });
         setEntries((rec.entries || []).map((e) => calculatePrintEntry(e)));
-        setRoDeps(deps);
+        setRoDeps(deps || { hasDependencies: false, linkedEntryIds: [] });
         if (rec.attachmentIds?.length) {
           const atts = await attachmentService.getAttachmentsByIds(rec.attachmentIds);
           if (active) setAttachments(atts);
         }
       });
-    } else {
-      orderService
-        .generateOrderNumber({
+    } else if (defaultBranch) {
+      printMediaOrderService
+        .getNextOrderNumber({
           companyId,
           branchId: defaultBranch,
           financialYearId,
-          mediaType: 'Print',
         })
         .then((num) => {
-          if (active) setForm((prev) => ({ ...prev, orderNumber: num }));
-        });
+          if (active && num) setForm((prev) => ({ ...prev, orderNumber: num }));
+        })
+        .catch(() => {});
     }
 
     return () => {
@@ -248,12 +246,11 @@ export function PrintOrderForm() {
 
   const handleBranchChange = async (nextBranch) => {
     let nextNumber = form.orderNumber;
-    if (!isEdit) {
-      nextNumber = await orderService.generateOrderNumber({
+    if (!isEdit && nextBranch) {
+      nextNumber = await printMediaOrderService.getNextOrderNumber({
         companyId,
         branchId: nextBranch,
         financialYearId,
-        mediaType: 'Print',
       });
     }
 
@@ -477,8 +474,8 @@ export function PrintOrderForm() {
     setSaving(true);
     try {
       const saved = isDraftSave
-        ? await printOrderService.saveDraft(payload, id || null)
-        : await printOrderService.confirmOrder(payload, id || null);
+        ? await printMediaOrderService.saveDraft(payload, id || null)
+        : await printMediaOrderService.confirmOrder(payload, id || null);
 
       addToast({
         type: 'success',
@@ -487,12 +484,13 @@ export function PrintOrderForm() {
       });
 
       if (actionType === 'saveAndNew') {
-        const nextNum = await orderService.generateOrderNumber({
-          companyId,
-          branchId: defaultBranch,
-          financialYearId,
-          mediaType: 'Print',
-        });
+        const nextNum = defaultBranch
+          ? await printMediaOrderService.getNextOrderNumber({
+              companyId,
+              branchId: defaultBranch,
+              financialYearId,
+            })
+          : '';
         setForm({
           branchId: defaultBranch,
           orderNumber: nextNum,
@@ -505,6 +503,7 @@ export function PrintOrderForm() {
           scheme: '',
           request: '',
           status: 'Draft',
+          rowVersion: '',
         });
         setEntries([]);
         setAttachments([]);
@@ -549,11 +548,11 @@ export function PrintOrderForm() {
         onSupplierChange={handleSupplierChange}
         onPublicationChange={handlePublicationChange}
         onRegenerateNumber={async () => {
-          const nextNum = await orderService.generateOrderNumber({
+          if (!form.branchId) return;
+          const nextNum = await printMediaOrderService.getNextOrderNumber({
             companyId,
             branchId: form.branchId,
             financialYearId,
-            mediaType: 'Print',
           });
           setForm((p) => ({ ...p, orderNumber: nextNum }));
         }}

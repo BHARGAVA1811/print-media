@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Download, Plus, RefreshCw, RotateCw, Search } from 'lucide-react';
 import {
@@ -12,20 +12,25 @@ import {
   ROStatusBadge,
   SearchableDropdown,
 } from '../../../../components';
-import { printROService } from '../../../../services/printROService';
+import { printReleaseOrderService } from '../../../../services/printReleaseOrderService';
+import { billingMasterService } from '../../../../services/billingMasterService';
 import { PRINT_EXECUTION_STATUSES, RO_LIFECYCLE_STATUSES } from '../../../../services/releaseOrderService';
-import { orderService } from '../../../../services/orderService';
-import { accountService } from '../../../../services/accountService';
-import { publicationService } from '../../../../services/publicationService';
 import { getBranchOperationalKey } from '../../../../models/branchModel';
 import { useCompany } from '../../../../hooks/useCompany';
 import { useAuth } from '../../../../hooks/useAuth';
 import { useToast } from '../../../../hooks/useToast';
-import { usePagination } from '../../../../hooks/usePagination';
 import { formatDateDDMMYYYY } from '../../../../utils/dateUtils';
 import { formatCurrencyINR } from '../../../../utils/formatters';
-import { exportRowsToCsv } from '../../../../utils/exportCsv';
 import './PrintROList.css';
+
+const EMPTY_SUMMARY = {
+  totalROs: 0,
+  draftROs: 0,
+  issuedROs: 0,
+  pendingEntries: 0,
+  completedEntries: 0,
+  cancelledROs: 0,
+};
 
 export function PrintROList() {
   const { selectedCompany, selectedFY, activeBranch, companyBranches } = useCompany();
@@ -37,6 +42,12 @@ export function PrintROList() {
   const financialYearId = selectedFY?.id || '2026-2027';
 
   const [ros, setRos] = useState([]);
+  const [allFilteredRos, setAllFilteredRos] = useState([]);
+  const [summary, setSummary] = useState(EMPTY_SUMMARY);
+  const [totalItems, setTotalItems] = useState(0);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
   const [clients, setClients] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
   const [publications, setPublications] = useState([]);
@@ -65,22 +76,66 @@ export function PrintROList() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [busy, setBusy] = useState(false);
 
+  // Load filter dropdown master records scoped to company
   useEffect(() => {
     let active = true;
     Promise.all([
-      printROService.getPrintROs({ companyId, financialYearId }),
-      accountService.getAll({ companyId, accountCategory: 'Client' }),
-      accountService.getSupplierAccounts({ companyId, mediaType: 'Print Media', includeInactive: true }),
-      publicationService.getAll({ companyId, mediaType: 'Print Media' }),
-      orderService.getExecutives({ companyId, includeInactive: true }),
+      billingMasterService.getClients({ companyId }),
+      billingMasterService.getPublishers({ companyId, mediaType: 'Print Media', includeInactive: true }),
+      billingMasterService.getPublications({ companyId, mediaType: 'Print Media' }),
+      billingMasterService.getExecutives({ companyId, includeInactive: true }),
     ])
-      .then(([roList, cliList, supList, pubList, execList]) => {
+      .then(([cliList, supList, pubList, execList]) => {
         if (!active) return;
-        setRos(roList);
-        setClients(cliList);
-        setSuppliers(supList);
-        setPublications(pubList);
-        setExecutives(execList);
+        setClients(Array.isArray(cliList) ? cliList : []);
+        setSuppliers(Array.isArray(supList) ? supList : []);
+        setPublications(Array.isArray(pubList) ? pubList : []);
+        setExecutives(Array.isArray(execList) ? execList : []);
+      })
+      .catch((err) => {
+        if (!active) return;
+        addToast({
+          type: 'error',
+          title: 'Failed to Load Filters',
+          message: err.message || 'Unable to load filter dropdown masters.',
+        });
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [companyId, addToast]);
+
+  // Load filtered Release Orders, 6 KPI summary counts, and pagination metadata
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    printReleaseOrderService
+      .listPaged({
+        companyId,
+        branchId: branchFilter,
+        financialYearId,
+        search: searchQuery,
+        orderNumber: orderNumberFilter,
+        clientId: clientFilter,
+        supplierAccountId: supplierFilter,
+        publicationId: publicationFilter,
+        executiveId: executiveFilter,
+        lifecycleStatus: lifecycleFilter,
+        executionStatus: executionFilter,
+        roStartDate,
+        roEndDate,
+        publishStartDate: execStartDate,
+        publishEndDate: execEndDate,
+        page: currentPage,
+        pageSize,
+      })
+      .then((res) => {
+        if (!active) return;
+        setRos(res.items || []);
+        setAllFilteredRos(res.allFiltered || res.items || []);
+        setTotalItems(Number(res.totalCount ?? 0));
+        setSummary(res.summary || EMPTY_SUMMARY);
         setError('');
         setLoading(false);
       })
@@ -93,56 +148,12 @@ export function PrintROList() {
     return () => {
       active = false;
     };
-  }, [companyId, financialYearId, reloadTick]);
-
-  const filtered = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    const oq = orderNumberFilter.trim().toLowerCase();
-    return ros.filter((r) => {
-      if (branchFilter && branchFilter !== 'ALL' && r.branchId !== branchFilter) return false;
-      if (clientFilter && r.clientId !== clientFilter) return false;
-      if (supplierFilter && r.supplierAccountId !== supplierFilter) return false;
-      if (
-        publicationFilter &&
-        r.publicationId !== publicationFilter &&
-        !(r.entries || []).some((e) => e.publicationId === publicationFilter)
-      ) {
-        return false;
-      }
-      if (executiveFilter && r.executiveId !== executiveFilter) return false;
-      if (lifecycleFilter !== 'all' && r.lifecycleStatus !== lifecycleFilter) return false;
-      if (
-        executionFilter !== 'all' &&
-        !(r.entries || []).some((e) => e.executionStatus === executionFilter)
-      ) {
-        return false;
-      }
-      if (roStartDate && r.roDate < roStartDate) return false;
-      if (roEndDate && r.roDate > roEndDate) return false;
-      if (execStartDate || execEndDate) {
-        const matchesDate = (r.entries || []).some((e) => {
-          if (execStartDate && e.publishDate < execStartDate) return false;
-          if (execEndDate && e.publishDate > execEndDate) return false;
-          return true;
-        });
-        if (!matchesDate) return false;
-      }
-      if (oq && !(r.sourceOrderNumber || '').toLowerCase().includes(oq)) return false;
-      if (!q) return true;
-      return (
-        r.roNumber.toLowerCase().includes(q) ||
-        (r.sourceOrderNumber || '').toLowerCase().includes(q) ||
-        r.clientName.toLowerCase().includes(q) ||
-        r.supplierName.toLowerCase().includes(q) ||
-        r.publicationName.toLowerCase().includes(q) ||
-        (r.caption || '').toLowerCase().includes(q)
-      );
-    });
   }, [
-    ros,
+    companyId,
+    branchFilter,
+    financialYearId,
     searchQuery,
     orderNumberFilter,
-    branchFilter,
     clientFilter,
     supplierFilter,
     publicationFilter,
@@ -153,34 +164,14 @@ export function PrintROList() {
     roEndDate,
     execStartDate,
     execEndDate,
+    currentPage,
+    pageSize,
+    reloadTick,
   ]);
-
-  const summary = useMemo(() => {
-    const issued = filtered.filter((r) => r.lifecycleStatus === 'Issued');
-    const pendingEntries = issued.reduce(
-      (sum, r) => sum + (r.entries || []).filter((e) => e.executionStatus === 'Pending').length,
-      0
-    );
-    const completedEntries = issued.reduce(
-      (sum, r) => sum + (r.entries || []).filter((e) => e.executionStatus === 'Published').length,
-      0
-    );
-    return {
-      totalROs: filtered.length,
-      draftROs: filtered.filter((r) => r.lifecycleStatus === 'Draft').length,
-      issuedROs: issued.length,
-      cancelledROs: filtered.filter((r) => r.lifecycleStatus === 'Cancelled').length,
-      pendingEntries,
-      completedEntries,
-    };
-  }, [filtered]);
-
-  const { currentPage, pageSize, totalItems, pagedItems, setCurrentPage, setPageSize } =
-    usePagination(filtered, 10);
 
   const handleDuplicate = async (row) => {
     try {
-      const copy = await printROService.duplicateRO(row.id, {
+      const copy = await printReleaseOrderService.duplicateRO(row.id, {
         companyId,
         branchId: row.branchId,
         financialYearId,
@@ -201,7 +192,7 @@ export function PrintROList() {
     if (!cancelTarget) return;
     setBusy(true);
     try {
-      await printROService.cancelRO(cancelTarget.id, reason);
+      await printReleaseOrderService.cancelRO(cancelTarget.id, reason);
       addToast({
         type: 'info',
         title: 'Release Order Cancelled',
@@ -220,7 +211,7 @@ export function PrintROList() {
     if (!deleteTarget) return;
     setBusy(true);
     try {
-      await printROService.deleteDraft(deleteTarget.id);
+      await printReleaseOrderService.deleteDraft(deleteTarget.id);
       addToast({
         type: 'success',
         title: 'Draft Deleted',
@@ -294,6 +285,34 @@ export function PrintROList() {
     },
   ];
 
+  const handleExportCsv = async () => {
+    try {
+      await printReleaseOrderService.exportCsv(
+        {
+          companyId,
+          branchId: branchFilter,
+          financialYearId,
+          search: searchQuery,
+          orderNumber: orderNumberFilter,
+          clientId: clientFilter,
+          supplierAccountId: supplierFilter,
+          publicationId: publicationFilter,
+          executiveId: executiveFilter,
+          lifecycleStatus: lifecycleFilter,
+          executionStatus: executionFilter,
+          roStartDate,
+          roEndDate,
+          publishStartDate: execStartDate,
+          publishEndDate: execEndDate,
+        },
+        columns.slice(0, -1),
+        allFilteredRos
+      );
+    } catch (err) {
+      addToast({ type: 'error', title: 'Export Failed', message: err.message || 'Unable to export CSV.' });
+    }
+  };
+
   const resetFilters = () => {
     setSearchQuery('');
     setOrderNumberFilter('');
@@ -308,6 +327,7 @@ export function PrintROList() {
     setRoEndDate('');
     setExecStartDate('');
     setExecEndDate('');
+    setCurrentPage(1);
   };
 
   return (
@@ -337,10 +357,8 @@ export function PrintROList() {
               variant="outline"
               size="sm"
               icon={Download}
-              disabled={filtered.length === 0}
-              onClick={() =>
-                exportRowsToCsv('print-release-orders.csv', columns.slice(0, -1), filtered)
-              }
+              disabled={totalItems === 0}
+              onClick={handleExportCsv}
             >
               Export CSV
             </Button>
@@ -393,7 +411,10 @@ export function PrintROList() {
               <input
                 type="text"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setCurrentPage(1);
+                }}
                 placeholder="RO no, client, publisher..."
               />
             </div>
@@ -405,7 +426,10 @@ export function PrintROList() {
               type="text"
               className="screen-print-ro-list__input"
               value={orderNumberFilter}
-              onChange={(e) => setOrderNumberFilter(e.target.value)}
+              onChange={(e) => {
+                setOrderNumberFilter(e.target.value);
+                setCurrentPage(1);
+              }}
               placeholder="e.g., BHM-26-27-P-0001"
             />
           </label>
@@ -415,7 +439,10 @@ export function PrintROList() {
             <select
               className="screen-print-ro-list__input"
               value={branchFilter}
-              onChange={(e) => setBranchOverride(e.target.value)}
+              onChange={(e) => {
+                setBranchOverride(e.target.value);
+                setCurrentPage(1);
+              }}
             >
               <option value="ALL">All Branches</option>
               {companyBranches.map((b) => (
@@ -430,7 +457,10 @@ export function PrintROList() {
             label="Client"
             options={clients.map((c) => ({ value: c.id, label: c.name, meta: c.code }))}
             value={clientFilter}
-            onChange={setClientFilter}
+            onChange={(v) => {
+              setClientFilter(v);
+              setCurrentPage(1);
+            }}
             placeholder="All Clients..."
           />
 
@@ -441,6 +471,7 @@ export function PrintROList() {
             onChange={(v) => {
               setSupplierFilter(v);
               setPublicationFilter('');
+              setCurrentPage(1);
             }}
             placeholder="All Publishers..."
           />
@@ -451,7 +482,10 @@ export function PrintROList() {
               .filter((p) => !supplierFilter || p.supplierId === supplierFilter)
               .map((p) => ({ value: p.id, label: p.name, meta: p.code }))}
             value={publicationFilter}
-            onChange={setPublicationFilter}
+            onChange={(v) => {
+              setPublicationFilter(v);
+              setCurrentPage(1);
+            }}
             placeholder="All Publications..."
           />
 
@@ -459,7 +493,10 @@ export function PrintROList() {
             label="Executive"
             options={executives.map((e) => ({ value: e.id, label: e.name, meta: e.code }))}
             value={executiveFilter}
-            onChange={setExecutiveFilter}
+            onChange={(v) => {
+              setExecutiveFilter(v);
+              setCurrentPage(1);
+            }}
             placeholder="All Executives..."
           />
 
@@ -468,7 +505,10 @@ export function PrintROList() {
             <select
               className="screen-print-ro-list__input"
               value={lifecycleFilter}
-              onChange={(e) => setLifecycleFilter(e.target.value)}
+              onChange={(e) => {
+                setLifecycleFilter(e.target.value);
+                setCurrentPage(1);
+              }}
             >
               <option value="all">All Lifecycle Statuses</option>
               {RO_LIFECYCLE_STATUSES.map((st) => (
@@ -484,7 +524,10 @@ export function PrintROList() {
             <select
               className="screen-print-ro-list__input"
               value={executionFilter}
-              onChange={(e) => setExecutionFilter(e.target.value)}
+              onChange={(e) => {
+                setExecutionFilter(e.target.value);
+                setCurrentPage(1);
+              }}
             >
               <option value="all">All Execution Statuses</option>
               {PRINT_EXECUTION_STATUSES.map((st) => (
@@ -501,7 +544,10 @@ export function PrintROList() {
               type="date"
               className="screen-print-ro-list__input"
               value={roStartDate}
-              onChange={(e) => setRoStartDate(e.target.value)}
+              onChange={(e) => {
+                setRoStartDate(e.target.value);
+                setCurrentPage(1);
+              }}
             />
           </label>
 
@@ -511,7 +557,10 @@ export function PrintROList() {
               type="date"
               className="screen-print-ro-list__input"
               value={roEndDate}
-              onChange={(e) => setRoEndDate(e.target.value)}
+              onChange={(e) => {
+                setRoEndDate(e.target.value);
+                setCurrentPage(1);
+              }}
             />
           </label>
 
@@ -521,7 +570,10 @@ export function PrintROList() {
               type="date"
               className="screen-print-ro-list__input"
               value={execStartDate}
-              onChange={(e) => setExecStartDate(e.target.value)}
+              onChange={(e) => {
+                setExecStartDate(e.target.value);
+                setCurrentPage(1);
+              }}
             />
           </label>
 
@@ -531,7 +583,10 @@ export function PrintROList() {
               type="date"
               className="screen-print-ro-list__input"
               value={execEndDate}
-              onChange={(e) => setExecEndDate(e.target.value)}
+              onChange={(e) => {
+                setExecEndDate(e.target.value);
+                setCurrentPage(1);
+              }}
             />
           </label>
 
@@ -559,7 +614,7 @@ export function PrintROList() {
         <div className="screen-print-ro-list__table-card">
           <DataTable
             columns={columns}
-            data={loading ? [] : pagedItems}
+            data={loading ? [] : ros}
             rowKey="id"
             onRowClick={(row) => navigate(`/billing/release-orders/print/${row.id}`)}
             emptyTitle={loading ? 'Loading Print Release Orders...' : 'No Print Release Orders Found'}
@@ -572,7 +627,10 @@ export function PrintROList() {
                 pageSize={pageSize}
                 totalItems={totalItems}
                 onPageChange={setCurrentPage}
-                onPageSizeChange={setPageSize}
+                onPageSizeChange={(nextSize) => {
+                  setPageSize(nextSize);
+                  setCurrentPage(1);
+                }}
               />
             </div>
           ) : null}
