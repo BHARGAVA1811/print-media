@@ -9,7 +9,7 @@ import {
   OrderFinancialSummary,
   OrderStatusBadge,
 } from '../../../../components';
-import { printOrderService } from '../../../../services/printOrderService';
+import { printMediaOrderService } from '../../../../services/printMediaOrderService';
 import { attachmentService } from '../../../../services/attachmentService';
 import { calculatePrintOrderTotals } from '../../../../utils/orderCalculationUtils';
 import { useCompany } from '../../../../hooks/useCompany';
@@ -35,8 +35,8 @@ export function PrintOrderDetails() {
 
   useEffect(() => {
     let active = true;
-    printOrderService
-      .getOrderById(id, companyId)
+    printMediaOrderService
+      .getById(id, companyId)
       .then(async (rec) => {
         if (!active) return;
         setOrder(rec);
@@ -78,7 +78,7 @@ export function PrintOrderDetails() {
 
   const handleDuplicate = async () => {
     try {
-      const copy = await printOrderService.duplicateOrder(order.id, {
+      const copy = await printMediaOrderService.duplicateOrder(order.id, {
         companyId: order.companyId,
         branchId: order.branchId,
         financialYearId: order.financialYearId,
@@ -98,7 +98,7 @@ export function PrintOrderDetails() {
   const handleCancel = async (reason) => {
     setBusy(true);
     try {
-      await printOrderService.cancelOrder(order.id, reason);
+      await printMediaOrderService.cancelOrder(order.id, reason);
       addToast({ type: 'info', title: 'Order Cancelled', message: order.orderNumber });
       setCancelOpen(false);
       setReloadTick((t) => t + 1);

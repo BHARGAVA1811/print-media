@@ -8,7 +8,7 @@ import {
   OrderFinancialSummary,
   OrderStatusBadge,
 } from '../../../../components';
-import { electronicOrderService } from '../../../../services/electronicOrderService';
+import { electronicMediaOrderService } from '../../../../services/electronicMediaOrderService';
 import { calculateElectronicOrderTotals } from '../../../../utils/orderCalculationUtils';
 import { useCompany } from '../../../../hooks/useCompany';
 import { useAuth } from '../../../../hooks/useAuth';
@@ -32,8 +32,8 @@ export function ElectronicOrderDetails() {
 
   useEffect(() => {
     let active = true;
-    electronicOrderService
-      .getOrderById(id, companyId)
+    electronicMediaOrderService
+      .getById(id, companyId)
       .then((rec) => {
         if (!active) return;
         setOrder(rec);
@@ -69,7 +69,7 @@ export function ElectronicOrderDetails() {
 
   const handleDuplicate = async () => {
     try {
-      const copy = await electronicOrderService.duplicateOrder(order.id, {
+      const copy = await electronicMediaOrderService.duplicateOrder(order.id, {
         companyId: order.companyId,
         branchId: order.branchId,
         financialYearId: order.financialYearId,
@@ -89,7 +89,7 @@ export function ElectronicOrderDetails() {
   const handleCancel = async (reason) => {
     setBusy(true);
     try {
-      await electronicOrderService.cancelOrder(order.id, reason);
+      await electronicMediaOrderService.cancelOrder(order.id, reason);
       addToast({ type: 'info', title: 'Order Cancelled', message: order.orderNumber });
       setCancelOpen(false);
       setReloadTick((t) => t + 1);

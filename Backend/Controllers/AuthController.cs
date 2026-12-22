@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 using Printmedia.Common;
 using Printmedia.Configuration;
 using Printmedia.DTOs.Auth;
+using Printmedia.DTOs.Companies;
 using Printmedia.Services;
 
 namespace Printmedia.Controllers;
@@ -17,15 +18,18 @@ namespace Printmedia.Controllers;
 public sealed class AuthController : ControllerBase
 {
     private readonly IAuthService _authService;
+    private readonly ICompanyService _companyService;
     private readonly AuthCookieOptions _cookieOptions;
     private readonly IHostEnvironment _environment;
 
     public AuthController(
         IAuthService authService,
+        ICompanyService companyService,
         IOptions<AuthCookieOptions> cookieOptions,
         IHostEnvironment environment)
     {
         _authService = authService;
+        _companyService = companyService;
         _cookieOptions = cookieOptions.Value;
         _environment = environment;
     }
@@ -141,6 +145,24 @@ public sealed class AuthController : ControllerBase
         var userId = RequireCurrentUserId();
         var matrix = await _authService.GetPermissionsAsync(userId, ct);
         return Ok(matrix);
+    }
+
+    /// <summary>Validates and initializes the active Company, Financial Year, and default Branch workspace context.</summary>
+    [HttpPost("select-company")]
+    [Authorize]
+    [ProducesResponseType(typeof(SelectContextResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<SelectContextResponseDto>> SelectCompany(
+        [FromBody] SelectContextRequestDto request,
+        CancellationToken ct)
+    {
+        var userId = RequireCurrentUserId();
+        var result = await _companyService.SelectContextAsync(userId, request, ct);
+        return Ok(result);
     }
 
     /// <summary>Changes the authenticated user's password and revokes all existing refresh tokens.</summary>

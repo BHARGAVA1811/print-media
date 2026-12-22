@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { RotateCw, Search } from 'lucide-react';
 import {
@@ -12,19 +12,23 @@ import {
   Pagination,
   SearchableDropdown,
 } from '../../../../components';
-import { printOrderService } from '../../../../services/printOrderService';
-import { ORDER_STATUSES, orderService } from '../../../../services/orderService';
-import { accountService } from '../../../../services/accountService';
-import { publicationService } from '../../../../services/publicationService';
+import { printMediaOrderService } from '../../../../services/printMediaOrderService';
+import { billingMasterService } from '../../../../services/billingMasterService';
+import { ORDER_STATUSES } from '../../../../services/orderService';
 import { getBranchOperationalKey } from '../../../../models/branchModel';
 import { useCompany } from '../../../../hooks/useCompany';
 import { useAuth } from '../../../../hooks/useAuth';
 import { useToast } from '../../../../hooks/useToast';
-import { usePagination } from '../../../../hooks/usePagination';
 import { formatDateDDMMYYYY } from '../../../../utils/dateUtils';
 import { formatCurrencyINR } from '../../../../utils/formatters';
-import { exportRowsToCsv } from '../../../../utils/exportCsv';
 import './PrintOrdersList.css';
+
+const EMPTY_SUMMARY = {
+  total: 0,
+  drafts: 0,
+  confirmed: 0,
+  totalBookingValue: 0,
+};
 
 export function PrintOrdersList() {
   const { selectedCompany, selectedFY, activeBranch, companyBranches } = useCompany();
@@ -36,6 +40,12 @@ export function PrintOrdersList() {
   const financialYearId = selectedFY?.id || '2026-2027';
 
   const [orders, setOrders] = useState([]);
+  const [allFilteredOrders, setAllFilteredOrders] = useState([]);
+  const [summary, setSummary] = useState(EMPTY_SUMMARY);
+  const [totalItems, setTotalItems] = useState(0);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
   const [clients, setClients] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
   const [publications, setPublications] = useState([]);
@@ -59,22 +69,62 @@ export function PrintOrdersList() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [actionBusy, setActionBusy] = useState(false);
 
+  // Load filter dropdown master records scoped to company
   useEffect(() => {
     let active = true;
     Promise.all([
-      printOrderService.getOrders({ companyId, financialYearId }),
-      accountService.getAll({ companyId, accountCategory: 'Client' }),
-      accountService.getSupplierAccounts({ companyId, mediaType: 'Print Media', includeInactive: true }),
-      publicationService.getAll({ companyId, mediaType: 'Print Media' }),
-      orderService.getExecutives({ companyId, includeInactive: true }),
+      billingMasterService.getClients({ companyId }),
+      billingMasterService.getPublishers({ companyId, mediaType: 'Print Media', includeInactive: true }),
+      billingMasterService.getPublications({ companyId, mediaType: 'Print Media' }),
+      billingMasterService.getExecutives({ companyId, includeInactive: true }),
     ])
-      .then(([ordList, cliList, supList, pubList, execList]) => {
+      .then(([cliList, supList, pubList, execList]) => {
         if (!active) return;
-        setOrders(ordList);
-        setClients(cliList);
-        setSuppliers(supList);
-        setPublications(pubList);
-        setExecutives(execList);
+        setClients(Array.isArray(cliList) ? cliList : []);
+        setSuppliers(Array.isArray(supList) ? supList : []);
+        setPublications(Array.isArray(pubList) ? pubList : []);
+        setExecutives(Array.isArray(execList) ? execList : []);
+      })
+      .catch((err) => {
+        if (!active) return;
+        addToast({
+          type: 'error',
+          title: 'Failed to Load Filters',
+          message: err.message || 'Unable to load filter dropdown masters.',
+        });
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [companyId, addToast]);
+
+  // Load filtered orders, summary KPIs, and pagination metadata
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    printMediaOrderService
+      .listPaged({
+        companyId,
+        branchId: branchFilter,
+        financialYearId,
+        search: searchQuery,
+        clientId: clientFilter,
+        supplierAccountId: supplierFilter,
+        publicationId: publicationFilter,
+        executiveId: executiveFilter,
+        status: statusFilter,
+        startDate,
+        endDate,
+        page: currentPage,
+        pageSize,
+      })
+      .then((res) => {
+        if (!active) return;
+        setOrders(res.items || []);
+        setAllFilteredOrders(res.allFiltered || res.items || []);
+        setTotalItems(Number(res.totalCount ?? 0));
+        setSummary(res.summary || EMPTY_SUMMARY);
         setError('');
         setLoading(false);
       })
@@ -87,32 +137,11 @@ export function PrintOrdersList() {
     return () => {
       active = false;
     };
-  }, [companyId, financialYearId, reloadTick]);
-
-  const filtered = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return orders.filter((o) => {
-      if (branchFilter && branchFilter !== 'ALL' && o.branchId !== branchFilter) return false;
-      if (clientFilter && o.clientId !== clientFilter) return false;
-      if (supplierFilter && o.supplierAccountId !== supplierFilter) return false;
-      if (publicationFilter && o.publicationId !== publicationFilter) return false;
-      if (executiveFilter && o.executiveId !== executiveFilter) return false;
-      if (statusFilter !== 'all' && o.status !== statusFilter) return false;
-      if (startDate && o.orderDate < startDate) return false;
-      if (endDate && o.orderDate > endDate) return false;
-      if (!q) return true;
-      return (
-        o.orderNumber.toLowerCase().includes(q) ||
-        o.clientName.toLowerCase().includes(q) ||
-        o.supplierName.toLowerCase().includes(q) ||
-        o.publicationName.toLowerCase().includes(q) ||
-        (o.caption || '').toLowerCase().includes(q)
-      );
-    });
   }, [
-    orders,
-    searchQuery,
+    companyId,
     branchFilter,
+    financialYearId,
+    searchQuery,
     clientFilter,
     supplierFilter,
     publicationFilter,
@@ -120,36 +149,14 @@ export function PrintOrdersList() {
     statusFilter,
     startDate,
     endDate,
-  ]);
-
-  const summary = useMemo(() => {
-    const drafts = filtered.filter((o) => o.status === 'Draft').length;
-    const confirmed = filtered.filter(
-      (o) => o.status === 'Confirmed' || o.status === 'Partially Released' || o.status === 'Released'
-    ).length;
-    const totalBookingValue = filtered
-      .filter((o) => o.status !== 'Cancelled')
-      .reduce((acc, o) => acc + Number(o.totalClientValue || 0), 0);
-    return {
-      total: filtered.length,
-      drafts,
-      confirmed,
-      totalBookingValue,
-    };
-  }, [filtered]);
-
-  const {
     currentPage,
     pageSize,
-    totalItems,
-    pagedItems,
-    setCurrentPage,
-    setPageSize,
-  } = usePagination(filtered, 10);
+    reloadTick,
+  ]);
 
   const handleDuplicate = async (row) => {
     try {
-      const copy = await printOrderService.duplicateOrder(row.id, {
+      const copy = await printMediaOrderService.duplicateOrder(row.id, {
         companyId,
         branchId: row.branchId,
         financialYearId,
@@ -170,7 +177,7 @@ export function PrintOrdersList() {
     if (!cancelTarget) return;
     setActionBusy(true);
     try {
-      await printOrderService.cancelOrder(cancelTarget.id, reason);
+      await printMediaOrderService.cancelOrder(cancelTarget.id, reason);
       addToast({
         type: 'info',
         title: 'Order Cancelled',
@@ -189,7 +196,7 @@ export function PrintOrdersList() {
     if (!deleteTarget) return;
     setActionBusy(true);
     try {
-      await printOrderService.deleteDraft(deleteTarget.id);
+      await printMediaOrderService.deleteDraft(deleteTarget.id);
       addToast({
         type: 'success',
         title: 'Draft Deleted',
@@ -260,6 +267,34 @@ export function PrintOrdersList() {
     },
   ];
 
+  const handleExportCsv = async () => {
+    try {
+      await printMediaOrderService.exportCsv(
+        {
+          companyId,
+          branchId: branchFilter,
+          financialYearId,
+          search: searchQuery,
+          clientId: clientFilter,
+          supplierAccountId: supplierFilter,
+          publicationId: publicationFilter,
+          executiveId: executiveFilter,
+          status: statusFilter,
+          startDate,
+          endDate,
+        },
+        columns.slice(0, -1),
+        allFilteredOrders
+      );
+    } catch (err) {
+      addToast({
+        type: 'error',
+        title: 'Export Failed',
+        message: err.message || 'Unable to export CSV.',
+      });
+    }
+  };
+
   const resetFilters = () => {
     setSearchQuery('');
     setBranchOverride(null);
@@ -270,6 +305,7 @@ export function PrintOrdersList() {
     setStatusFilter('all');
     setStartDate('');
     setEndDate('');
+    setCurrentPage(1);
   };
 
   return (
@@ -283,8 +319,8 @@ export function PrintOrdersList() {
           setLoading(true);
           setReloadTick((t) => t + 1);
         }}
-        onExportCsv={() => exportRowsToCsv('print-media-orders.csv', columns.slice(0, -1), filtered)}
-        exportDisabled={filtered.length === 0}
+        onExportCsv={handleExportCsv}
+        exportDisabled={totalItems === 0}
         loading={loading}
         summary={summary}
       />
@@ -298,7 +334,10 @@ export function PrintOrdersList() {
               <input
                 type="text"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setCurrentPage(1);
+                }}
                 placeholder="Order no, client, publisher, caption..."
               />
             </div>
@@ -309,7 +348,10 @@ export function PrintOrdersList() {
             <select
               className="screen-print-orders__select"
               value={branchFilter}
-              onChange={(e) => setBranchOverride(e.target.value)}
+              onChange={(e) => {
+                setBranchOverride(e.target.value);
+                setCurrentPage(1);
+              }}
             >
               <option value="ALL">All Branches</option>
               {companyBranches.map((b) => (
@@ -324,7 +366,10 @@ export function PrintOrdersList() {
             label="Client"
             options={clients.map((c) => ({ value: c.id, label: c.name, meta: c.code }))}
             value={clientFilter}
-            onChange={setClientFilter}
+            onChange={(val) => {
+              setClientFilter(val);
+              setCurrentPage(1);
+            }}
             placeholder="All Clients..."
           />
 
@@ -335,6 +380,7 @@ export function PrintOrdersList() {
             onChange={(val) => {
               setSupplierFilter(val);
               setPublicationFilter('');
+              setCurrentPage(1);
             }}
             placeholder="All Publishers..."
           />
@@ -345,7 +391,10 @@ export function PrintOrdersList() {
               .filter((p) => !supplierFilter || p.supplierId === supplierFilter)
               .map((p) => ({ value: p.id, label: p.name, meta: p.code }))}
             value={publicationFilter}
-            onChange={setPublicationFilter}
+            onChange={(val) => {
+              setPublicationFilter(val);
+              setCurrentPage(1);
+            }}
             placeholder="All Publications..."
           />
 
@@ -353,7 +402,10 @@ export function PrintOrdersList() {
             label="Executive"
             options={executives.map((e) => ({ value: e.id, label: e.name, meta: e.code }))}
             value={executiveFilter}
-            onChange={setExecutiveFilter}
+            onChange={(val) => {
+              setExecutiveFilter(val);
+              setCurrentPage(1);
+            }}
             placeholder="All Executives..."
           />
 
@@ -362,7 +414,10 @@ export function PrintOrdersList() {
             <select
               className="screen-print-orders__select"
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
+              onChange={(e) => {
+                setStatusFilter(e.target.value);
+                setCurrentPage(1);
+              }}
             >
               <option value="all">All Statuses</option>
               {ORDER_STATUSES.map((st) => (
@@ -379,7 +434,10 @@ export function PrintOrdersList() {
               type="date"
               className="screen-print-orders__select"
               value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
+              onChange={(e) => {
+                setStartDate(e.target.value);
+                setCurrentPage(1);
+              }}
             />
           </label>
 
@@ -389,7 +447,10 @@ export function PrintOrdersList() {
               type="date"
               className="screen-print-orders__select"
               value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
+              onChange={(e) => {
+                setEndDate(e.target.value);
+                setCurrentPage(1);
+              }}
             />
           </label>
 
@@ -417,7 +478,7 @@ export function PrintOrdersList() {
         <div className="screen-print-orders__table-card">
           <DataTable
             columns={columns}
-            data={loading ? [] : pagedItems}
+            data={loading ? [] : orders}
             rowKey="id"
             onRowClick={(row) => navigate(`/billing/order-forms/print/${row.id}`)}
             emptyTitle={loading ? 'Loading Print Media orders...' : 'No Print Media orders found'}
@@ -434,7 +495,10 @@ export function PrintOrdersList() {
                 pageSize={pageSize}
                 totalItems={totalItems}
                 onPageChange={setCurrentPage}
-                onPageSizeChange={setPageSize}
+                onPageSizeChange={(nextSize) => {
+                  setPageSize(nextSize);
+                  setCurrentPage(1);
+                }}
               />
             </div>
           ) : null}

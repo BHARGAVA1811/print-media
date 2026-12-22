@@ -1,0 +1,23 @@
+# Visual Studio / IDE cache & local state
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.vsidx
+.idea/
+.vscode/
+
+# .NET build outputs
+bin/
+obj/
+out/
+
+# Node / Frontend artifacts
+node_modules/
+dist/
+
+# Logs & OS junk
+*.log
+Thumbs.db
+.DS_Store

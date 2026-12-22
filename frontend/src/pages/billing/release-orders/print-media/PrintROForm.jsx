@@ -19,13 +19,9 @@ import {
   SearchableDropdown,
 } from '../../../../components';
 import { printROService, validatePrintRO, validatePrintROEntry } from '../../../../services/printROService';
-import { releaseOrderService } from '../../../../services/releaseOrderService';
-import { orderService } from '../../../../services/orderService';
-import { accountService } from '../../../../services/accountService';
-import { publicationService } from '../../../../services/publicationService';
-import { editionService } from '../../../../services/editionService';
-import { positionService } from '../../../../services/positionService';
-import { languageService } from '../../../../services/languageService';
+import { printReleaseOrderService } from '../../../../services/printReleaseOrderService';
+import { printMediaOrderService } from '../../../../services/printMediaOrderService';
+import { billingMasterService } from '../../../../services/billingMasterService';
 import { attachmentService } from '../../../../services/attachmentService';
 import { masterService } from '../../../../services/masterService';
 import { PRINT_MATERIAL_SUGGESTIONS } from '../../../../mock/ordersData';
@@ -98,6 +94,7 @@ export function PrintROForm() {
     roDoneBy: user?.username || 'admin',
     lifecycleStatus: 'Draft',
     editReason: '',
+    rowVersion: '',
   });
 
   const [entries, setEntries] = useState([]);
@@ -160,31 +157,30 @@ export function PrintROForm() {
   useEffect(() => {
     let active = true;
     Promise.all([
-      accountService.getAll({ companyId, accountCategory: 'Client', status: isEdit ? 'all' : 'Active' }),
-      accountService.getSupplierAccounts({ companyId, mediaType: 'Print Media', includeInactive: isEdit }),
-      publicationService.getAll({ companyId, mediaType: 'Print Media', status: isEdit ? 'all' : 'Active' }),
-      editionService.getAll({ companyId, mediaType: 'Print Media', status: isEdit ? 'all' : 'Active' }),
-      positionService.getAll({ companyId, mediaType: 'Print Media', status: isEdit ? 'all' : 'Active' }),
-      languageService.getAll({ status: isEdit ? 'all' : 'Active' }),
-      orderService.getExecutives({ companyId, branchId: defaultBranch, includeInactive: isEdit }),
-      orderService.getEligibleOrdersForRelease({
+      billingMasterService.getClients({ companyId, status: isEdit ? 'all' : 'Active' }),
+      billingMasterService.getPublishers({ companyId, mediaType: 'Print Media', includeInactive: isEdit }),
+      billingMasterService.getPublications({ companyId, mediaType: 'Print Media' }),
+      billingMasterService.getEditions({ companyId, mediaType: 'Print Media', status: isEdit ? 'all' : 'Active' }),
+      billingMasterService.getPositions({ companyId, mediaType: 'Print Media', status: isEdit ? 'all' : 'Active' }),
+      billingMasterService.getLanguages({ status: isEdit ? 'all' : 'Active' }),
+      billingMasterService.getExecutives({ companyId, branchId: defaultBranch, includeInactive: isEdit }),
+      printReleaseOrderService.getEligiblePrintOrders({
         companyId,
         financialYearId,
-        mediaType: 'Print',
       }),
     ]).then(([cli, sup, pub, edt, pos, lng, exc, eligOrders]) => {
       if (!active) return;
-      setClients(cli);
-      setSuppliers(sup);
-      setPublications(pub);
-      setEditions(edt);
-      setPositions(pos);
-      setLanguages(lng);
-      setExecutives(exc);
-      setEligibleOrders(eligOrders);
+      setClients(Array.isArray(cli) ? cli : []);
+      setSuppliers(Array.isArray(sup) ? sup : []);
+      setPublications(Array.isArray(pub) ? pub.filter((p) => isEdit || p.status !== 'Inactive') : []);
+      setEditions(Array.isArray(edt) ? edt : []);
+      setPositions(Array.isArray(pos) ? pos : []);
+      setLanguages(Array.isArray(lng) ? lng : []);
+      setExecutives(Array.isArray(exc) ? exc : []);
+      setEligibleOrders(Array.isArray(eligOrders) ? eligOrders : []);
 
       if (!id && initialOrderIdParam) {
-        const pre = eligOrders.find((o) => o.id === initialOrderIdParam);
+        const pre = (Array.isArray(eligOrders) ? eligOrders : []).find((o) => o.id === initialOrderIdParam);
         if (pre) {
           applySelectedOrderToState(pre);
         }
@@ -192,7 +188,7 @@ export function PrintROForm() {
     });
 
     if (id) {
-      printROService.getById(id, companyId).then(async (rec) => {
+      printReleaseOrderService.getById(id, companyId).then(async (rec) => {
         if (!active || !rec) return;
         setForm({
           branchId: rec.branchId || defaultBranch,
@@ -211,15 +207,16 @@ export function PrintROForm() {
           roDoneBy: rec.roDoneBy || user?.username || 'admin',
           lifecycleStatus: rec.lifecycleStatus || 'Draft',
           editReason: '',
+          rowVersion: rec.rowVersion || '',
         });
         setEntries((rec.entries || []).map((e) => printROService.calculateEntry(e)));
         setHasExecutedOrBilled(Boolean(rec.hasExecutedOrBilledEntries));
 
         if (rec.sourceOrderId) {
-          const srcOrd = await orderService.getOrderById(rec.sourceOrderId, companyId);
+          const srcOrd = await printMediaOrderService.getById(rec.sourceOrderId, companyId).catch(() => null);
           if (active && srcOrd) {
-            const deps = await orderService.checkReleaseOrderDependencies(srcOrd.id);
-            setSelectedOrder({ ...srcOrd, releasedEntryIds: deps.linkedEntryIds });
+            const deps = await printMediaOrderService.getReleaseDependencies(srcOrd.id).catch(() => ({ linkedEntryIds: [] }));
+            setSelectedOrder({ ...srcOrd, releasedEntryIds: deps.linkedEntryIds || [] });
             setSharedAttachmentIds(srcOrd.attachmentIds || []);
           }
         }
@@ -228,17 +225,17 @@ export function PrintROForm() {
           if (active) setAttachments(atts);
         }
       });
-    } else {
-      releaseOrderService
-        .generateRONumber({
+    } else if (defaultBranch) {
+      printReleaseOrderService
+        .getNextRONumber({
           companyId,
           branchId: defaultBranch,
           financialYearId,
-          mediaType: 'Print',
         })
         .then((num) => {
-          if (active) setForm((p) => ({ ...p, roNumber: num }));
-        });
+          if (active && num) setForm((p) => ({ ...p, roNumber: num }));
+        })
+        .catch(() => {});
     }
 
     return () => {
@@ -469,8 +466,8 @@ export function PrintROForm() {
     setSaving(true);
     try {
       const saved = isDraft
-        ? await printROService.saveDraft(payload, id || null)
-        : await printROService.issueRO(payload, id || null);
+        ? await printReleaseOrderService.saveDraft(payload, id || null)
+        : await printReleaseOrderService.issueRO(payload, id || null);
 
       addToast({
         type: 'success',
@@ -479,12 +476,13 @@ export function PrintROForm() {
       });
 
       if (mode === 'saveAndNewDraft' || mode === 'saveAndNewIssue') {
-        const nextNum = await releaseOrderService.generateRONumber({
-          companyId,
-          branchId: defaultBranch,
-          financialYearId,
-          mediaType: 'Print',
-        });
+        const nextNum = defaultBranch
+          ? await printReleaseOrderService.getNextRONumber({
+              companyId,
+              branchId: defaultBranch,
+              financialYearId,
+            })
+          : '';
         setForm({
           branchId: defaultBranch,
           roNumber: nextNum,
@@ -502,6 +500,7 @@ export function PrintROForm() {
           roDoneBy: user?.username || 'admin',
           lifecycleStatus: 'Draft',
           editReason: '',
+          rowVersion: '',
         });
         setSelectedOrder(null);
         setEntries([]);
@@ -593,12 +592,11 @@ export function PrintROForm() {
         selectedOrder={selectedOrder}
         onChangeField={handleFieldChange}
         onBranchChange={async (nextBranch) => {
-          const nextNum = !isEdit
-            ? await releaseOrderService.generateRONumber({
+          const nextNum = !isEdit && nextBranch
+            ? await printReleaseOrderService.getNextRONumber({
                 companyId,
                 branchId: nextBranch,
                 financialYearId,
-                mediaType: 'Print',
               })
             : form.roNumber;
           setForm((p) => ({ ...p, branchId: nextBranch, roNumber: nextNum }));
@@ -615,11 +613,11 @@ export function PrintROForm() {
           setDirty(true);
         }}
         onRegenerateNumber={async () => {
-          const num = await releaseOrderService.generateRONumber({
+          if (!form.branchId) return;
+          const num = await printReleaseOrderService.getNextRONumber({
             companyId,
             branchId: form.branchId,
             financialYearId,
-            mediaType: 'Print',
           });
           setForm((p) => ({ ...p, roNumber: num }));
         }}

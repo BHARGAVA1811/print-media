@@ -46,7 +46,16 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddScoped<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>();
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<ICompanyService, CompanyService>();
+builder.Services.AddScoped<IBranchService, BranchService>();
+builder.Services.AddScoped<IPlacesService, PlacesService>();
+builder.Services.AddScoped<IAccountsService, AccountsService>();
 builder.Services.AddScoped<IDashboardService, DashboardService>();
+builder.Services.AddScoped<IBillingMasterService, BillingMasterService>();
+builder.Services.AddScoped<IPrintMediaOrderService, PrintMediaOrderService>();
+builder.Services.AddScoped<IElectronicMediaOrderService, ElectronicMediaOrderService>();
+builder.Services.AddScoped<IPrintReleaseOrderService, PrintReleaseOrderService>();
+builder.Services.AddScoped<IElectronicReleaseOrderService, ElectronicReleaseOrderService>();
 
 // --- Controllers & Consistent ProblemDetails Validation Responses ---
 builder.Services.AddControllers()
@@ -231,9 +240,14 @@ using (var scope = app.Services.CreateScope())
         await db.Database.EnsureCreatedAsync();
         await DatabaseSeeder.SeedAsync(db, passwordHasher, seedOptions, logger);
         await DashboardSchemaAndSeeder.EnsureSchemaAsync(db, logger);
+        await OrderSchemaAndSeeder.EnsureSchemaAsync(db, logger);
+        await ReleaseOrderSchemaAndSeeder.EnsureSchemaAsync(db, logger);
         if (app.Environment.IsDevelopment())
         {
             await DashboardSchemaAndSeeder.SeedSampleDataIfEmptyAsync(db, logger);
+            await OrderSchemaAndSeeder.SeedSampleDataIfEmptyAsync(db, logger);
+            await ReleaseOrderSchemaAndSeeder.SeedSamplePrintRosIfEmptyAsync(db, logger);
+            await ReleaseOrderSchemaAndSeeder.SeedSampleElectronicRosIfEmptyAsync(db, logger);
         }
     }
     catch (Exception ex)

@@ -7,10 +7,40 @@ public sealed class Company
     public string Name { get; set; } = string.Empty;
     public string ShortName { get; set; } = string.Empty;
     public string Initials { get; set; } = string.Empty;
+    public string CompanyType { get; set; } = "Private Limited";
+    public string? LogoDataUrl { get; set; }
+    public string? Location { get; set; }
+    public string? ContactPerson { get; set; }
+    public string? Mobile { get; set; }
+    public string? AlternateMobile { get; set; }
+    public string? Email { get; set; }
+    public string? Website { get; set; }
+    public string? AddressLine1 { get; set; }
+    public string? AddressLine2 { get; set; }
+    public string? CountryId { get; set; }
+    public string? CountryName { get; set; }
+    public string? StateId { get; set; }
+    public string? StateName { get; set; }
+    public string? DistrictId { get; set; }
+    public string? DistrictName { get; set; }
+    public string? CityId { get; set; }
+    public string? CityName { get; set; }
+    public string? PinCode { get; set; }
+    public string GstRegistrationStatus { get; set; } = "Registered";
+    public bool IsGstRegistered { get; set; } = true;
+    public string? Gstin { get; set; }
+    public string? Pan { get; set; }
+    public string? Cin { get; set; }
+    public string? StateCode { get; set; }
     public string? DefaultFinancialYearId { get; set; }
     public string? DefaultBranch { get; set; }
     public bool IsActive { get; set; } = true;
+    public string? Remarks { get; set; }
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+    public string? CreatedBy { get; set; }
+    public DateTime? UpdatedAtUtc { get; set; }
+    public string? UpdatedBy { get; set; }
+    public string RowVersion { get; set; } = Guid.NewGuid().ToString("N");
 
     public ICollection<Branch> Branches { get; set; } = new List<Branch>();
 }
@@ -23,7 +53,109 @@ public sealed class Branch
 
     public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
+    public string? ShortName { get; set; }
+    public string BranchType { get; set; } = "Branch Office";
+    public bool IsHeadOffice { get; set; }
+    public bool IsDefault { get; set; }
+
+    public string? ManagerName { get; set; }
+    public string? ContactPerson { get; set; }
+    public string? Mobile { get; set; }
+    public string? AlternateMobile { get; set; }
+    public string? Email { get; set; }
+    public string? Landline { get; set; }
+
+    public string? AddressLine1 { get; set; }
+    public string? AddressLine2 { get; set; }
+    public string? CountryId { get; set; }
+    public string? CountryName { get; set; }
+    public string? StateId { get; set; }
+    public string? StateName { get; set; }
+    public string? DistrictId { get; set; }
+    public string? DistrictName { get; set; }
+    public string? CityId { get; set; }
+    public string? CityName { get; set; }
+    public string? PinCode { get; set; }
+    public string? Location { get; set; }
+
+    public string GstRegistrationStatus { get; set; } = "Unregistered";
+    public string? Gstin { get; set; }
+    public string? Pan { get; set; }
+    public string? StateCode { get; set; }
+
+    public DateOnly? OpeningDate { get; set; }
+    public string? Remarks { get; set; }
+    public string? LegacyBranchKey { get; set; }
     public bool IsActive { get; set; } = true;
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+    public string? CreatedBy { get; set; }
+    public DateTime? UpdatedAtUtc { get; set; }
+    public string? UpdatedBy { get; set; }
+    public string RowVersion { get; set; } = Guid.NewGuid().ToString("N");
+}
+
+public sealed class Country
+{
+    public string Id { get; set; } = string.Empty;
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public bool IsActive { get; set; } = true;
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+    public DateTime? UpdatedAtUtc { get; set; }
+}
+
+public sealed class State
+{
+    public string Id { get; set; } = string.Empty;
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string CountryId { get; set; } = string.Empty;
+    public string? GstStateCode { get; set; }
+    public bool IsActive { get; set; } = true;
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+    public DateTime? UpdatedAtUtc { get; set; }
+}
+
+public sealed class District
+{
+    public string Id { get; set; } = string.Empty;
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string CountryId { get; set; } = string.Empty;
+    public string StateId { get; set; } = string.Empty;
+    public bool IsActive { get; set; } = true;
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+    public DateTime? UpdatedAtUtc { get; set; }
+}
+
+public sealed class City
+{
+    public string Id { get; set; } = string.Empty;
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string CountryId { get; set; } = string.Empty;
+    public string StateId { get; set; } = string.Empty;
+    public string DistrictId { get; set; } = string.Empty;
+    public string? PinCode { get; set; }
+    public bool IsActive { get; set; } = true;
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+    public DateTime? UpdatedAtUtc { get; set; }
+}
+
+public sealed class Area
+{
+    public string Id { get; set; } = string.Empty;
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string CountryId { get; set; } = string.Empty;
+    public string StateId { get; set; } = string.Empty;
+    public string DistrictId { get; set; } = string.Empty;
+    public string CityId { get; set; } = string.Empty;
+    public string? PinCode { get; set; }
+    public string? Description { get; set; }
+    public bool IsActive { get; set; } = true;
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+    public DateTime? UpdatedAtUtc { get; set; }
 }
 
 public sealed class FinancialYear
@@ -75,6 +207,32 @@ public sealed class ReleaseOrder
     public bool PublisherBillLogged { get; set; }
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 
+    // Extended Release Order metadata (nullable for Dashboard compatibility)
+    public string? SourceType { get; set; } // ORDER_FORM | DIRECT
+    public string? SourceOrderId { get; set; }
+    public string? SourceOrderNumber { get; set; }
+    public string? PublicationId { get; set; }
+    public string? ProgrammeId { get; set; }
+    public string? ProgrammeName { get; set; }
+    public string? Product { get; set; }
+    public string? KeyNumber { get; set; }
+    public string? ExecutiveId { get; set; }
+    public string? ExecutiveName { get; set; }
+    public string? SupplierName { get; set; }
+    public string? Caption { get; set; }
+    public string? Scheme { get; set; }
+    public string? Request { get; set; }
+    public string? SpecialInstructions { get; set; }
+    public string? RoDoneBy { get; set; }
+    public decimal TotalSupplierValue { get; set; }
+    public decimal EstimatedMargin { get; set; }
+    public DateTime? IssuedAtUtc { get; set; }
+    public DateTime? UpdatedAtUtc { get; set; }
+    public DateTime? CancelledAtUtc { get; set; }
+    public string? CancellationReason { get; set; }
+    public string? EditReason { get; set; }
+    public string? RowVersion { get; set; }
+
     public ICollection<ReleaseOrderEntry> Entries { get; set; } = new List<ReleaseOrderEntry>();
 }
 
@@ -85,12 +243,54 @@ public sealed class ReleaseOrderEntry
     public ReleaseOrder ReleaseOrder { get; set; } = null!;
 
     public string ExecutionStatus { get; set; } = "Pending"; // Pending | Published | Telecast | Not Telecast | Cancelled
-    public string BillingStatus { get; set; } = "Unbilled"; // Unbilled | Billed to Client
+    public string BillingStatus { get; set; } = "Unbilled"; // Unbilled | Not Billed | Billed to Client
     public string? ClientBillId { get; set; }
     public string? PublisherBillId { get; set; }
     public string PublisherBillingStatus { get; set; } = "Unbilled"; // Unbilled | Billed
     public decimal ClientValue { get; set; }
     public decimal SupplierValue { get; set; }
+
+    // Extended Print / Electronic RO entry specs (nullable for Dashboard compatibility)
+    public string? SourceOrderEntryId { get; set; }
+    public DateOnly? PublishDate { get; set; }
+    public string? PublicationId { get; set; }
+    public string? PublicationName { get; set; }
+    public string? EditionId { get; set; }
+    public string? EditionName { get; set; }
+    public string? PositionId { get; set; }
+    public string? PositionName { get; set; }
+    public string? LanguageId { get; set; }
+    public string? LanguageName { get; set; }
+    public string? Material { get; set; }
+    public decimal Width { get; set; }
+    public decimal Height { get; set; }
+    public decimal ClientRate { get; set; }
+    public decimal ExtraPercentage { get; set; }
+    public decimal DesignCharges { get; set; }
+    public decimal PublisherWidth { get; set; }
+    public decimal PublisherHeight { get; set; }
+    public decimal PublisherColumnCm { get; set; }
+    public decimal PublisherRate { get; set; }
+    public decimal OriginalClientValue { get; set; }
+    public decimal OriginalPublisherValue { get; set; }
+
+    // Electronic Media telecast fields (nullable/0 for Print entries)
+    public string? TelecastTimeFrom { get; set; }
+    public string? TelecastTimeTo { get; set; }
+    public bool IsNextDay { get; set; }
+    public string? Category { get; set; }
+    public decimal DurationSeconds { get; set; }
+    public string? ClientRateBasis { get; set; }
+    public decimal MediaCompanyDurationSeconds { get; set; }
+    public string? MediaCompanyRateBasis { get; set; }
+    public decimal MediaCompanyRate { get; set; }
+}
+
+public sealed class RoNumberCounter
+{
+    public string CounterKey { get; set; } = string.Empty;
+    public int LastSequence { get; set; }
+    public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
 }
 
 public sealed class ClientBill
