@@ -27,6 +27,11 @@ public interface IAccountsService
     Task<VoucherDto> PostVoucherAsync(string userId, string id, CancellationToken ct = default);
     Task<VoucherDto> ReverseVoucherAsync(string userId, string id, ReverseVoucherRequestDto request, CancellationToken ct = default);
     Task DeleteDraftVoucherAsync(string userId, string id, CancellationToken ct = default);
+
+    Task<BankBookResponseDto> GetBankBookAsync(BankBookQueryDto query, CancellationToken ct = default);
+    Task<CashBookResponseDto> GetCashBookAsync(CashBookQueryDto query, CancellationToken ct = default);
+    Task<DayBookResponseDto> GetDayBookAsync(DayBookQueryDto query, CancellationToken ct = default);
+    Task<TrialBalanceResponseDto> GetTrialBalanceAsync(TrialBalanceQueryDto query, CancellationToken ct = default);
 }
 
 public sealed partial class AccountsService : IAccountsService
@@ -975,6 +980,486 @@ public sealed partial class AccountsService : IAccountsService
 
         _db.AccountingVouchers.Remove(voucher);
         await _db.SaveChangesAsync(ct);
+    }
+
+    // ---------------- FINANCIAL REPORTS (Bank Book, Cash Book, Day Book, Trial Balance) ----------------
+
+    public async Task<BankBookResponseDto> GetBankBookAsync(
+        BankBookQueryDto query,
+        CancellationToken ct = default)
+    {
+        var (companyId, branchId, fyId, fromDate, toDate) = await ResolveScopeAsync(new AccountsScopeQueryDto
+        {
+            CompanyId = query.CompanyId,
+            BranchId = query.BranchId,
+            FinancialYearId = query.FinancialYearId,
+            FromDate = query.FromDate,
+            ToDate = query.ToDate
+        }, ct);
+
+        var bankAccountsQuery = _db.AccountMasters
+            .AsNoTracking()
+            .Where(a => a.CompanyId == companyId && a.AccountCategory == "Bank" && a.IsActive);
+        if (!string.IsNullOrWhiteSpace(query.BankAccountId))
+            bankAccountsQuery = bankAccountsQuery.Where(a => a.Id == query.BankAccountId.Trim());
+        var bankAccounts = await bankAccountsQuery.OrderBy(a => a.Code).ToListAsync(ct);
+
+        var obQuery = _db.AccountOpeningBalances
+            .AsNoTracking()
+            .Where(ob => ob.CompanyId == companyId && ob.FinancialYearId == fyId);
+        if (!IsAllBranches(branchId)) obQuery = obQuery.Where(ob => ob.BranchId == branchId);
+        var openings = await obQuery.ToListAsync(ct);
+
+        var jeQuery = _db.JournalEntries
+            .AsNoTracking()
+            .Where(je =>
+                je.CompanyId == companyId &&
+                je.FinancialYearId == fyId &&
+                je.PostingStatus == "Posted" &&
+                je.TransactionDate <= toDate);
+        if (!IsAllBranches(branchId)) jeQuery = jeQuery.Where(je => je.BranchId == branchId);
+        var allEntries = await jeQuery.OrderBy(je => je.TransactionDate).ThenBy(je => je.CreatedAtUtc).ToListAsync(ct);
+
+        var vouchers = await _db.AccountingVouchers
+            .AsNoTracking()
+            .Where(v => v.CompanyId == companyId && v.FinancialYearId == fyId)
+            .ToDictionaryAsync(v => v.Id, ct);
+
+        var refSearch = (query.ReferenceSearch ?? string.Empty).Trim();
+        var txFilter = (query.TransactionType ?? "all").Trim();
+        var modeFilter = (query.PaymentMode ?? "all").Trim();
+
+        var sections = new List<BankBookSectionDto>();
+        decimal grandOpen = 0m, grandDep = 0m, grandWd = 0m, grandClose = 0m;
+
+        foreach (var acc in bankAccounts)
+        {
+            var baseOpening = openings
+                .Where(ob => ob.AccountId == acc.Id)
+                .Sum(x => string.Equals(x.DrCr, "Cr", StringComparison.OrdinalIgnoreCase) ? -x.OpeningBalance : x.OpeningBalance);
+
+            var accEntries = allEntries.Where(e => e.AccountId == acc.Id).ToList();
+            var priorDelta = accEntries
+                .Where(e => e.TransactionDate < fromDate)
+                .Sum(e => string.Equals(e.DrCr, "DR", StringComparison.OrdinalIgnoreCase) ? e.Amount : -e.Amount);
+
+            var opening = baseOpening + priorDelta;
+            var running = opening;
+            decimal dep = 0m, wd = 0m;
+            var rows = new List<BankBookRowDto>();
+
+            foreach (var e in accEntries.Where(e => e.TransactionDate >= fromDate && e.TransactionDate <= toDate))
+            {
+                vouchers.TryGetValue(e.VoucherId ?? string.Empty, out var v);
+                if (!string.Equals(txFilter, "all", StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(v?.VoucherType ?? e.SourceDocumentType, txFilter, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (!string.Equals(modeFilter, "all", StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(v?.PaymentMode ?? string.Empty, modeFilter, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (!string.IsNullOrEmpty(refSearch) &&
+                    !ContainsIgnoreCase(e.SourceDocumentNumber, refSearch) &&
+                    !ContainsIgnoreCase(v?.ReferenceNumber, refSearch) &&
+                    !ContainsIgnoreCase(e.Narration, refSearch) &&
+                    !ContainsIgnoreCase(v?.PartyName, refSearch))
+                    continue;
+
+                var isDr = string.Equals(e.DrCr, "DR", StringComparison.OrdinalIgnoreCase);
+                var depAmt = isDr ? e.Amount : 0m;
+                var wdAmt = isDr ? 0m : e.Amount;
+                dep += depAmt;
+                wd += wdAmt;
+                running += depAmt - wdAmt;
+
+                rows.Add(new BankBookRowDto
+                {
+                    Id = e.Id,
+                    VoucherId = e.VoucherId ?? string.Empty,
+                    TransactionDate = e.TransactionDate.ToString("yyyy-MM-dd"),
+                    VoucherNumber = e.SourceDocumentNumber,
+                    TransactionType = v?.VoucherType ?? e.SourceDocumentType,
+                    PaymentMode = v?.PaymentMode ?? "—",
+                    ReferenceNumber = v?.ReferenceNumber ?? string.Empty,
+                    Particulars = e.Narration ?? "—",
+                    Counterparty = v?.PartyName ?? "—",
+                    DepositAmount = depAmt,
+                    WithdrawalAmount = wdAmt,
+                    RunningBalance = Math.Abs(running),
+                    RunningDrCr = running >= 0 ? "Dr" : "Cr"
+                });
+            }
+
+            grandOpen += opening;
+            grandDep += dep;
+            grandWd += wd;
+            grandClose += running;
+
+            sections.Add(new BankBookSectionDto
+            {
+                AccountId = acc.Id,
+                AccountCode = acc.Code,
+                AccountName = acc.Name,
+                MaskedAccountRef = acc.MaskedAccountRef ?? string.Empty,
+                OpeningBalance = Math.Abs(opening),
+                OpeningDrCr = opening >= 0 ? "Dr" : "Cr",
+                TotalDeposits = dep,
+                TotalWithdrawals = wd,
+                ClosingBalance = Math.Abs(running),
+                ClosingDrCr = running >= 0 ? "Dr" : "Cr",
+                Rows = rows
+            });
+        }
+
+        return new BankBookResponseDto
+        {
+            FromDate = fromDate.ToString("yyyy-MM-dd"),
+            ToDate = toDate.ToString("yyyy-MM-dd"),
+            Sections = sections,
+            Summary = new BankBookSummaryDto
+            {
+                OpeningBalance = grandOpen,
+                TotalDeposits = grandDep,
+                TotalWithdrawals = grandWd,
+                ClosingBalance = grandClose
+            }
+        };
+    }
+
+    public async Task<CashBookResponseDto> GetCashBookAsync(
+        CashBookQueryDto query,
+        CancellationToken ct = default)
+    {
+        var (companyId, branchId, fyId, fromDate, toDate) = await ResolveScopeAsync(new AccountsScopeQueryDto
+        {
+            CompanyId = query.CompanyId,
+            BranchId = query.BranchId,
+            FinancialYearId = query.FinancialYearId,
+            FromDate = query.FromDate,
+            ToDate = query.ToDate
+        }, ct);
+
+        var cashAccountsQuery = _db.AccountMasters
+            .AsNoTracking()
+            .Where(a => a.CompanyId == companyId && a.AccountCategory == "Cash" && a.IsActive);
+        if (!string.IsNullOrWhiteSpace(query.CashAccountId))
+            cashAccountsQuery = cashAccountsQuery.Where(a => a.Id == query.CashAccountId.Trim());
+        var cashAccounts = await cashAccountsQuery.OrderBy(a => a.Code).ToListAsync(ct);
+
+        var obQuery = _db.AccountOpeningBalances
+            .AsNoTracking()
+            .Where(ob => ob.CompanyId == companyId && ob.FinancialYearId == fyId);
+        if (!IsAllBranches(branchId)) obQuery = obQuery.Where(ob => ob.BranchId == branchId);
+        var openings = await obQuery.ToListAsync(ct);
+
+        var jeQuery = _db.JournalEntries
+            .AsNoTracking()
+            .Where(je =>
+                je.CompanyId == companyId &&
+                je.FinancialYearId == fyId &&
+                je.PostingStatus == "Posted" &&
+                je.TransactionDate <= toDate);
+        if (!IsAllBranches(branchId)) jeQuery = jeQuery.Where(je => je.BranchId == branchId);
+        var allEntries = await jeQuery.OrderBy(je => je.TransactionDate).ThenBy(je => je.CreatedAtUtc).ToListAsync(ct);
+
+        var vouchers = await _db.AccountingVouchers
+            .AsNoTracking()
+            .Where(v => v.CompanyId == companyId && v.FinancialYearId == fyId)
+            .ToDictionaryAsync(v => v.Id, ct);
+
+        var sections = new List<CashBookSectionDto>();
+        decimal grandOpen = 0m, grandRec = 0m, grandPay = 0m, grandClose = 0m;
+
+        foreach (var acc in cashAccounts)
+        {
+            var baseOpening = openings
+                .Where(ob => ob.AccountId == acc.Id)
+                .Sum(x => string.Equals(x.DrCr, "Cr", StringComparison.OrdinalIgnoreCase) ? -x.OpeningBalance : x.OpeningBalance);
+
+            var accEntries = allEntries.Where(e => e.AccountId == acc.Id).ToList();
+            var priorDelta = accEntries
+                .Where(e => e.TransactionDate < fromDate)
+                .Sum(e => string.Equals(e.DrCr, "DR", StringComparison.OrdinalIgnoreCase) ? e.Amount : -e.Amount);
+
+            var opening = baseOpening + priorDelta;
+            var running = opening;
+            decimal rec = 0m, pay = 0m;
+            var rows = new List<CashBookRowDto>();
+
+            foreach (var e in accEntries.Where(e => e.TransactionDate >= fromDate && e.TransactionDate <= toDate))
+            {
+                vouchers.TryGetValue(e.VoucherId ?? string.Empty, out var v);
+                var isDr = string.Equals(e.DrCr, "DR", StringComparison.OrdinalIgnoreCase);
+                var recAmt = isDr ? e.Amount : 0m;
+                var payAmt = isDr ? 0m : e.Amount;
+                rec += recAmt;
+                pay += payAmt;
+                running += recAmt - payAmt;
+
+                rows.Add(new CashBookRowDto
+                {
+                    Id = e.Id,
+                    VoucherId = e.VoucherId ?? string.Empty,
+                    TransactionDate = e.TransactionDate.ToString("yyyy-MM-dd"),
+                    VoucherNumber = e.SourceDocumentNumber,
+                    TransactionType = v?.VoucherType ?? e.SourceDocumentType,
+                    Particulars = e.Narration ?? "—",
+                    Counterparty = v?.PartyName ?? "—",
+                    ReceiptAmount = recAmt,
+                    PaymentAmount = payAmt,
+                    RunningBalance = Math.Abs(running),
+                    RunningDrCr = running >= 0 ? "Dr" : "Cr"
+                });
+            }
+
+            grandOpen += opening;
+            grandRec += rec;
+            grandPay += pay;
+            grandClose += running;
+
+            sections.Add(new CashBookSectionDto
+            {
+                AccountId = acc.Id,
+                AccountCode = acc.Code,
+                AccountName = acc.Name,
+                OpeningBalance = Math.Abs(opening),
+                OpeningDrCr = opening >= 0 ? "Dr" : "Cr",
+                TotalReceipts = rec,
+                TotalPayments = pay,
+                ClosingBalance = Math.Abs(running),
+                ClosingDrCr = running >= 0 ? "Dr" : "Cr",
+                Rows = rows
+            });
+        }
+
+        return new CashBookResponseDto
+        {
+            FromDate = fromDate.ToString("yyyy-MM-dd"),
+            ToDate = toDate.ToString("yyyy-MM-dd"),
+            Sections = sections,
+            Summary = new CashBookSummaryDto
+            {
+                OpeningBalance = grandOpen,
+                TotalReceipts = grandRec,
+                TotalPayments = grandPay,
+                ClosingBalance = grandClose
+            }
+        };
+    }
+
+    public async Task<DayBookResponseDto> GetDayBookAsync(
+        DayBookQueryDto query,
+        CancellationToken ct = default)
+    {
+        var (companyId, branchId, fyId, fromDate, toDate) = await ResolveScopeAsync(new AccountsScopeQueryDto
+        {
+            CompanyId = query.CompanyId,
+            BranchId = query.BranchId,
+            FinancialYearId = query.FinancialYearId,
+            FromDate = query.FromDate,
+            ToDate = query.ToDate
+        }, ct);
+
+        var jeQuery = _db.JournalEntries
+            .AsNoTracking()
+            .Where(je =>
+                je.CompanyId == companyId &&
+                je.FinancialYearId == fyId &&
+                je.PostingStatus == "Posted" &&
+                je.TransactionDate >= fromDate &&
+                je.TransactionDate <= toDate);
+
+        if (!IsAllBranches(branchId)) jeQuery = jeQuery.Where(je => je.BranchId == branchId);
+        if (!string.IsNullOrWhiteSpace(query.AccountId)) jeQuery = jeQuery.Where(je => je.AccountId == query.AccountId.Trim());
+
+        var entries = await jeQuery
+            .OrderByDescending(je => je.TransactionDate)
+            .ThenByDescending(je => je.CreatedAtUtc)
+            .ToListAsync(ct);
+
+        var vouchers = await _db.AccountingVouchers
+            .AsNoTracking()
+            .Where(v => v.CompanyId == companyId && v.FinancialYearId == fyId)
+            .ToDictionaryAsync(v => v.Id, ct);
+
+        var filtered = entries.Where(e =>
+        {
+            vouchers.TryGetValue(e.VoucherId ?? string.Empty, out var v);
+            var txType = v?.VoucherType ?? e.SourceDocumentType;
+            var mod = e.SourceDocumentType == "Voucher" ? "Accounts" : "Billing";
+            if (!string.IsNullOrWhiteSpace(query.VoucherType) &&
+                !string.Equals(query.VoucherType, "all", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(txType, query.VoucherType.Trim(), StringComparison.OrdinalIgnoreCase))
+                return false;
+            if (!string.IsNullOrWhiteSpace(query.SourceModule) &&
+                !string.Equals(query.SourceModule, "all", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(mod, query.SourceModule.Trim(), StringComparison.OrdinalIgnoreCase))
+                return false;
+            return true;
+        }).ToList();
+
+        var txGroups = filtered
+            .GroupBy(e => !string.IsNullOrWhiteSpace(e.VoucherId) ? e.VoucherId! : $"{e.SourceDocumentType}::{e.SourceDocumentId}")
+            .Select(g =>
+            {
+                var first = g.First();
+                vouchers.TryGetValue(first.VoucherId ?? string.Empty, out var v);
+                var dr = g.Where(x => string.Equals(x.DrCr, "DR", StringComparison.OrdinalIgnoreCase)).Sum(x => x.Amount);
+                var cr = g.Where(x => string.Equals(x.DrCr, "CR", StringComparison.OrdinalIgnoreCase)).Sum(x => x.Amount);
+                return new DayBookTransactionDto
+                {
+                    TxKey = g.Key,
+                    VoucherId = first.VoucherId ?? string.Empty,
+                    SourceDocumentId = first.SourceDocumentId,
+                    SourceModule = first.SourceDocumentType == "Voucher" ? "Accounts" : "Billing",
+                    PostingDate = first.TransactionDate.ToString("yyyy-MM-dd"),
+                    VoucherNumber = first.SourceDocumentNumber,
+                    TransactionType = v?.VoucherType ?? first.SourceDocumentType,
+                    DebitAmount = dr,
+                    CreditAmount = cr,
+                    Lines = g.Select(MapJournalDto).ToList()
+                };
+            })
+            .ToList();
+
+        var totalDr = filtered.Where(x => string.Equals(x.DrCr, "DR", StringComparison.OrdinalIgnoreCase)).Sum(x => x.Amount);
+        var totalCr = filtered.Where(x => string.Equals(x.DrCr, "CR", StringComparison.OrdinalIgnoreCase)).Sum(x => x.Amount);
+
+        return new DayBookResponseDto
+        {
+            FromDate = fromDate.ToString("yyyy-MM-dd"),
+            ToDate = toDate.ToString("yyyy-MM-dd"),
+            Transactions = txGroups,
+            Rows = filtered.Select(MapJournalDto).ToList(),
+            Summary = new DayBookSummaryDto
+            {
+                TransactionCount = txGroups.Count,
+                LineCount = filtered.Count,
+                TotalDebit = totalDr,
+                TotalCredit = totalCr,
+                IsBalanced = totalDr == totalCr
+            }
+        };
+    }
+
+    public async Task<TrialBalanceResponseDto> GetTrialBalanceAsync(
+        TrialBalanceQueryDto query,
+        CancellationToken ct = default)
+    {
+        var (companyId, branchId, fyId, fromDate, toDate) = await ResolveScopeAsync(new AccountsScopeQueryDto
+        {
+            CompanyId = query.CompanyId,
+            BranchId = query.BranchId,
+            FinancialYearId = query.FinancialYearId,
+            FromDate = query.FromDate,
+            ToDate = query.ToDate
+        }, ct);
+
+        var groups = await _db.AccountGroups
+            .AsNoTracking()
+            .Where(g => g.CompanyId == companyId)
+            .ToDictionaryAsync(g => g.Id, ct);
+
+        var accountsQuery = _db.AccountMasters
+            .AsNoTracking()
+            .Where(a => a.CompanyId == companyId && a.IsActive);
+        if (!string.IsNullOrWhiteSpace(query.AccountGroupId))
+            accountsQuery = accountsQuery.Where(a => a.AccountGroupId == query.AccountGroupId.Trim());
+        var accounts = await accountsQuery.OrderBy(a => a.Code).ToListAsync(ct);
+
+        var obQuery = _db.AccountOpeningBalances
+            .AsNoTracking()
+            .Where(ob => ob.CompanyId == companyId && ob.FinancialYearId == fyId);
+        if (!IsAllBranches(branchId)) obQuery = obQuery.Where(ob => ob.BranchId == branchId);
+        var openings = await obQuery.ToListAsync(ct);
+
+        var jeQuery = _db.JournalEntries
+            .AsNoTracking()
+            .Where(je =>
+                je.CompanyId == companyId &&
+                je.FinancialYearId == fyId &&
+                je.PostingStatus == "Posted" &&
+                je.TransactionDate <= toDate);
+        if (!IsAllBranches(branchId)) jeQuery = jeQuery.Where(je => je.BranchId == branchId);
+        var entries = await jeQuery.ToListAsync(ct);
+
+        var rows = new List<TrialBalanceRowDto>();
+        decimal totOpDr = 0m, totOpCr = 0m, totPerDr = 0m, totPerCr = 0m, totClDr = 0m, totClCr = 0m;
+
+        foreach (var acc in accounts)
+        {
+            var grp = groups.GetValueOrDefault(acc.AccountGroupId);
+            var baseOpen = openings
+                .Where(ob => ob.AccountId == acc.Id)
+                .Sum(x => string.Equals(x.DrCr, "Cr", StringComparison.OrdinalIgnoreCase) ? -x.OpeningBalance : x.OpeningBalance);
+
+            var accEntries = entries.Where(e => e.AccountId == acc.Id).ToList();
+            var priorDelta = accEntries
+                .Where(e => e.TransactionDate < fromDate)
+                .Sum(e => string.Equals(e.DrCr, "DR", StringComparison.OrdinalIgnoreCase) ? e.Amount : -e.Amount);
+
+            var openSigned = baseOpen + priorDelta;
+            var openDr = openSigned > 0 ? openSigned : 0m;
+            var openCr = openSigned < 0 ? -openSigned : 0m;
+
+            var perDr = accEntries
+                .Where(e => e.TransactionDate >= fromDate && e.TransactionDate <= toDate && string.Equals(e.DrCr, "DR", StringComparison.OrdinalIgnoreCase))
+                .Sum(e => e.Amount);
+            var perCr = accEntries
+                .Where(e => e.TransactionDate >= fromDate && e.TransactionDate <= toDate && string.Equals(e.DrCr, "CR", StringComparison.OrdinalIgnoreCase))
+                .Sum(e => e.Amount);
+
+            var closeSigned = openSigned + perDr - perCr;
+            var closeDr = closeSigned > 0 ? closeSigned : 0m;
+            var closeCr = closeSigned < 0 ? -closeSigned : 0m;
+
+            var hasActivity = openDr > 0 || openCr > 0 || perDr > 0 || perCr > 0 || closeDr > 0 || closeCr > 0;
+            if (!query.IncludeZeroBalances && !hasActivity) continue;
+
+            totOpDr += openDr;
+            totOpCr += openCr;
+            totPerDr += perDr;
+            totPerCr += perCr;
+            totClDr += closeDr;
+            totClCr += closeCr;
+
+            rows.Add(new TrialBalanceRowDto
+            {
+                AccountId = acc.Id,
+                AccountCode = acc.Code,
+                AccountName = acc.Name,
+                AccountGroupId = acc.AccountGroupId,
+                GroupName = grp?.Name ?? "—",
+                Nature = grp?.Nature ?? "Asset",
+                OpeningDebit = openDr,
+                OpeningCredit = openCr,
+                PeriodDebit = perDr,
+                PeriodCredit = perCr,
+                ClosingDebit = closeDr,
+                ClosingCredit = closeCr
+            });
+        }
+
+        var warnings = await EvaluateWarningsAsync(companyId, ct);
+
+        return new TrialBalanceResponseDto
+        {
+            FromDate = fromDate.ToString("yyyy-MM-dd"),
+            ToDate = toDate.ToString("yyyy-MM-dd"),
+            Rows = rows,
+            Totals = new TrialBalanceTotalsDto
+            {
+                OpeningDebit = totOpDr,
+                OpeningCredit = totOpCr,
+                PeriodDebit = totPerDr,
+                PeriodCredit = totPerCr,
+                ClosingDebit = totClDr,
+                ClosingCredit = totClCr,
+                Difference = Math.Abs(totClDr - totClCr),
+                IsBalanced = totClDr == totClCr
+            },
+            Warnings = warnings,
+            BranchScopeIncomplete = !IsAllBranches(branchId) && totClDr != totClCr
+        };
     }
 
     // ---------------- HELPERS ----------------

@@ -308,3 +308,214 @@ public sealed class PostBillingDocumentsResultDto
     public int PostedSupplierBills { get; init; }
     public int TotalJournalLinesCreated { get; init; }
 }
+
+// ---------------- FINANCIAL REPORTS (Bank Book, Cash Book, Day Book, Trial Balance) ----------------
+
+public sealed class BankBookQueryDto
+{
+    public string? CompanyId { get; set; }
+    public string? BranchId { get; set; }
+    public string? FinancialYearId { get; set; }
+    public string? BankAccountId { get; set; }
+    public string? TransactionType { get; set; }
+    public string? PaymentMode { get; set; }
+    public string? ReferenceSearch { get; set; }
+    public string? FromDate { get; set; }
+    public string? ToDate { get; set; }
+}
+
+public sealed class BankBookRowDto
+{
+    public string Id { get; init; } = string.Empty;
+    public string VoucherId { get; init; } = string.Empty;
+    public string TransactionDate { get; init; } = string.Empty;
+    public string VoucherNumber { get; init; } = string.Empty;
+    public string TransactionType { get; init; } = string.Empty;
+    public string PaymentMode { get; init; } = string.Empty;
+    public string ReferenceNumber { get; init; } = string.Empty;
+    public string Particulars { get; init; } = string.Empty;
+    public string Counterparty { get; init; } = string.Empty;
+    public decimal DepositAmount { get; init; }
+    public decimal WithdrawalAmount { get; init; }
+    public decimal RunningBalance { get; init; }
+    public string RunningDrCr { get; init; } = "Dr";
+}
+
+public sealed class BankBookSectionDto
+{
+    public string AccountId { get; init; } = string.Empty;
+    public string AccountCode { get; init; } = string.Empty;
+    public string AccountName { get; init; } = string.Empty;
+    public string MaskedAccountRef { get; init; } = string.Empty;
+    public decimal OpeningBalance { get; init; }
+    public string OpeningDrCr { get; init; } = "Dr";
+    public decimal TotalDeposits { get; init; }
+    public decimal TotalWithdrawals { get; init; }
+    public decimal ClosingBalance { get; init; }
+    public string ClosingDrCr { get; init; } = "Dr";
+    public IReadOnlyList<BankBookRowDto> Rows { get; init; } = [];
+}
+
+public sealed class BankBookSummaryDto
+{
+    public decimal OpeningBalance { get; init; }
+    public decimal TotalDeposits { get; init; }
+    public decimal TotalWithdrawals { get; init; }
+    public decimal ClosingBalance { get; init; }
+}
+
+public sealed class BankBookResponseDto
+{
+    public string FromDate { get; init; } = string.Empty;
+    public string ToDate { get; init; } = string.Empty;
+    public IReadOnlyList<BankBookSectionDto> Sections { get; init; } = [];
+    public BankBookSummaryDto Summary { get; init; } = new();
+}
+
+public sealed class CashBookQueryDto
+{
+    public string? CompanyId { get; set; }
+    public string? BranchId { get; set; }
+    public string? FinancialYearId { get; set; }
+    public string? CashAccountId { get; set; }
+    public string? FromDate { get; set; }
+    public string? ToDate { get; set; }
+}
+
+public sealed class CashBookRowDto
+{
+    public string Id { get; init; } = string.Empty;
+    public string VoucherId { get; init; } = string.Empty;
+    public string TransactionDate { get; init; } = string.Empty;
+    public string VoucherNumber { get; init; } = string.Empty;
+    public string TransactionType { get; init; } = string.Empty;
+    public string Particulars { get; init; } = string.Empty;
+    public string Counterparty { get; init; } = string.Empty;
+    public decimal ReceiptAmount { get; init; }
+    public decimal PaymentAmount { get; init; }
+    public decimal RunningBalance { get; init; }
+    public string RunningDrCr { get; init; } = "Dr";
+}
+
+public sealed class CashBookSectionDto
+{
+    public string AccountId { get; init; } = string.Empty;
+    public string AccountCode { get; init; } = string.Empty;
+    public string AccountName { get; init; } = string.Empty;
+    public decimal OpeningBalance { get; init; }
+    public string OpeningDrCr { get; init; } = "Dr";
+    public decimal TotalReceipts { get; init; }
+    public decimal TotalPayments { get; init; }
+    public decimal ClosingBalance { get; init; }
+    public string ClosingDrCr { get; init; } = "Dr";
+    public IReadOnlyList<CashBookRowDto> Rows { get; init; } = [];
+}
+
+public sealed class CashBookSummaryDto
+{
+    public decimal OpeningBalance { get; init; }
+    public decimal TotalReceipts { get; init; }
+    public decimal TotalPayments { get; init; }
+    public decimal ClosingBalance { get; init; }
+}
+
+public sealed class CashBookResponseDto
+{
+    public string FromDate { get; init; } = string.Empty;
+    public string ToDate { get; init; } = string.Empty;
+    public IReadOnlyList<CashBookSectionDto> Sections { get; init; } = [];
+    public CashBookSummaryDto Summary { get; init; } = new();
+}
+
+public sealed class DayBookQueryDto
+{
+    public string? CompanyId { get; set; }
+    public string? BranchId { get; set; }
+    public string? FinancialYearId { get; set; }
+    public string? VoucherType { get; set; }
+    public string? AccountId { get; set; }
+    public string? SourceModule { get; set; }
+    public string? FromDate { get; set; }
+    public string? ToDate { get; set; }
+}
+
+public sealed class DayBookTransactionDto
+{
+    public string TxKey { get; init; } = string.Empty;
+    public string VoucherId { get; init; } = string.Empty;
+    public string SourceDocumentId { get; init; } = string.Empty;
+    public string SourceModule { get; init; } = string.Empty;
+    public string PostingDate { get; init; } = string.Empty;
+    public string VoucherNumber { get; init; } = string.Empty;
+    public string TransactionType { get; init; } = string.Empty;
+    public decimal DebitAmount { get; init; }
+    public decimal CreditAmount { get; init; }
+    public IReadOnlyList<JournalEntryLineDto> Lines { get; init; } = [];
+}
+
+public sealed class DayBookSummaryDto
+{
+    public int TransactionCount { get; init; }
+    public int LineCount { get; init; }
+    public decimal TotalDebit { get; init; }
+    public decimal TotalCredit { get; init; }
+    public bool IsBalanced { get; init; }
+}
+
+public sealed class DayBookResponseDto
+{
+    public string FromDate { get; init; } = string.Empty;
+    public string ToDate { get; init; } = string.Empty;
+    public IReadOnlyList<DayBookTransactionDto> Transactions { get; init; } = [];
+    public IReadOnlyList<JournalEntryLineDto> Rows { get; init; } = [];
+    public DayBookSummaryDto Summary { get; init; } = new();
+}
+
+public sealed class TrialBalanceQueryDto
+{
+    public string? CompanyId { get; set; }
+    public string? BranchId { get; set; }
+    public string? FinancialYearId { get; set; }
+    public string? AccountGroupId { get; set; }
+    public bool IncludeZeroBalances { get; set; }
+    public string? FromDate { get; set; }
+    public string? ToDate { get; set; }
+}
+
+public sealed class TrialBalanceRowDto
+{
+    public string AccountId { get; init; } = string.Empty;
+    public string AccountCode { get; init; } = string.Empty;
+    public string AccountName { get; init; } = string.Empty;
+    public string AccountGroupId { get; init; } = string.Empty;
+    public string GroupName { get; init; } = string.Empty;
+    public string Nature { get; init; } = string.Empty;
+    public decimal OpeningDebit { get; init; }
+    public decimal OpeningCredit { get; init; }
+    public decimal PeriodDebit { get; init; }
+    public decimal PeriodCredit { get; init; }
+    public decimal ClosingDebit { get; init; }
+    public decimal ClosingCredit { get; init; }
+}
+
+public sealed class TrialBalanceTotalsDto
+{
+    public decimal OpeningDebit { get; init; }
+    public decimal OpeningCredit { get; init; }
+    public decimal PeriodDebit { get; init; }
+    public decimal PeriodCredit { get; init; }
+    public decimal ClosingDebit { get; init; }
+    public decimal ClosingCredit { get; init; }
+    public decimal Difference { get; init; }
+    public bool IsBalanced { get; init; }
+}
+
+public sealed class TrialBalanceResponseDto
+{
+    public string FromDate { get; init; } = string.Empty;
+    public string ToDate { get; init; } = string.Empty;
+    public IReadOnlyList<TrialBalanceRowDto> Rows { get; init; } = [];
+    public TrialBalanceTotalsDto Totals { get; init; } = new();
+    public IReadOnlyList<string> Warnings { get; init; } = [];
+    public bool BranchScopeIncomplete { get; init; }
+}

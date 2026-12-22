@@ -239,6 +239,60 @@ public sealed class AccountsController : ControllerBase
         return Ok(new { deleted = true });
     }
 
+    // ---------------- FINANCIAL REPORTS (Bank Book, Cash Book, Day Book, Trial Balance) ----------------
+
+    [HttpGet("reports/bank-book")]
+    [HttpGet("bank-book")]
+    [ProducesResponseType(typeof(BankBookResponseDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<BankBookResponseDto>> GetBankBook(
+        [FromQuery] BankBookQueryDto query,
+        CancellationToken ct = default)
+    {
+        query.CompanyId = ResolveHeader(query.CompanyId, "X-Company-Id");
+        query.BranchId = ResolveHeader(query.BranchId, "X-Branch-Id", "ALL");
+        query.FinancialYearId = ResolveHeader(query.FinancialYearId, "X-Financial-Year-Id", "2026-2027");
+        return Ok(await _accountsService.GetBankBookAsync(query, ct));
+    }
+
+    [HttpGet("reports/cash-book")]
+    [HttpGet("cash-book")]
+    [ProducesResponseType(typeof(CashBookResponseDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<CashBookResponseDto>> GetCashBook(
+        [FromQuery] CashBookQueryDto query,
+        CancellationToken ct = default)
+    {
+        query.CompanyId = ResolveHeader(query.CompanyId, "X-Company-Id");
+        query.BranchId = ResolveHeader(query.BranchId, "X-Branch-Id", "ALL");
+        query.FinancialYearId = ResolveHeader(query.FinancialYearId, "X-Financial-Year-Id", "2026-2027");
+        return Ok(await _accountsService.GetCashBookAsync(query, ct));
+    }
+
+    [HttpGet("reports/day-book")]
+    [HttpGet("day-book")]
+    [ProducesResponseType(typeof(DayBookResponseDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<DayBookResponseDto>> GetDayBook(
+        [FromQuery] DayBookQueryDto query,
+        CancellationToken ct = default)
+    {
+        query.CompanyId = ResolveHeader(query.CompanyId, "X-Company-Id");
+        query.BranchId = ResolveHeader(query.BranchId, "X-Branch-Id", "ALL");
+        query.FinancialYearId = ResolveHeader(query.FinancialYearId, "X-Financial-Year-Id", "2026-2027");
+        return Ok(await _accountsService.GetDayBookAsync(query, ct));
+    }
+
+    [HttpGet("reports/trial-balance")]
+    [HttpGet("trial-balance")]
+    [ProducesResponseType(typeof(TrialBalanceResponseDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<TrialBalanceResponseDto>> GetTrialBalance(
+        [FromQuery] TrialBalanceQueryDto query,
+        CancellationToken ct = default)
+    {
+        query.CompanyId = ResolveHeader(query.CompanyId, "X-Company-Id");
+        query.BranchId = ResolveHeader(query.BranchId, "X-Branch-Id", "ALL");
+        query.FinancialYearId = ResolveHeader(query.FinancialYearId, "X-Financial-Year-Id", "2026-2027");
+        return Ok(await _accountsService.GetTrialBalanceAsync(query, ct));
+    }
+
     private AccountsScopeQueryDto ApplyHeaderDefaults(AccountsScopeQueryDto q) =>
         new()
         {
