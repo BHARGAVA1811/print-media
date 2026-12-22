@@ -52,6 +52,15 @@ public sealed class AppDbContext : DbContext
     public DbSet<RoNumberCounter> RoNumberCounters => Set<RoNumberCounter>();
     public DbSet<OrderReleaseLink> OrderReleaseLinks => Set<OrderReleaseLink>();
 
+    // Accounts & Vouchers entities
+    public DbSet<AccountGroup> AccountGroups => Set<AccountGroup>();
+    public DbSet<AccountMaster> AccountMasters => Set<AccountMaster>();
+    public DbSet<AccountOpeningBalance> AccountOpeningBalances => Set<AccountOpeningBalance>();
+    public DbSet<AccountingMapping> AccountingMappings => Set<AccountingMapping>();
+    public DbSet<AccountingVoucher> AccountingVouchers => Set<AccountingVoucher>();
+    public DbSet<AccountingVoucherRow> AccountingVoucherRows => Set<AccountingVoucherRow>();
+    public DbSet<JournalEntryLine> JournalEntries => Set<JournalEntryLine>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -826,6 +835,168 @@ public sealed class AppDbContext : DbContext
                 .WithMany(o => o.ReleaseLinks)
                 .HasForeignKey(x => x.OrderFormId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        ConfigureAccountingEntities(modelBuilder);
+    }
+
+    private static void ConfigureAccountingEntities(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<AccountGroup>(entity =>
+        {
+            entity.ToTable("account_groups");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasMaxLength(64);
+            entity.Property(x => x.CompanyId).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Code).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Name).HasMaxLength(150).IsRequired();
+            entity.Property(x => x.ParentGroupId).HasMaxLength(64);
+            entity.Property(x => x.Nature).HasMaxLength(32).IsRequired();
+            entity.HasIndex(x => new { x.CompanyId, x.Code }).IsUnique();
+        });
+
+        modelBuilder.Entity<AccountMaster>(entity =>
+        {
+            entity.ToTable("account_masters");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasMaxLength(64);
+            entity.Property(x => x.CompanyId).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Code).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Name).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.AccountGroupId).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.AccountCategory).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.MediaType).HasMaxLength(40);
+            entity.Property(x => x.TaxType).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.PermissionMode).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.Gstin).HasMaxLength(20);
+            entity.Property(x => x.Pan).HasMaxLength(16);
+            entity.Property(x => x.HsnSac).HasMaxLength(16);
+            entity.Property(x => x.MaskedAccountRef).HasMaxLength(80);
+            entity.Property(x => x.CityName).HasMaxLength(100);
+            entity.Property(x => x.StateName).HasMaxLength(100);
+            entity.Property(x => x.CreatedAtUtc).HasColumnType("datetime(6)");
+            entity.HasIndex(x => new { x.CompanyId, x.Code }).IsUnique();
+            entity.HasIndex(x => new { x.CompanyId, x.AccountCategory });
+        });
+
+        modelBuilder.Entity<AccountOpeningBalance>(entity =>
+        {
+            entity.ToTable("account_opening_balances");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasMaxLength(64);
+            entity.Property(x => x.CompanyId).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.AccountId).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.BranchId).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.FinancialYearId).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.OpeningBalance).HasPrecision(18, 2);
+            entity.Property(x => x.DrCr).HasMaxLength(4).IsRequired();
+            entity.Property(x => x.EffectiveDate).HasColumnType("date");
+            entity.HasIndex(x => new { x.CompanyId, x.AccountId, x.BranchId, x.FinancialYearId });
+        });
+
+        modelBuilder.Entity<AccountingMapping>(entity =>
+        {
+            entity.ToTable("accounting_mappings");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasMaxLength(64);
+            entity.Property(x => x.CompanyId).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.DefaultCashAccountId).HasMaxLength(64);
+            entity.Property(x => x.DefaultBankAccountId).HasMaxLength(64);
+            entity.Property(x => x.AdvertisingRevenueAccountId).HasMaxLength(64);
+            entity.Property(x => x.ElectronicRevenueAccountId).HasMaxLength(64);
+            entity.Property(x => x.PublisherExpenseAccountId).HasMaxLength(64);
+            entity.Property(x => x.ChannelExpenseAccountId).HasMaxLength(64);
+            entity.Property(x => x.AdminExpenseAccountId).HasMaxLength(64);
+            entity.Property(x => x.OutputGstAccountId).HasMaxLength(64);
+            entity.Property(x => x.InputGstAccountId).HasMaxLength(64);
+            entity.Property(x => x.CapitalAccountId).HasMaxLength(64);
+            entity.Property(x => x.UpdatedAtUtc).HasColumnType("datetime(6)");
+            entity.HasIndex(x => x.CompanyId).IsUnique();
+        });
+
+        modelBuilder.Entity<AccountingVoucher>(entity =>
+        {
+            entity.ToTable("accounting_vouchers");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasMaxLength(64);
+            entity.Property(x => x.CompanyId).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.BranchId).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.FinancialYearId).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.VoucherNumber).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.VoucherType).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.TransactionDate).HasColumnType("date");
+            entity.Property(x => x.PrimaryAccountId).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.PrimaryAccountName).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.PaymentMode).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.DepositType).HasMaxLength(32);
+            entity.Property(x => x.ReferenceNumber).HasMaxLength(100);
+            entity.Property(x => x.ChequeDate).HasColumnType("date");
+            entity.Property(x => x.BankName).HasMaxLength(120);
+            entity.Property(x => x.ExecutiveId).HasMaxLength(64);
+            entity.Property(x => x.ExecutiveName).HasMaxLength(150);
+            entity.Property(x => x.PartyName).HasMaxLength(200);
+            entity.Property(x => x.GrandTotal).HasPrecision(18, 2);
+            entity.Property(x => x.Narration).HasMaxLength(500);
+            entity.Property(x => x.Status).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.PostedAtUtc).HasColumnType("datetime(6)");
+            entity.Property(x => x.PostedBy).HasMaxLength(100);
+            entity.Property(x => x.ReversedAtUtc).HasColumnType("datetime(6)");
+            entity.Property(x => x.ReversedBy).HasMaxLength(100);
+            entity.Property(x => x.ReversalReason).HasMaxLength(300);
+            entity.Property(x => x.CreatedAtUtc).HasColumnType("datetime(6)");
+            entity.Property(x => x.CreatedBy).HasMaxLength(100);
+            entity.Property(x => x.UpdatedAtUtc).HasColumnType("datetime(6)");
+            entity.Property(x => x.UpdatedBy).HasMaxLength(100);
+            entity.Property(x => x.RowVersion).HasMaxLength(64).IsConcurrencyToken();
+            entity.HasIndex(x => new { x.CompanyId, x.BranchId, x.FinancialYearId, x.TransactionDate });
+            entity.HasIndex(x => new { x.CompanyId, x.VoucherNumber }).IsUnique();
+        });
+
+        modelBuilder.Entity<AccountingVoucherRow>(entity =>
+        {
+            entity.ToTable("accounting_voucher_rows");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasMaxLength(64);
+            entity.Property(x => x.VoucherId).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.AccountId).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.AccountName).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.AccountCategory).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.Particulars).HasMaxLength(300);
+            entity.Property(x => x.Amount).HasPrecision(18, 2);
+            entity.Property(x => x.LinkedDocId).HasMaxLength(64);
+            entity.Property(x => x.LinkedDocNumber).HasMaxLength(64);
+            entity.HasIndex(x => x.VoucherId);
+            entity.HasOne(x => x.Voucher)
+                .WithMany(v => v.Rows)
+                .HasForeignKey(x => x.VoucherId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<JournalEntryLine>(entity =>
+        {
+            entity.ToTable("journal_entries");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasMaxLength(64);
+            entity.Property(x => x.CompanyId).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.BranchId).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.FinancialYearId).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.VoucherId).HasMaxLength(64);
+            entity.Property(x => x.SourceDocumentType).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.SourceDocumentId).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.SourceDocumentNumber).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.TransactionDate).HasColumnType("date");
+            entity.Property(x => x.AccountId).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.AccountName).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.AccountCategory).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.DrCr).HasMaxLength(4).IsRequired();
+            entity.Property(x => x.Amount).HasPrecision(18, 2);
+            entity.Property(x => x.Narration).HasMaxLength(500);
+            entity.Property(x => x.PostingStatus).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.CreatedAtUtc).HasColumnType("datetime(6)");
+            entity.Property(x => x.CreatedBy).HasMaxLength(100);
+            entity.HasIndex(x => new { x.CompanyId, x.BranchId, x.FinancialYearId, x.TransactionDate });
+            entity.HasIndex(x => new { x.CompanyId, x.SourceDocumentId, x.PostingStatus });
+            entity.HasIndex(x => x.AccountId);
         });
     }
 }

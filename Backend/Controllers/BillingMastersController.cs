@@ -18,19 +18,6 @@ public sealed class BillingMastersController : ControllerBase
         _masterService = masterService;
     }
 
-    /// <summary>Returns branches belonging to the specified company.</summary>
-    [HttpGet("companies/{companyId}/branches")]
-    [ProducesResponseType(typeof(IReadOnlyList<BranchMasterDto>), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
-    public async Task<ActionResult<IReadOnlyList<BranchMasterDto>>> GetBranches(
-        string companyId,
-        [FromQuery] bool includeInactive = false,
-        CancellationToken ct = default)
-    {
-        var result = await _masterService.GetBranchesAsync(companyId, includeInactive, ct);
-        return Ok(result);
-    }
-
     /// <summary>Returns client accounts for filter dropdowns and billing forms.</summary>
     [HttpGet("masters/clients")]
     [ProducesResponseType(typeof(IReadOnlyList<BillingMasterOptionDto>), StatusCodes.Status200OK)]

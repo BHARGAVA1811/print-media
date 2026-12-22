@@ -1,0 +1,1479 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using Microsoft.EntityFrameworkCore;
+using Printmedia.Common;
+using Printmedia.Data;
+using Printmedia.DTOs.Accounts;
+using Printmedia.Models.Entities;
+
+namespace Printmedia.Services;
+
+public interface IAccountsService
+{
+    Task<AccountsDashboardResponseDto> GetDashboardAsync(AccountsScopeQueryDto query, CancellationToken ct = default);
+    Task<AccountBalancesResponseDto> GetBalancesAsync(AccountsScopeQueryDto query, CancellationToken ct = default);
+    Task<IReadOnlyList<AccountGroupDto>> GetAccountGroupsAsync(string companyId, CancellationToken ct = default);
+    Task<IReadOnlyList<AccountMasterDto>> GetAccountsAsync(string companyId, string? accountGroupId, string? accountCategory, string? status, CancellationToken ct = default);
+    Task<AccountMasterDto> GetAccountByIdAsync(string id, CancellationToken ct = default);
+    Task<AccountingMappingDto?> GetMappingsAsync(string companyId, CancellationToken ct = default);
+    Task<IReadOnlyList<JournalEntryLineDto>> GetJournalEntriesAsync(AccountsScopeQueryDto query, string? accountId, CancellationToken ct = default);
+    Task<PostingReviewResponseDto> GetPostingReviewAsync(AccountsScopeQueryDto query, CancellationToken ct = default);
+    Task<PostBillingDocumentsResultDto> PostUnpostedBillingDocumentsAsync(string userId, AccountsScopeQueryDto query, CancellationToken ct = default);
+    Task<IReadOnlyList<VoucherDto>> GetVouchersAsync(VoucherQueryDto query, CancellationToken ct = default);
+    Task<VoucherDto> GetVoucherByIdAsync(string id, CancellationToken ct = default);
+    Task<NextVoucherNumberResponseDto> PreviewNextVoucherNumberAsync(string companyId, string branchId, string financialYearId, string voucherType, bool isDraft, CancellationToken ct = default);
+    Task<VoucherDto> CreateVoucherAsync(string userId, UpsertVoucherRequestDto request, CancellationToken ct = default);
+    Task<VoucherDto> UpdateVoucherAsync(string userId, string id, UpsertVoucherRequestDto request, string? ifMatch, CancellationToken ct = default);
+    Task<VoucherDto> PostVoucherAsync(string userId, string id, CancellationToken ct = default);
+    Task<VoucherDto> ReverseVoucherAsync(string userId, string id, ReverseVoucherRequestDto request, CancellationToken ct = default);
+    Task DeleteDraftVoucherAsync(string userId, string id, CancellationToken ct = default);
+}
+
+public sealed partial class AccountsService : IAccountsService
+{
+    private static readonly (int Month, string Label)[] IndianFyMonths =
+    [
+        (4, "Apr"), (5, "May"), (6, "Jun"),
+        (7, "Jul"), (8, "Aug"), (9, "Sep"),
+        (10, "Oct"), (11, "Nov"), (12, "Dec"),
+        (1, "Jan"), (2, "Feb"), (3, "Mar")
+    ];
+
+    private static readonly Dictionary<string, string> VoucherTypePrefixes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Cash Receipt"] = "CR",
+        ["Bank Deposit"] = "BD",
+        ["Cash Payment"] = "CP",
+        ["Bank Payment"] = "BP"
+    };
+
+    private readonly AppDbContext _db;
+
+    public AccountsService(AppDbContext db)
+    {
+        _db = db;
+    }
+
+    public async Task<AccountsDashboardResponseDto> GetDashboardAsync(
+        AccountsScopeQueryDto query,
+        CancellationToken ct = default)
+    {
+        var (companyId, branchId, fyId, fromDate, toDate) = await ResolveScopeAsync(query, ct);
+
+        var balances = await GetBalancesAsync(new AccountsScopeQueryDto
+        {
+            CompanyId = companyId,
+            BranchId = branchId,
+            FinancialYearId = fyId,
+            FromDate = fromDate.ToString("yyyy-MM-dd"),
+            ToDate = toDate.ToString("yyyy-MM-dd")
+        }, ct);
+
+        var vouchersQuery = _db.AccountingVouchers
+            .AsNoTracking()
+            .Include(v => v.Rows)
+            .Where(v => v.CompanyId == companyId && v.FinancialYearId == fyId);
+
+        if (!IsAllBranches(branchId))
+        {
+            vouchersQuery = vouchersQuery.Where(v => v.BranchId == branchId);
+        }
+
+        var allVouchers = await vouchersQuery
+            .OrderByDescending(v => v.TransactionDate)
+            .ThenByDescending(v => v.CreatedAtUtc)
+            .ToListAsync(ct);
+
+        var periodVouchers = allVouchers
+            .Where(v => v.TransactionDate >= fromDate && v.TransactionDate <= toDate)
+            .ToList();
+
+        var postedVouchers = periodVouchers.Where(v => v.Status == "Posted").ToList();
+        var draftVouchers = periodVouchers.Where(v => v.Status == "Draft").ToList();
+
+        var totalReceipts = postedVouchers
+            .Where(v => string.Equals(v.VoucherType, "Cash Receipt", StringComparison.OrdinalIgnoreCase))
+            .Sum(v => v.GrandTotal);
+
+        var totalPayments = postedVouchers
+            .Where(v =>
+                string.Equals(v.VoucherType, "Cash Payment", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(v.VoucherType, "Bank Payment", StringComparison.OrdinalIgnoreCase))
+            .Sum(v => v.GrandTotal);
+
+        var outstandingClientDocs = await LoadOutstandingClientBillsAsync(companyId, branchId, ct);
+        var outstandingSupplierDocs = await LoadOutstandingSupplierBillsAsync(companyId, branchId, ct);
+
+        var clientReceivables = outstandingClientDocs.Sum(x => x.OutstandingAmount);
+        var publisherPayables = outstandingSupplierDocs.Sum(x => x.OutstandingAmount);
+
+        var monthlySeries = IndianFyMonths.Select(m =>
+        {
+            var rec = postedVouchers
+                .Where(v => v.TransactionDate.Month == m.Month && string.Equals(v.VoucherType, "Cash Receipt", StringComparison.OrdinalIgnoreCase))
+                .Sum(v => v.GrandTotal);
+            var pay = postedVouchers
+                .Where(v => v.TransactionDate.Month == m.Month &&
+                            (string.Equals(v.VoucherType, "Cash Payment", StringComparison.OrdinalIgnoreCase) ||
+                             string.Equals(v.VoucherType, "Bank Payment", StringComparison.OrdinalIgnoreCase)))
+                .Sum(v => v.GrandTotal);
+            return new MonthlyCashFlowPointDto
+            {
+                Month = m.Label,
+                Receipts = rec,
+                Payments = pay,
+                NetCashFlow = rec - pay
+            };
+        }).ToList();
+
+        var branchSummary = postedVouchers
+            .GroupBy(v => string.IsNullOrWhiteSpace(v.BranchId) ? "Main" : v.BranchId)
+            .Select(g => new BranchFinancialSummaryDto
+            {
+                Branch = g.Key,
+                Receipts = g.Where(v => v.VoucherType == "Cash Receipt").Sum(v => v.GrandTotal),
+                Deposits = g.Where(v => v.VoucherType == "Bank Deposit").Sum(v => v.GrandTotal),
+                Payments = g.Where(v => v.VoucherType is "Cash Payment" or "Bank Payment").Sum(v => v.GrandTotal)
+            })
+            .ToList();
+
+        var expenseDist = balances.Rows
+            .Where(r => r.AccountCategory == "Expense" && r.ClosingSigned > 0)
+            .Select(r => new NameValueDto { Name = r.AccountName, Value = r.ClosingSigned })
+            .ToList();
+
+        var warnings = await EvaluateWarningsAsync(companyId, ct);
+
+        var recentBankTx = postedVouchers
+            .Where(v => v.VoucherType is "Bank Payment" or "Bank Deposit")
+            .Take(6)
+            .Select(v => MapVoucherDto(v, []))
+            .ToList();
+
+        return new AccountsDashboardResponseDto
+        {
+            Kpis = new AccountsDashboardKpisDto
+            {
+                TotalCashBalance = balances.TotalCashBalance,
+                TotalBankBalance = balances.TotalBankBalance,
+                ClientReceivables = clientReceivables,
+                PublisherPayables = publisherPayables,
+                TotalReceipts = totalReceipts,
+                TotalPayments = totalPayments,
+                DraftVouchersCount = draftVouchers.Count,
+                PostedVouchersCount = postedVouchers.Count
+            },
+            MonthlySeries = monthlySeries,
+            ReceivablesVsPayables =
+            [
+                new NameAmountDto { Name = "Client Receivables", Amount = clientReceivables },
+                new NameAmountDto { Name = "Supplier Payables", Amount = publisherPayables }
+            ],
+            BranchSummary = branchSummary,
+            ExpenseDistribution = expenseDist,
+            RecentVouchers = allVouchers.Take(8).Select(v => MapVoucherDto(v, [])).ToList(),
+            PendingDraftVouchers = draftVouchers.Take(6).Select(v => MapVoucherDto(v, [])).ToList(),
+            RecentBankTransactions = recentBankTx,
+            OutstandingClientInvoices = outstandingClientDocs.Take(8).ToList(),
+            OutstandingSupplierBills = outstandingSupplierDocs.Take(8).ToList(),
+            Warnings = warnings
+        };
+    }
+
+    public async Task<AccountBalancesResponseDto> GetBalancesAsync(
+        AccountsScopeQueryDto query,
+        CancellationToken ct = default)
+    {
+        var (companyId, branchId, fyId, _, toDate) = await ResolveScopeAsync(query, ct);
+
+        var groups = await _db.AccountGroups
+            .AsNoTracking()
+            .Where(g => g.CompanyId == companyId)
+            .ToDictionaryAsync(g => g.Id, ct);
+
+        var accounts = await _db.AccountMasters
+            .AsNoTracking()
+            .Where(a => a.CompanyId == companyId && a.IsActive)
+            .OrderBy(a => a.Code)
+            .ToListAsync(ct);
+
+        var obQuery = _db.AccountOpeningBalances
+            .AsNoTracking()
+            .Where(ob => ob.CompanyId == companyId && ob.FinancialYearId == fyId);
+        if (!IsAllBranches(branchId)) obQuery = obQuery.Where(ob => ob.BranchId == branchId);
+        var openings = await obQuery.ToListAsync(ct);
+
+        var jeQuery = _db.JournalEntries
+            .AsNoTracking()
+            .Where(je =>
+                je.CompanyId == companyId &&
+                je.FinancialYearId == fyId &&
+                je.PostingStatus == "Posted" &&
+                je.TransactionDate <= toDate);
+        if (!IsAllBranches(branchId)) jeQuery = jeQuery.Where(je => je.BranchId == branchId);
+        var entries = await jeQuery.ToListAsync(ct);
+
+        var openingByAcc = openings
+            .GroupBy(ob => ob.AccountId)
+            .ToDictionary(
+                g => g.Key,
+                g => g.Sum(x => string.Equals(x.DrCr, "Cr", StringComparison.OrdinalIgnoreCase) ? -x.OpeningBalance : x.OpeningBalance));
+
+        var jeByAcc = entries
+            .GroupBy(je => je.AccountId)
+            .ToDictionary(
+                g => g.Key,
+                g => (
+                    Debit: g.Where(x => string.Equals(x.DrCr, "DR", StringComparison.OrdinalIgnoreCase)).Sum(x => x.Amount),
+                    Credit: g.Where(x => string.Equals(x.DrCr, "CR", StringComparison.OrdinalIgnoreCase)).Sum(x => x.Amount)
+                ));
+
+        var rows = new List<AccountBalanceRowDto>();
+        decimal cashTotal = 0m;
+        decimal bankTotal = 0m;
+
+        foreach (var acc in accounts)
+        {
+            var grp = groups.GetValueOrDefault(acc.AccountGroupId);
+            var opening = openingByAcc.GetValueOrDefault(acc.Id, 0m);
+            var (dr, cr) = jeByAcc.GetValueOrDefault(acc.Id, (0m, 0m));
+            var closing = opening + dr - cr;
+
+            if (string.Equals(acc.AccountCategory, "Cash", StringComparison.OrdinalIgnoreCase)) cashTotal += closing;
+            else if (string.Equals(acc.AccountCategory, "Bank", StringComparison.OrdinalIgnoreCase)) bankTotal += closing;
+
+            rows.Add(new AccountBalanceRowDto
+            {
+                AccountId = acc.Id,
+                AccountCode = acc.Code,
+                AccountName = acc.Name,
+                AccountCategory = acc.AccountCategory,
+                GroupName = grp?.Name ?? "—",
+                Nature = grp?.Nature ?? "Asset",
+                OpeningSigned = opening,
+                PeriodDebit = dr,
+                PeriodCredit = cr,
+                ClosingSigned = closing,
+                ClosingDrCr = closing >= 0 ? "Dr" : "Cr"
+            });
+        }
+
+        return new AccountBalancesResponseDto
+        {
+            Rows = rows,
+            TotalCashBalance = cashTotal,
+            TotalBankBalance = bankTotal
+        };
+    }
+
+    public async Task<IReadOnlyList<AccountGroupDto>> GetAccountGroupsAsync(string companyId, CancellationToken ct = default)
+    {
+        var compId = await ResolveCompanyIdAsync(companyId, ct);
+        var list = await _db.AccountGroups
+            .AsNoTracking()
+            .Where(g => g.CompanyId == compId)
+            .OrderBy(g => g.Code)
+            .ToListAsync(ct);
+
+        return list.Select(g => new AccountGroupDto
+        {
+            Id = g.Id,
+            CompanyId = g.CompanyId,
+            Code = g.Code,
+            Name = g.Name,
+            ParentGroupId = g.ParentGroupId ?? string.Empty,
+            Nature = g.Nature,
+            IsSystem = g.IsSystem,
+            Status = g.IsActive ? "Active" : "Inactive"
+        }).ToList();
+    }
+
+    public async Task<IReadOnlyList<AccountMasterDto>> GetAccountsAsync(
+        string companyId,
+        string? accountGroupId,
+        string? accountCategory,
+        string? status,
+        CancellationToken ct = default)
+    {
+        var compId = await ResolveCompanyIdAsync(companyId, ct);
+        var groups = await _db.AccountGroups
+            .AsNoTracking()
+            .Where(g => g.CompanyId == compId)
+            .ToDictionaryAsync(g => g.Id, g => g.Name, ct);
+
+        var query = _db.AccountMasters.AsNoTracking().Where(a => a.CompanyId == compId);
+        if (!string.IsNullOrWhiteSpace(accountGroupId))
+            query = query.Where(a => a.AccountGroupId == accountGroupId.Trim());
+        if (!string.IsNullOrWhiteSpace(accountCategory))
+            query = query.Where(a => a.AccountCategory == accountCategory.Trim());
+
+        var statusNorm = (status ?? "all").Trim().ToLowerInvariant();
+        if (statusNorm == "active") query = query.Where(a => a.IsActive);
+        else if (statusNorm == "inactive") query = query.Where(a => !a.IsActive);
+
+        var list = await query.OrderBy(a => a.Code).ToListAsync(ct);
+        return list.Select(a => MapAccountDto(a, groups.GetValueOrDefault(a.AccountGroupId, "—"))).ToList();
+    }
+
+    public async Task<AccountMasterDto> GetAccountByIdAsync(string id, CancellationToken ct = default)
+    {
+        var acc = await _db.AccountMasters.AsNoTracking().FirstOrDefaultAsync(a => a.Id == id.Trim(), ct)
+            ?? throw new AppException(StatusCodes.Status404NotFound, "ACCOUNT_NOT_FOUND", $"Account '{id}' was not found.");
+
+        var grpName = await _db.AccountGroups
+            .AsNoTracking()
+            .Where(g => g.Id == acc.AccountGroupId)
+            .Select(g => g.Name)
+            .FirstOrDefaultAsync(ct) ?? "—";
+
+        return MapAccountDto(acc, grpName);
+    }
+
+    public async Task<AccountingMappingDto?> GetMappingsAsync(string companyId, CancellationToken ct = default)
+    {
+        var compId = await ResolveCompanyIdAsync(companyId, ct);
+        var m = await _db.AccountingMappings.AsNoTracking().FirstOrDefaultAsync(x => x.CompanyId == compId, ct);
+        if (m is null) return null;
+
+        return new AccountingMappingDto
+        {
+            Id = m.Id,
+            CompanyId = m.CompanyId,
+            DefaultCashAccountId = m.DefaultCashAccountId ?? string.Empty,
+            DefaultBankAccountId = m.DefaultBankAccountId ?? string.Empty,
+            AdvertisingRevenueAccountId = m.AdvertisingRevenueAccountId ?? string.Empty,
+            ElectronicRevenueAccountId = m.ElectronicRevenueAccountId ?? string.Empty,
+            PublisherExpenseAccountId = m.PublisherExpenseAccountId ?? string.Empty,
+            ChannelExpenseAccountId = m.ChannelExpenseAccountId ?? string.Empty,
+            AdminExpenseAccountId = m.AdminExpenseAccountId ?? string.Empty,
+            OutputGstAccountId = m.OutputGstAccountId ?? string.Empty,
+            InputGstAccountId = m.InputGstAccountId ?? string.Empty,
+            CapitalAccountId = m.CapitalAccountId ?? string.Empty,
+            UpdatedAt = m.UpdatedAtUtc.ToString("O")
+        };
+    }
+
+    public async Task<IReadOnlyList<JournalEntryLineDto>> GetJournalEntriesAsync(
+        AccountsScopeQueryDto query,
+        string? accountId,
+        CancellationToken ct = default)
+    {
+        var (companyId, branchId, fyId, fromDate, toDate) = await ResolveScopeAsync(query, ct);
+
+        var q = _db.JournalEntries
+            .AsNoTracking()
+            .Where(je =>
+                je.CompanyId == companyId &&
+                je.FinancialYearId == fyId &&
+                je.TransactionDate >= fromDate &&
+                je.TransactionDate <= toDate);
+
+        if (!IsAllBranches(branchId)) q = q.Where(je => je.BranchId == branchId);
+        if (!string.IsNullOrWhiteSpace(accountId)) q = q.Where(je => je.AccountId == accountId.Trim());
+
+        var rows = await q
+            .OrderByDescending(je => je.TransactionDate)
+            .ThenByDescending(je => je.CreatedAtUtc)
+            .ToListAsync(ct);
+
+        return rows.Select(MapJournalDto).ToList();
+    }
+
+    public async Task<PostingReviewResponseDto> GetPostingReviewAsync(
+        AccountsScopeQueryDto query,
+        CancellationToken ct = default)
+    {
+        var (companyId, branchId, fyId, _, _) = await ResolveScopeAsync(query, ct);
+
+        var postedDocIdList = await _db.JournalEntries
+            .AsNoTracking()
+            .Where(je => je.CompanyId == companyId && je.PostingStatus == "Posted")
+            .Select(je => je.SourceDocumentId)
+            .Distinct()
+            .ToListAsync(ct);
+        var postedDocIds = postedDocIdList.ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var clientBillsQuery = _db.ClientBills
+            .AsNoTracking()
+            .Where(b => b.CompanyId == companyId && b.FinancialYearId == fyId && b.LifecycleStatus == "Issued" && b.Status != "Cancelled");
+        if (!IsAllBranches(branchId)) clientBillsQuery = clientBillsQuery.Where(b => b.BranchId == branchId);
+        var clientBills = await clientBillsQuery.ToListAsync(ct);
+
+        var supplierBillsQuery = _db.SupplierBills
+            .AsNoTracking()
+            .Where(b => b.CompanyId == companyId && b.FinancialYearId == fyId && b.LifecycleStatus == "Recorded" && b.Status != "Cancelled");
+        if (!IsAllBranches(branchId)) supplierBillsQuery = supplierBillsQuery.Where(b => b.BranchId == branchId);
+        var supplierBills = await supplierBillsQuery.ToListAsync(ct);
+
+        var unpostedClient = clientBills.Where(b => !postedDocIds.Contains(b.Id)).ToList();
+        var unpostedSupplier = supplierBills.Where(b => !postedDocIds.Contains(b.Id)).ToList();
+        var postedCount = clientBills.Count(b => postedDocIds.Contains(b.Id)) +
+                          supplierBills.Count(b => postedDocIds.Contains(b.Id));
+
+        var supplierNames = await _db.AccountMasters
+            .AsNoTracking()
+            .Where(a => a.CompanyId == companyId)
+            .ToDictionaryAsync(a => a.Id, a => a.Name, ct);
+
+        return new PostingReviewResponseDto
+        {
+            UnpostedClientBillsCount = unpostedClient.Count,
+            UnpostedSupplierBillsCount = unpostedSupplier.Count,
+            AlreadyPostedBillingDocsCount = postedCount,
+            UnpostedClientBills = unpostedClient.Select(b => new OutstandingDocumentSummaryDto
+            {
+                Id = b.Id,
+                DocumentNumber = b.BillNumber,
+                PartyId = b.ClientId,
+                PartyName = b.ClientName,
+                TransactionDate = b.TransactionDate.ToString("yyyy-MM-dd"),
+                DueDate = b.DueDate.ToString("yyyy-MM-dd"),
+                TotalAmount = b.TotalAmount,
+                PaidAmount = 0m,
+                OutstandingAmount = b.TotalAmount,
+                MediaType = b.MediaType
+            }).ToList(),
+            UnpostedSupplierBills = unpostedSupplier.Select(b => new OutstandingDocumentSummaryDto
+            {
+                Id = b.Id,
+                DocumentNumber = b.BillNumber,
+                PartyId = b.SupplierId ?? string.Empty,
+                PartyName = !string.IsNullOrEmpty(b.SupplierId) ? supplierNames.GetValueOrDefault(b.SupplierId, b.SupplierId) : "Supplier",
+                TransactionDate = b.TransactionDate.ToString("yyyy-MM-dd"),
+                DueDate = b.DueDate.ToString("yyyy-MM-dd"),
+                TotalAmount = b.NetPayable,
+                PaidAmount = 0m,
+                OutstandingAmount = b.NetPayable,
+                MediaType = b.MediaType
+            }).ToList()
+        };
+    }
+
+    public async Task<PostBillingDocumentsResultDto> PostUnpostedBillingDocumentsAsync(
+        string userId,
+        AccountsScopeQueryDto query,
+        CancellationToken ct = default)
+    {
+        var (companyId, branchId, fyId, _, _) = await ResolveScopeAsync(query, ct);
+
+        var mapping = await _db.AccountingMappings.AsNoTracking().FirstOrDefaultAsync(m => m.CompanyId == companyId, ct);
+        if (mapping is null ||
+            string.IsNullOrWhiteSpace(mapping.AdvertisingRevenueAccountId) ||
+            string.IsNullOrWhiteSpace(mapping.PublisherExpenseAccountId))
+        {
+            throw new AppException(StatusCodes.Status422UnprocessableEntity, "MISSING_ACCOUNT_MAPPINGS",
+                "Cannot post billing documents: Company Account Mappings (Revenue / Expense accounts) are not configured.");
+        }
+
+        var accounts = await _db.AccountMasters.AsNoTracking().Where(a => a.CompanyId == companyId).ToDictionaryAsync(a => a.Id, ct);
+        var postedDocIdList = await _db.JournalEntries
+            .AsNoTracking()
+            .Where(je => je.CompanyId == companyId && je.PostingStatus == "Posted")
+            .Select(je => je.SourceDocumentId)
+            .Distinct()
+            .ToListAsync(ct);
+        var postedDocIds = postedDocIdList.ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var clientBillsQuery = _db.ClientBills
+            .AsNoTracking()
+            .Where(b => b.CompanyId == companyId && b.FinancialYearId == fyId && b.LifecycleStatus == "Issued" && b.Status != "Cancelled");
+        if (!IsAllBranches(branchId)) clientBillsQuery = clientBillsQuery.Where(b => b.BranchId == branchId);
+        var clientBills = await clientBillsQuery.ToListAsync(ct);
+
+        var supplierBillsQuery = _db.SupplierBills
+            .AsNoTracking()
+            .Where(b => b.CompanyId == companyId && b.FinancialYearId == fyId && b.LifecycleStatus == "Recorded" && b.Status != "Cancelled");
+        if (!IsAllBranches(branchId)) supplierBillsQuery = supplierBillsQuery.Where(b => b.BranchId == branchId);
+        var supplierBills = await supplierBillsQuery.ToListAsync(ct);
+
+        var now = DateTime.UtcNow;
+        var newLines = new List<JournalEntryLine>();
+        var postedInvoices = 0;
+        var postedSupplierCount = 0;
+
+        foreach (var bill in clientBills.Where(b => !postedDocIds.Contains(b.Id) && b.TotalAmount > 0))
+        {
+            var revAccId = string.Equals(bill.MediaType, "Electronic", StringComparison.OrdinalIgnoreCase)
+                ? (mapping.ElectronicRevenueAccountId ?? mapping.AdvertisingRevenueAccountId!)
+                : mapping.AdvertisingRevenueAccountId!;
+            var revAccName = accounts.GetValueOrDefault(revAccId)?.Name ?? "Advertising Revenue";
+
+            newLines.Add(new JournalEntryLine
+            {
+                Id = $"JE-{Guid.NewGuid():N}"[..24],
+                CompanyId = companyId,
+                BranchId = bill.BranchId,
+                FinancialYearId = bill.FinancialYearId,
+                SourceDocumentType = "ClientBill",
+                SourceDocumentId = bill.Id,
+                SourceDocumentNumber = bill.BillNumber,
+                TransactionDate = bill.TransactionDate,
+                AccountId = bill.ClientId,
+                AccountName = bill.ClientName,
+                AccountCategory = "Client",
+                DrCr = "DR",
+                Amount = bill.TotalAmount,
+                Narration = $"Client invoice {bill.BillNumber} ({bill.MediaType})",
+                PostingStatus = "Posted",
+                CreatedAtUtc = now,
+                CreatedBy = userId
+            });
+
+            newLines.Add(new JournalEntryLine
+            {
+                Id = $"JE-{Guid.NewGuid():N}"[..24],
+                CompanyId = companyId,
+                BranchId = bill.BranchId,
+                FinancialYearId = bill.FinancialYearId,
+                SourceDocumentType = "ClientBill",
+                SourceDocumentId = bill.Id,
+                SourceDocumentNumber = bill.BillNumber,
+                TransactionDate = bill.TransactionDate,
+                AccountId = revAccId,
+                AccountName = revAccName,
+                AccountCategory = "Income",
+                DrCr = "CR",
+                Amount = bill.TotalAmount,
+                Narration = $"Revenue recognized for {bill.BillNumber}",
+                PostingStatus = "Posted",
+                CreatedAtUtc = now,
+                CreatedBy = userId
+            });
+
+            postedDocIds.Add(bill.Id);
+            postedInvoices++;
+        }
+
+        foreach (var sBill in supplierBills.Where(b => !postedDocIds.Contains(b.Id) && b.NetPayable > 0))
+        {
+            var expAccId = string.Equals(sBill.MediaType, "Electronic", StringComparison.OrdinalIgnoreCase)
+                ? (mapping.ChannelExpenseAccountId ?? mapping.PublisherExpenseAccountId!)
+                : mapping.PublisherExpenseAccountId!;
+            var expAccName = accounts.GetValueOrDefault(expAccId)?.Name ?? "Media Space Purchase";
+            var supAccId = sBill.SupplierId ?? expAccId;
+            var supAccName = !string.IsNullOrEmpty(sBill.SupplierId) && accounts.TryGetValue(sBill.SupplierId, out var supAcc)
+                ? supAcc.Name
+                : (sBill.SupplierId ?? "Supplier");
+
+            newLines.Add(new JournalEntryLine
+            {
+                Id = $"JE-{Guid.NewGuid():N}"[..24],
+                CompanyId = companyId,
+                BranchId = sBill.BranchId,
+                FinancialYearId = sBill.FinancialYearId,
+                SourceDocumentType = "SupplierBill",
+                SourceDocumentId = sBill.Id,
+                SourceDocumentNumber = sBill.BillNumber,
+                TransactionDate = sBill.TransactionDate,
+                AccountId = expAccId,
+                AccountName = expAccName,
+                AccountCategory = "Expense",
+                DrCr = "DR",
+                Amount = sBill.NetPayable,
+                Narration = $"Supplier bill {sBill.BillNumber} ({sBill.MediaType})",
+                PostingStatus = "Posted",
+                CreatedAtUtc = now,
+                CreatedBy = userId
+            });
+
+            newLines.Add(new JournalEntryLine
+            {
+                Id = $"JE-{Guid.NewGuid():N}"[..24],
+                CompanyId = companyId,
+                BranchId = sBill.BranchId,
+                FinancialYearId = sBill.FinancialYearId,
+                SourceDocumentType = "SupplierBill",
+                SourceDocumentId = sBill.Id,
+                SourceDocumentNumber = sBill.BillNumber,
+                TransactionDate = sBill.TransactionDate,
+                AccountId = supAccId,
+                AccountName = supAccName,
+                AccountCategory = "Publisher",
+                DrCr = "CR",
+                Amount = sBill.NetPayable,
+                Narration = $"Payable recorded for {sBill.BillNumber}",
+                PostingStatus = "Posted",
+                CreatedAtUtc = now,
+                CreatedBy = userId
+            });
+
+            postedDocIds.Add(sBill.Id);
+            postedSupplierCount++;
+        }
+
+        if (newLines.Count > 0)
+        {
+            _db.JournalEntries.AddRange(newLines);
+            await _db.SaveChangesAsync(ct);
+        }
+
+        return new PostBillingDocumentsResultDto
+        {
+            PostedInvoices = postedInvoices,
+            PostedSupplierBills = postedSupplierCount,
+            TotalJournalLinesCreated = newLines.Count
+        };
+    }
+
+    public async Task<IReadOnlyList<VoucherDto>> GetVouchersAsync(
+        VoucherQueryDto query,
+        CancellationToken ct = default)
+    {
+        var compId = await ResolveCompanyIdAsync(query.CompanyId, ct);
+        var q = _db.AccountingVouchers
+            .AsNoTracking()
+            .Include(v => v.Rows)
+            .Where(v => v.CompanyId == compId);
+
+        if (!string.IsNullOrWhiteSpace(query.BranchId) && !IsAllBranches(query.BranchId))
+            q = q.Where(v => v.BranchId == query.BranchId.Trim());
+        if (!string.IsNullOrWhiteSpace(query.FinancialYearId))
+            q = q.Where(v => v.FinancialYearId == query.FinancialYearId.Trim());
+        if (!string.IsNullOrWhiteSpace(query.VoucherType) && !string.Equals(query.VoucherType, "all", StringComparison.OrdinalIgnoreCase))
+            q = q.Where(v => v.VoucherType == query.VoucherType.Trim());
+        if (!string.IsNullOrWhiteSpace(query.Status) && !string.Equals(query.Status, "all", StringComparison.OrdinalIgnoreCase))
+            q = q.Where(v => v.Status == query.Status.Trim());
+        if (!string.IsNullOrWhiteSpace(query.PaymentMode) && !string.Equals(query.PaymentMode, "all", StringComparison.OrdinalIgnoreCase))
+            q = q.Where(v => v.PaymentMode == query.PaymentMode.Trim());
+        if (DateOnly.TryParseExact(query.FromDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var fd))
+            q = q.Where(v => v.TransactionDate >= fd);
+        if (DateOnly.TryParseExact(query.ToDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var td))
+            q = q.Where(v => v.TransactionDate <= td);
+        if (query.MinAmount.HasValue)
+            q = q.Where(v => v.GrandTotal >= query.MinAmount.Value);
+        if (query.MaxAmount.HasValue)
+            q = q.Where(v => v.GrandTotal <= query.MaxAmount.Value);
+
+        var list = await q
+            .OrderByDescending(v => v.TransactionDate)
+            .ThenByDescending(v => v.CreatedAtUtc)
+            .ToListAsync(ct);
+
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var s = query.Search.Trim();
+            list = list.Where(v =>
+                ContainsIgnoreCase(v.VoucherNumber, s) ||
+                ContainsIgnoreCase(v.PartyName, s) ||
+                ContainsIgnoreCase(v.PrimaryAccountName, s) ||
+                ContainsIgnoreCase(v.ReferenceNumber, s) ||
+                ContainsIgnoreCase(v.Narration, s) ||
+                v.Rows.Any(r => ContainsIgnoreCase(r.AccountName, s) || ContainsIgnoreCase(r.Particulars, s)))
+                .ToList();
+        }
+
+        return list.Select(v => MapVoucherDto(v, [])).ToList();
+    }
+
+    public async Task<VoucherDto> GetVoucherByIdAsync(string id, CancellationToken ct = default)
+    {
+        var voucher = await _db.AccountingVouchers
+            .AsNoTracking()
+            .Include(v => v.Rows)
+            .FirstOrDefaultAsync(v => v.Id == id.Trim(), ct)
+            ?? throw new AppException(StatusCodes.Status404NotFound, "VOUCHER_NOT_FOUND", $"Voucher '{id}' was not found.");
+
+        var jes = await _db.JournalEntries
+            .AsNoTracking()
+            .Where(j => j.VoucherId == voucher.Id || j.SourceDocumentId == voucher.Id)
+            .OrderBy(j => j.Id)
+            .ToListAsync(ct);
+
+        return MapVoucherDto(voucher, jes);
+    }
+
+    public async Task<NextVoucherNumberResponseDto> PreviewNextVoucherNumberAsync(
+        string companyId,
+        string branchId,
+        string financialYearId,
+        string voucherType,
+        bool isDraft,
+        CancellationToken ct = default)
+    {
+        var compId = await ResolveCompanyIdAsync(companyId, ct);
+        var prefix = VoucherTypePrefixes.GetValueOrDefault(voucherType.Trim(), "VCH");
+
+        if (isDraft)
+        {
+            var draftNum = await AllocateDraftNumberAsync(compId, prefix, ct);
+            return new NextVoucherNumberResponseDto { VoucherNumber = draftNum, IsDraft = true };
+        }
+
+        var postedNum = await AllocatePostedNumberAsync(compId, branchId, financialYearId, prefix, ct);
+        return new NextVoucherNumberResponseDto { VoucherNumber = postedNum, IsDraft = false };
+    }
+
+    public async Task<VoucherDto> CreateVoucherAsync(
+        string userId,
+        UpsertVoucherRequestDto request,
+        CancellationToken ct = default)
+    {
+        var (companyId, branchId, fyId) = await ResolveWriteScopeAsync(request.CompanyId, request.BranchId, request.FinancialYearId, ct);
+        var validated = await ValidateVoucherRequestAsync(companyId, request, ct);
+
+        var prefix = VoucherTypePrefixes[validated.VoucherType];
+        var voucherNumber = request.PostImmediately
+            ? await AllocatePostedNumberAsync(companyId, branchId, fyId, prefix, ct)
+            : await AllocateDraftNumberAsync(companyId, prefix, ct);
+
+        var now = DateTime.UtcNow;
+        var voucherId = $"VCH-{prefix}-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}";
+
+        var voucher = new AccountingVoucher
+        {
+            Id = voucherId,
+            CompanyId = companyId,
+            BranchId = branchId,
+            FinancialYearId = fyId,
+            VoucherNumber = voucherNumber,
+            VoucherType = validated.VoucherType,
+            TransactionDate = validated.TransactionDate,
+            PrimaryAccountId = validated.PrimaryAccount.Id,
+            PrimaryAccountName = validated.PrimaryAccount.Name,
+            PaymentMode = validated.PaymentMode,
+            DepositType = validated.DepositType,
+            ReferenceNumber = NullIfEmpty(request.ReferenceNumber?.Trim()),
+            ChequeDate = validated.ChequeDate,
+            BankName = NullIfEmpty(request.BankName?.Trim()),
+            ExecutiveId = NullIfEmpty(request.ExecutiveId?.Trim()),
+            ExecutiveName = NullIfEmpty(request.ExecutiveName?.Trim()),
+            PartyName = validated.PartyName,
+            GrandTotal = validated.GrandTotal,
+            Narration = NullIfEmpty(request.Narration?.Trim()),
+            Status = request.PostImmediately ? "Posted" : "Draft",
+            PostedAtUtc = request.PostImmediately ? now : null,
+            PostedBy = request.PostImmediately ? userId : null,
+            CreatedAtUtc = now,
+            CreatedBy = userId,
+            RowVersion = Guid.NewGuid().ToString("N"),
+            Rows = validated.Rows.Select((r, idx) => new AccountingVoucherRow
+            {
+                Id = $"VCHR-{Guid.NewGuid().ToString("N")[..10].ToUpperInvariant()}",
+                LineNo = idx + 1,
+                AccountId = r.Account.Id,
+                AccountName = r.Account.Name,
+                AccountCategory = r.Account.AccountCategory,
+                Particulars = NullIfEmpty(r.Particulars),
+                Amount = r.Amount,
+                LinkedDocId = NullIfEmpty(r.LinkedDocId),
+                LinkedDocNumber = NullIfEmpty(r.LinkedDocNumber)
+            }).ToList()
+        };
+
+        var jes = new List<JournalEntryLine>();
+        if (request.PostImmediately)
+        {
+            await EnsureSufficientCashForPaymentAsync(voucher, ct);
+            jes = BuildVoucherJournalLines(voucher, userId, now);
+            _db.JournalEntries.AddRange(jes);
+        }
+
+        _db.AccountingVouchers.Add(voucher);
+        await _db.SaveChangesAsync(ct);
+
+        return MapVoucherDto(voucher, jes);
+    }
+
+    public async Task<VoucherDto> UpdateVoucherAsync(
+        string userId,
+        string id,
+        UpsertVoucherRequestDto request,
+        string? ifMatch,
+        CancellationToken ct = default)
+    {
+        var voucher = await _db.AccountingVouchers
+            .Include(v => v.Rows)
+            .FirstOrDefaultAsync(v => v.Id == id.Trim(), ct)
+            ?? throw new AppException(StatusCodes.Status404NotFound, "VOUCHER_NOT_FOUND", $"Voucher '{id}' was not found.");
+
+        if (!string.Equals(voucher.Status, "Draft", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new AppException(StatusCodes.Status409Conflict, "VOUCHER_LOCKED",
+                "Only Draft vouchers can be edited. Posted vouchers must be reversed.");
+        }
+
+        var expectedVersion = !string.IsNullOrWhiteSpace(ifMatch) ? ifMatch.Trim().Trim('"') : request.RowVersion?.Trim();
+        if (!string.IsNullOrWhiteSpace(expectedVersion) && !string.Equals(voucher.RowVersion, expectedVersion, StringComparison.Ordinal))
+        {
+            throw new AppException(StatusCodes.Status412PreconditionFailed, "CONCURRENCY_CONFLICT",
+                "This voucher was modified by another request. Please refresh and try again.");
+        }
+
+        var validated = await ValidateVoucherRequestAsync(voucher.CompanyId, request, ct);
+        var now = DateTime.UtcNow;
+
+        voucher.VoucherType = validated.VoucherType;
+        voucher.TransactionDate = validated.TransactionDate;
+        voucher.PrimaryAccountId = validated.PrimaryAccount.Id;
+        voucher.PrimaryAccountName = validated.PrimaryAccount.Name;
+        voucher.PaymentMode = validated.PaymentMode;
+        voucher.DepositType = validated.DepositType;
+        voucher.ReferenceNumber = NullIfEmpty(request.ReferenceNumber?.Trim());
+        voucher.ChequeDate = validated.ChequeDate;
+        voucher.BankName = NullIfEmpty(request.BankName?.Trim());
+        voucher.ExecutiveId = NullIfEmpty(request.ExecutiveId?.Trim());
+        voucher.ExecutiveName = NullIfEmpty(request.ExecutiveName?.Trim());
+        voucher.PartyName = validated.PartyName;
+        voucher.GrandTotal = validated.GrandTotal;
+        voucher.Narration = NullIfEmpty(request.Narration?.Trim());
+        voucher.UpdatedAtUtc = now;
+        voucher.UpdatedBy = userId;
+        voucher.RowVersion = Guid.NewGuid().ToString("N");
+
+        _db.AccountingVoucherRows.RemoveRange(voucher.Rows);
+        voucher.Rows.Clear();
+        foreach (var (r, idx) in validated.Rows.Select((x, i) => (x, i)))
+        {
+            voucher.Rows.Add(new AccountingVoucherRow
+            {
+                Id = $"VCHR-{Guid.NewGuid().ToString("N")[..10].ToUpperInvariant()}",
+                VoucherId = voucher.Id,
+                LineNo = idx + 1,
+                AccountId = r.Account.Id,
+                AccountName = r.Account.Name,
+                AccountCategory = r.Account.AccountCategory,
+                Particulars = NullIfEmpty(r.Particulars),
+                Amount = r.Amount,
+                LinkedDocId = NullIfEmpty(r.LinkedDocId),
+                LinkedDocNumber = NullIfEmpty(r.LinkedDocNumber)
+            });
+        }
+
+        var jes = new List<JournalEntryLine>();
+        if (request.PostImmediately)
+        {
+            await EnsureSufficientCashForPaymentAsync(voucher, ct);
+            var prefix = VoucherTypePrefixes[voucher.VoucherType];
+            voucher.VoucherNumber = await AllocatePostedNumberAsync(voucher.CompanyId, voucher.BranchId, voucher.FinancialYearId, prefix, ct);
+            voucher.Status = "Posted";
+            voucher.PostedAtUtc = now;
+            voucher.PostedBy = userId;
+            jes = BuildVoucherJournalLines(voucher, userId, now);
+            _db.JournalEntries.AddRange(jes);
+        }
+
+        await _db.SaveChangesAsync(ct);
+        return MapVoucherDto(voucher, jes);
+    }
+
+    public async Task<VoucherDto> PostVoucherAsync(string userId, string id, CancellationToken ct = default)
+    {
+        var voucher = await _db.AccountingVouchers
+            .Include(v => v.Rows)
+            .FirstOrDefaultAsync(v => v.Id == id.Trim(), ct)
+            ?? throw new AppException(StatusCodes.Status404NotFound, "VOUCHER_NOT_FOUND", $"Voucher '{id}' was not found.");
+
+        if (!string.Equals(voucher.Status, "Draft", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new AppException(StatusCodes.Status409Conflict, "VOUCHER_ALREADY_POSTED",
+                $"Voucher '{voucher.VoucherNumber}' is already {voucher.Status}.");
+        }
+
+        if (voucher.GrandTotal <= 0 || voucher.Rows.Count == 0)
+        {
+            throw new AppException(StatusCodes.Status400BadRequest, "ZERO_AMOUNT_VOUCHER",
+                "Cannot generate accounting entries for a zero-amount voucher.");
+        }
+
+        await EnsureSufficientCashForPaymentAsync(voucher, ct);
+
+        var now = DateTime.UtcNow;
+        var prefix = VoucherTypePrefixes.GetValueOrDefault(voucher.VoucherType, "VCH");
+        if (voucher.VoucherNumber.StartsWith("DRAFT-", StringComparison.OrdinalIgnoreCase))
+        {
+            voucher.VoucherNumber = await AllocatePostedNumberAsync(voucher.CompanyId, voucher.BranchId, voucher.FinancialYearId, prefix, ct);
+        }
+
+        voucher.Status = "Posted";
+        voucher.PostedAtUtc = now;
+        voucher.PostedBy = userId;
+        voucher.UpdatedAtUtc = now;
+        voucher.UpdatedBy = userId;
+        voucher.RowVersion = Guid.NewGuid().ToString("N");
+
+        var jes = BuildVoucherJournalLines(voucher, userId, now);
+        _db.JournalEntries.AddRange(jes);
+        await _db.SaveChangesAsync(ct);
+
+        return MapVoucherDto(voucher, jes);
+    }
+
+    public async Task<VoucherDto> ReverseVoucherAsync(
+        string userId,
+        string id,
+        ReverseVoucherRequestDto request,
+        CancellationToken ct = default)
+    {
+        var voucher = await _db.AccountingVouchers
+            .Include(v => v.Rows)
+            .FirstOrDefaultAsync(v => v.Id == id.Trim(), ct)
+            ?? throw new AppException(StatusCodes.Status404NotFound, "VOUCHER_NOT_FOUND", $"Voucher '{id}' was not found.");
+
+        if (!string.Equals(voucher.Status, "Posted", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new AppException(StatusCodes.Status409Conflict, "VOUCHER_NOT_POSTED",
+                "Only Posted vouchers can be reversed.");
+        }
+
+        var now = DateTime.UtcNow;
+        var originalEntries = await _db.JournalEntries
+            .Where(j => j.VoucherId == voucher.Id && j.PostingStatus == "Posted")
+            .ToListAsync(ct);
+
+        var reversalEntries = new List<JournalEntryLine>();
+        foreach (var orig in originalEntries)
+        {
+            orig.PostingStatus = "Reversed";
+            reversalEntries.Add(new JournalEntryLine
+            {
+                Id = $"JE-{Guid.NewGuid():N}"[..24],
+                CompanyId = orig.CompanyId,
+                BranchId = orig.BranchId,
+                FinancialYearId = orig.FinancialYearId,
+                VoucherId = orig.VoucherId,
+                SourceDocumentType = orig.SourceDocumentType,
+                SourceDocumentId = orig.SourceDocumentId,
+                SourceDocumentNumber = orig.SourceDocumentNumber,
+                TransactionDate = orig.TransactionDate,
+                AccountId = orig.AccountId,
+                AccountName = orig.AccountName,
+                AccountCategory = orig.AccountCategory,
+                DrCr = string.Equals(orig.DrCr, "DR", StringComparison.OrdinalIgnoreCase) ? "CR" : "DR",
+                Amount = orig.Amount,
+                Narration = $"Reversal of {voucher.VoucherNumber}: {request.Reason ?? "Reversed"}",
+                PostingStatus = "Reversed",
+                CreatedAtUtc = now,
+                CreatedBy = userId
+            });
+        }
+
+        voucher.Status = "Reversed";
+        voucher.ReversedAtUtc = now;
+        voucher.ReversedBy = userId;
+        voucher.ReversalReason = NullIfEmpty(request.Reason?.Trim()) ?? "Reversed by user";
+        voucher.UpdatedAtUtc = now;
+        voucher.UpdatedBy = userId;
+        voucher.RowVersion = Guid.NewGuid().ToString("N");
+
+        _db.JournalEntries.AddRange(reversalEntries);
+        await _db.SaveChangesAsync(ct);
+
+        return MapVoucherDto(voucher, originalEntries.Concat(reversalEntries).ToList());
+    }
+
+    public async Task DeleteDraftVoucherAsync(string userId, string id, CancellationToken ct = default)
+    {
+        var voucher = await _db.AccountingVouchers
+            .FirstOrDefaultAsync(v => v.Id == id.Trim(), ct)
+            ?? throw new AppException(StatusCodes.Status404NotFound, "VOUCHER_NOT_FOUND", $"Voucher '{id}' was not found.");
+
+        if (!string.Equals(voucher.Status, "Draft", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new AppException(StatusCodes.Status409Conflict, "VOUCHER_LOCKED",
+                "Only Draft vouchers can be deleted.");
+        }
+
+        _db.AccountingVouchers.Remove(voucher);
+        await _db.SaveChangesAsync(ct);
+    }
+
+    // ---------------- HELPERS ----------------
+
+    private async Task EnsureSufficientCashForPaymentAsync(AccountingVoucher voucher, CancellationToken ct)
+    {
+        if (!string.Equals(voucher.VoucherType, "Cash Payment", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        var balances = await GetBalancesAsync(new AccountsScopeQueryDto
+        {
+            CompanyId = voucher.CompanyId,
+            BranchId = voucher.BranchId,
+            FinancialYearId = voucher.FinancialYearId
+        }, ct);
+
+        var cashRow = balances.Rows.FirstOrDefault(r => r.AccountId == voucher.PrimaryAccountId);
+        if (cashRow is not null && cashRow.ClosingSigned < voucher.GrandTotal)
+        {
+            throw new AppException(StatusCodes.Status422UnprocessableEntity, "INSUFFICIENT_CASH_BALANCE",
+                $"Insufficient cash balance in '{voucher.PrimaryAccountName}'. Available: {cashRow.ClosingSigned:N2}, Required: {voucher.GrandTotal:N2}.");
+        }
+    }
+
+    private static List<JournalEntryLine> BuildVoucherJournalLines(AccountingVoucher voucher, string userId, DateTime now)
+    {
+        var lines = new List<JournalEntryLine>();
+        var isDebitPrimary = voucher.VoucherType is "Cash Receipt" or "Bank Deposit";
+        var primaryDrCr = isDebitPrimary ? "DR" : "CR";
+        var rowDrCr = isDebitPrimary ? "CR" : "DR";
+
+        var primaryCategory = voucher.VoucherType is "Bank Deposit" or "Bank Payment" ? "Bank" : "Cash";
+
+        lines.Add(new JournalEntryLine
+        {
+            Id = $"JE-{Guid.NewGuid():N}"[..24],
+            CompanyId = voucher.CompanyId,
+            BranchId = voucher.BranchId,
+            FinancialYearId = voucher.FinancialYearId,
+            VoucherId = voucher.Id,
+            SourceDocumentType = "Voucher",
+            SourceDocumentId = voucher.Id,
+            SourceDocumentNumber = voucher.VoucherNumber,
+            TransactionDate = voucher.TransactionDate,
+            AccountId = voucher.PrimaryAccountId,
+            AccountName = voucher.PrimaryAccountName,
+            AccountCategory = primaryCategory,
+            DrCr = primaryDrCr,
+            Amount = voucher.GrandTotal,
+            Narration = voucher.Narration ?? $"{voucher.VoucherType} {voucher.VoucherNumber}",
+            PostingStatus = "Posted",
+            CreatedAtUtc = now,
+            CreatedBy = userId
+        });
+
+        foreach (var row in voucher.Rows)
+        {
+            lines.Add(new JournalEntryLine
+            {
+                Id = $"JE-{Guid.NewGuid():N}"[..24],
+                CompanyId = voucher.CompanyId,
+                BranchId = voucher.BranchId,
+                FinancialYearId = voucher.FinancialYearId,
+                VoucherId = voucher.Id,
+                SourceDocumentType = "Voucher",
+                SourceDocumentId = voucher.Id,
+                SourceDocumentNumber = voucher.VoucherNumber,
+                TransactionDate = voucher.TransactionDate,
+                AccountId = row.AccountId,
+                AccountName = row.AccountName,
+                AccountCategory = row.AccountCategory,
+                DrCr = rowDrCr,
+                Amount = row.Amount,
+                Narration = row.Particulars ?? voucher.Narration ?? $"{voucher.VoucherType} {voucher.VoucherNumber}",
+                PostingStatus = "Posted",
+                CreatedAtUtc = now,
+                CreatedBy = userId
+            });
+        }
+
+        return lines;
+    }
+
+    private async Task<ValidatedVoucher> ValidateVoucherRequestAsync(
+        string companyId,
+        UpsertVoucherRequestDto request,
+        CancellationToken ct)
+    {
+        var errors = new Dictionary<string, string[]>();
+
+        var voucherType = request.VoucherType.Trim();
+        if (!VoucherTypePrefixes.ContainsKey(voucherType))
+        {
+            errors["voucherType"] = ["VoucherType must be Cash Receipt, Bank Deposit, Cash Payment, or Bank Payment."];
+        }
+
+        if (!DateOnly.TryParseExact(request.TransactionDate?.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var txDate))
+        {
+            errors["transactionDate"] = ["TransactionDate must use YYYY-MM-DD format."];
+        }
+
+        DateOnly? chequeDate = null;
+        if (!string.IsNullOrWhiteSpace(request.ChequeDate))
+        {
+            if (!DateOnly.TryParseExact(request.ChequeDate.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedCd))
+                errors["chequeDate"] = ["ChequeDate must use YYYY-MM-DD format."];
+            else
+                chequeDate = parsedCd;
+        }
+
+        var primaryAccount = await _db.AccountMasters
+            .AsNoTracking()
+            .FirstOrDefaultAsync(a => a.CompanyId == companyId && a.Id == request.PrimaryAccountId.Trim(), ct);
+        if (primaryAccount is null)
+        {
+            errors["primaryAccountId"] = [$"Primary account '{request.PrimaryAccountId}' was not found."];
+        }
+
+        if (request.Rows is null || request.Rows.Count == 0)
+        {
+            errors["rows"] = ["At least one transaction row is required."];
+        }
+
+        if (errors.Count > 0)
+        {
+            throw new AppException(StatusCodes.Status400BadRequest, "VALIDATION_ERROR",
+                "One or more validation errors occurred.", errors);
+        }
+
+        var rowAccountIds = request.Rows!.Select(r => r.AccountId.Trim()).Distinct().ToList();
+        var rowAccounts = await _db.AccountMasters
+            .AsNoTracking()
+            .Where(a => a.CompanyId == companyId && rowAccountIds.Contains(a.Id))
+            .ToDictionaryAsync(a => a.Id, ct);
+
+        var validatedRows = new List<ValidatedVoucherRow>();
+        for (var i = 0; i < request.Rows!.Count; i++)
+        {
+            var r = request.Rows[i];
+            if (!rowAccounts.TryGetValue(r.AccountId.Trim(), out var acc))
+            {
+                throw new AppException(StatusCodes.Status400BadRequest, "INVALID_ROW_ACCOUNT",
+                    $"Row {i + 1} account '{r.AccountId}' was not found.");
+            }
+
+            if (string.Equals(voucherType, "Bank Deposit", StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(acc.Id, primaryAccount!.Id, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new AppException(StatusCodes.Status422UnprocessableEntity, "CONTRA_SAME_ACCOUNT",
+                    "Contra Rule: Destination Bank account and Source Cash/Clearing account cannot be the same.");
+            }
+
+            if (r.Amount <= 0)
+            {
+                throw new AppException(StatusCodes.Status400BadRequest, "ZERO_AMOUNT_VOUCHER",
+                    "Cannot generate accounting entries for a zero-amount voucher.");
+            }
+
+            validatedRows.Add(new ValidatedVoucherRow(acc, r.Particulars ?? string.Empty, r.Amount, r.LinkedDocId, r.LinkedDocNumber));
+        }
+
+        var grandTotal = validatedRows.Sum(r => r.Amount);
+        if (grandTotal <= 0)
+        {
+            throw new AppException(StatusCodes.Status400BadRequest, "ZERO_AMOUNT_VOUCHER",
+                "Cannot generate accounting entries for a zero-amount voucher.");
+        }
+
+        var paymentMode = string.IsNullOrWhiteSpace(request.PaymentMode)
+            ? (voucherType switch
+            {
+                "Bank Deposit" => "Cash Deposit",
+                "Bank Payment" => "NEFT",
+                _ => "Cash"
+            })
+            : request.PaymentMode.Trim();
+
+        var partyName = validatedRows.Count == 1
+            ? validatedRows[0].Account.Name
+            : $"{validatedRows[0].Account.Name} (+{validatedRows.Count - 1} more)";
+
+        return new ValidatedVoucher(
+            VoucherType: voucherType,
+            TransactionDate: txDate,
+            PrimaryAccount: primaryAccount!,
+            PaymentMode: paymentMode,
+            DepositType: NullIfEmpty(request.DepositType?.Trim()),
+            ChequeDate: chequeDate,
+            PartyName: partyName,
+            GrandTotal: grandTotal,
+            Rows: validatedRows);
+    }
+
+    private async Task<string> AllocateDraftNumberAsync(string companyId, string prefix, CancellationToken ct)
+    {
+        var draftPrefix = $"DRAFT-{prefix}-";
+        var existing = await _db.AccountingVouchers
+            .AsNoTracking()
+            .Where(v => v.CompanyId == companyId && v.VoucherNumber.StartsWith(draftPrefix))
+            .Select(v => v.VoucherNumber)
+            .ToListAsync(ct);
+
+        var max = 0;
+        foreach (var num in existing)
+        {
+            if (int.TryParse(num[draftPrefix.Length..], out var seq) && seq > max) max = seq;
+        }
+        return $"{draftPrefix}{(max + 1):D3}";
+    }
+
+    private async Task<string> AllocatePostedNumberAsync(
+        string companyId,
+        string branchId,
+        string financialYearId,
+        string prefix,
+        CancellationToken ct)
+    {
+        var branchCode = await _db.Branches
+            .AsNoTracking()
+            .Where(b => b.CompanyId == companyId && (b.Name == branchId || b.Code == branchId || b.Id == branchId))
+            .Select(b => b.Code)
+            .FirstOrDefaultAsync(ct)
+            ?? (branchId.Length >= 3 ? branchId[..3].ToUpperInvariant() : "HO");
+
+        var fyShort = await _db.FinancialYears
+            .AsNoTracking()
+            .Where(f => f.Id == financialYearId)
+            .Select(f => f.Code)
+            .FirstOrDefaultAsync(ct)
+            ?? "26-27";
+
+        var basePrefix = $"{branchCode}/{prefix}/{fyShort}/";
+        var existing = await _db.AccountingVouchers
+            .AsNoTracking()
+            .Where(v => v.CompanyId == companyId && v.VoucherNumber.StartsWith(basePrefix))
+            .Select(v => v.VoucherNumber)
+            .ToListAsync(ct);
+
+        var max = 0;
+        foreach (var num in existing)
+        {
+            if (int.TryParse(num[basePrefix.Length..], out var seq) && seq > max) max = seq;
+        }
+        return $"{basePrefix}{(max + 1):D4}";
+    }
+
+    private async Task<(string CompanyId, string BranchId, string FyId, DateOnly FromDate, DateOnly ToDate)> ResolveScopeAsync(
+        AccountsScopeQueryDto query,
+        CancellationToken ct)
+    {
+        var companyId = await ResolveCompanyIdAsync(query.CompanyId, ct);
+        var branchId = string.IsNullOrWhiteSpace(query.BranchId) ? "ALL" : query.BranchId.Trim();
+        var fyId = string.IsNullOrWhiteSpace(query.FinancialYearId) ? "2026-2027" : query.FinancialYearId.Trim();
+
+        var fy = await _db.FinancialYears.AsNoTracking().FirstOrDefaultAsync(f => f.Id == fyId, ct);
+        var fyStart = fy?.StartDate ?? new DateOnly(2026, 4, 1);
+        var fyEnd = fy?.EndDate ?? new DateOnly(2027, 3, 31);
+
+        var fromDate = DateOnly.TryParseExact(query.FromDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var fd)
+            ? fd
+            : fyStart;
+        var toDate = DateOnly.TryParseExact(query.ToDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var td)
+            ? td
+            : fyEnd;
+
+        return (companyId, branchId, fyId, fromDate, toDate);
+    }
+
+    private async Task<(string CompanyId, string BranchId, string FyId)> ResolveWriteScopeAsync(
+        string? companyId,
+        string? branchId,
+        string? fyId,
+        CancellationToken ct)
+    {
+        var compId = await ResolveCompanyIdAsync(companyId, ct);
+        var effBranch = string.IsNullOrWhiteSpace(branchId) || IsAllBranches(branchId)
+            ? (await _db.Companies.AsNoTracking().Where(c => c.Id == compId).Select(c => c.DefaultBranch).FirstOrDefaultAsync(ct) ?? "BHIMAVARAM")
+            : branchId.Trim();
+        var effFy = string.IsNullOrWhiteSpace(fyId) ? "2026-2027" : fyId.Trim();
+        return (compId, effBranch, effFy);
+    }
+
+    private async Task<string> ResolveCompanyIdAsync(string? companyId, CancellationToken ct)
+    {
+        if (!string.IsNullOrWhiteSpace(companyId)) return companyId.Trim();
+        return await _db.Companies.AsNoTracking().OrderBy(c => c.CreatedAtUtc).Select(c => c.Id).FirstOrDefaultAsync(ct)
+            ?? "KCPL";
+    }
+
+    private async Task<List<OutstandingDocumentSummaryDto>> LoadOutstandingClientBillsAsync(string companyId, string branchId, CancellationToken ct)
+    {
+        var q = _db.ClientBills
+            .AsNoTracking()
+            .Include(b => b.ReceiptAllocations)
+            .Where(b => b.CompanyId == companyId && b.LifecycleStatus == "Issued" && b.Status != "Cancelled");
+        if (!IsAllBranches(branchId)) q = q.Where(b => b.BranchId == branchId);
+
+        var bills = await q.OrderByDescending(b => b.TransactionDate).ToListAsync(ct);
+        return bills
+            .Select(b =>
+            {
+                var paid = b.ReceiptAllocations.Sum(a => a.Amount);
+                var outstanding = Math.Max(0m, b.TotalAmount - paid);
+                return new OutstandingDocumentSummaryDto
+                {
+                    Id = b.Id,
+                    DocumentNumber = b.BillNumber,
+                    PartyId = b.ClientId,
+                    PartyName = b.ClientName,
+                    TransactionDate = b.TransactionDate.ToString("yyyy-MM-dd"),
+                    DueDate = b.DueDate.ToString("yyyy-MM-dd"),
+                    TotalAmount = b.TotalAmount,
+                    PaidAmount = paid,
+                    OutstandingAmount = outstanding,
+                    MediaType = b.MediaType
+                };
+            })
+            .Where(x => x.OutstandingAmount > 0)
+            .ToList();
+    }
+
+    private async Task<List<OutstandingDocumentSummaryDto>> LoadOutstandingSupplierBillsAsync(string companyId, string branchId, CancellationToken ct)
+    {
+        var q = _db.SupplierBills
+            .AsNoTracking()
+            .Include(b => b.PaymentAllocations)
+            .Where(b => b.CompanyId == companyId && b.LifecycleStatus == "Recorded" && b.Status != "Cancelled");
+        if (!IsAllBranches(branchId)) q = q.Where(b => b.BranchId == branchId);
+
+        var supplierNames = await _db.AccountMasters
+            .AsNoTracking()
+            .Where(a => a.CompanyId == companyId)
+            .ToDictionaryAsync(a => a.Id, a => a.Name, ct);
+
+        var bills = await q.OrderByDescending(b => b.TransactionDate).ToListAsync(ct);
+        return bills
+            .Select(b =>
+            {
+                var paid = b.PaymentAllocations.Sum(a => a.Amount);
+                var outstanding = Math.Max(0m, b.NetPayable - paid);
+                return new OutstandingDocumentSummaryDto
+                {
+                    Id = b.Id,
+                    DocumentNumber = b.BillNumber,
+                    PartyId = b.SupplierId ?? string.Empty,
+                    PartyName = !string.IsNullOrEmpty(b.SupplierId) ? supplierNames.GetValueOrDefault(b.SupplierId, b.SupplierId) : "Supplier",
+                    TransactionDate = b.TransactionDate.ToString("yyyy-MM-dd"),
+                    DueDate = b.DueDate.ToString("yyyy-MM-dd"),
+                    TotalAmount = b.NetPayable,
+                    PaidAmount = paid,
+                    OutstandingAmount = outstanding,
+                    MediaType = b.MediaType
+                };
+            })
+            .Where(x => x.OutstandingAmount > 0)
+            .ToList();
+    }
+
+    private async Task<List<string>> EvaluateWarningsAsync(string companyId, CancellationToken ct)
+    {
+        var warnings = new List<string>();
+        var mapping = await _db.AccountingMappings.AsNoTracking().FirstOrDefaultAsync(m => m.CompanyId == companyId, ct);
+        if (mapping is null)
+        {
+            warnings.Add("Company Account Mappings are not configured.");
+        }
+        else
+        {
+            if (string.IsNullOrWhiteSpace(mapping.DefaultCashAccountId)) warnings.Add("Default Cash account is not mapped.");
+            if (string.IsNullOrWhiteSpace(mapping.DefaultBankAccountId)) warnings.Add("Default Bank account is not mapped.");
+            if (string.IsNullOrWhiteSpace(mapping.AdvertisingRevenueAccountId)) warnings.Add("Advertising Revenue account is not mapped.");
+        }
+        return warnings;
+    }
+
+    private static VoucherDto MapVoucherDto(AccountingVoucher v, IReadOnlyList<JournalEntryLine> jes)
+    {
+        var rows = v.Rows.OrderBy(r => r.LineNo).Select(r => new VoucherRowDto
+        {
+            Id = r.Id,
+            LineNo = r.LineNo,
+            AccountId = r.AccountId,
+            AccountName = r.AccountName,
+            AccountCategory = r.AccountCategory,
+            Particulars = r.Particulars ?? string.Empty,
+            Amount = r.Amount,
+            LinkedDocId = r.LinkedDocId ?? string.Empty,
+            LinkedDocNumber = r.LinkedDocNumber ?? string.Empty
+        }).ToList();
+
+        var summary = string.Join("; ", rows.Select(r => !string.IsNullOrWhiteSpace(r.Particulars) ? r.Particulars : r.AccountName));
+        if (string.IsNullOrWhiteSpace(summary)) summary = v.Narration ?? "—";
+
+        return new VoucherDto
+        {
+            Id = v.Id,
+            CompanyId = v.CompanyId,
+            BranchId = v.BranchId,
+            FinancialYearId = v.FinancialYearId,
+            VoucherNumber = v.VoucherNumber,
+            VoucherType = v.VoucherType,
+            TransactionDate = v.TransactionDate.ToString("yyyy-MM-dd"),
+            PrimaryAccountId = v.PrimaryAccountId,
+            PrimaryAccountName = v.PrimaryAccountName,
+            PaymentMode = v.PaymentMode,
+            DepositType = v.DepositType ?? string.Empty,
+            ReferenceNumber = v.ReferenceNumber ?? string.Empty,
+            ChequeDate = v.ChequeDate?.ToString("yyyy-MM-dd") ?? string.Empty,
+            BankName = v.BankName ?? string.Empty,
+            ExecutiveId = v.ExecutiveId ?? string.Empty,
+            ExecutiveName = v.ExecutiveName ?? string.Empty,
+            PartyName = v.PartyName ?? string.Empty,
+            GrandTotal = v.GrandTotal,
+            Narration = v.Narration ?? string.Empty,
+            ParticularsSummary = summary,
+            Status = v.Status,
+            PostedAt = v.PostedAtUtc?.ToString("O") ?? string.Empty,
+            PostedBy = v.PostedBy ?? string.Empty,
+            ReversedAt = v.ReversedAtUtc?.ToString("O") ?? string.Empty,
+            ReversedBy = v.ReversedBy ?? string.Empty,
+            ReversalReason = v.ReversalReason ?? string.Empty,
+            CreatedAt = v.CreatedAtUtc.ToString("O"),
+            CreatedBy = v.CreatedBy ?? string.Empty,
+            RowVersion = v.RowVersion,
+            Rows = rows,
+            JournalEntries = jes.Select(MapJournalDto).ToList()
+        };
+    }
+
+    private static AccountMasterDto MapAccountDto(AccountMaster a, string groupName) =>
+        new()
+        {
+            Id = a.Id,
+            CompanyId = a.CompanyId,
+            Code = a.Code,
+            Name = a.Name,
+            AccountGroupId = a.AccountGroupId,
+            AccountGroupName = groupName,
+            AccountCategory = a.AccountCategory,
+            MediaType = a.MediaType ?? string.Empty,
+            TaxType = a.TaxType,
+            PermissionMode = a.PermissionMode,
+            Gstin = a.Gstin ?? string.Empty,
+            Pan = a.Pan ?? string.Empty,
+            HsnSac = a.HsnSac ?? string.Empty,
+            MaskedAccountRef = a.MaskedAccountRef ?? string.Empty,
+            City = a.CityName ?? string.Empty,
+            State = a.StateName ?? string.Empty,
+            Status = a.IsActive ? "Active" : "Inactive",
+            IsActive = a.IsActive
+        };
+
+    private static JournalEntryLineDto MapJournalDto(JournalEntryLine j) =>
+        new()
+        {
+            Id = j.Id,
+            CompanyId = j.CompanyId,
+            BranchId = j.BranchId,
+            FinancialYearId = j.FinancialYearId,
+            VoucherId = j.VoucherId ?? string.Empty,
+            SourceDocumentType = j.SourceDocumentType,
+            SourceDocumentId = j.SourceDocumentId,
+            SourceDocumentNumber = j.SourceDocumentNumber,
+            TransactionDate = j.TransactionDate.ToString("yyyy-MM-dd"),
+            AccountId = j.AccountId,
+            AccountName = j.AccountName,
+            AccountCategory = j.AccountCategory,
+            DrCr = j.DrCr,
+            Amount = j.Amount,
+            Narration = j.Narration ?? string.Empty,
+            PostingStatus = j.PostingStatus
+        };
+
+    private static bool IsAllBranches(string? branchId) =>
+        string.IsNullOrWhiteSpace(branchId) || string.Equals(branchId.Trim(), "ALL", StringComparison.OrdinalIgnoreCase);
+
+    private static bool ContainsIgnoreCase(string? source, string search) =>
+        !string.IsNullOrEmpty(source) && source.Contains(search, StringComparison.OrdinalIgnoreCase);
+
+    private static string? NullIfEmpty(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value;
+
+    private sealed record ValidatedVoucherRow(
+        AccountMaster Account,
+        string Particulars,
+        decimal Amount,
+        string? LinkedDocId,
+        string? LinkedDocNumber);
+
+    private sealed record ValidatedVoucher(
+        string VoucherType,
+        DateOnly TransactionDate,
+        AccountMaster PrimaryAccount,
+        string PaymentMode,
+        string? DepositType,
+        DateOnly? ChequeDate,
+        string PartyName,
+        decimal GrandTotal,
+        List<ValidatedVoucherRow> Rows);
+}
