@@ -349,6 +349,157 @@ public static class DashboardSchemaAndSeeder
             PRIMARY KEY (`Id`),
             KEY `IX_optional_holiday_applications_Scope` (`CompanyId`, `BranchId`, `Status`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS `account_groups` (
+            `Id` varchar(64) NOT NULL,
+            `CompanyId` varchar(32) NOT NULL,
+            `Code` varchar(32) NOT NULL,
+            `Name` varchar(150) NOT NULL,
+            `ParentGroupId` varchar(64) NULL,
+            `Nature` varchar(32) NOT NULL,
+            `IsSystem` tinyint(1) NOT NULL DEFAULT 0,
+            `IsActive` tinyint(1) NOT NULL DEFAULT 1,
+            PRIMARY KEY (`Id`),
+            UNIQUE KEY `IX_account_groups_CompanyId_Code` (`CompanyId`, `Code`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS `account_masters` (
+            `Id` varchar(64) NOT NULL,
+            `CompanyId` varchar(32) NOT NULL,
+            `Code` varchar(32) NOT NULL,
+            `Name` varchar(200) NOT NULL,
+            `AccountGroupId` varchar(64) NOT NULL,
+            `AccountCategory` varchar(40) NOT NULL,
+            `MediaType` varchar(40) NULL,
+            `TaxType` varchar(32) NOT NULL,
+            `PermissionMode` varchar(16) NOT NULL,
+            `Gstin` varchar(20) NULL,
+            `Pan` varchar(16) NULL,
+            `HsnSac` varchar(16) NULL,
+            `MaskedAccountRef` varchar(80) NULL,
+            `CityName` varchar(100) NULL,
+            `StateName` varchar(100) NULL,
+            `IsActive` tinyint(1) NOT NULL DEFAULT 1,
+            `CreatedAtUtc` datetime(6) NOT NULL,
+            PRIMARY KEY (`Id`),
+            UNIQUE KEY `IX_account_masters_CompanyId_Code` (`CompanyId`, `Code`),
+            KEY `IX_account_masters_CompanyId_Category` (`CompanyId`, `AccountCategory`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS `account_opening_balances` (
+            `Id` varchar(64) NOT NULL,
+            `CompanyId` varchar(32) NOT NULL,
+            `AccountId` varchar(64) NOT NULL,
+            `BranchId` varchar(64) NOT NULL,
+            `FinancialYearId` varchar(32) NOT NULL,
+            `OpeningBalance` decimal(18,2) NOT NULL DEFAULT 0.00,
+            `DrCr` varchar(4) NOT NULL,
+            `EffectiveDate` date NOT NULL,
+            PRIMARY KEY (`Id`),
+            KEY `IX_account_opening_balances_Scope` (`CompanyId`, `AccountId`, `BranchId`, `FinancialYearId`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS `accounting_mappings` (
+            `Id` varchar(64) NOT NULL,
+            `CompanyId` varchar(32) NOT NULL,
+            `DefaultCashAccountId` varchar(64) NULL,
+            `DefaultBankAccountId` varchar(64) NULL,
+            `AdvertisingRevenueAccountId` varchar(64) NULL,
+            `ElectronicRevenueAccountId` varchar(64) NULL,
+            `PublisherExpenseAccountId` varchar(64) NULL,
+            `ChannelExpenseAccountId` varchar(64) NULL,
+            `AdminExpenseAccountId` varchar(64) NULL,
+            `OutputGstAccountId` varchar(64) NULL,
+            `InputGstAccountId` varchar(64) NULL,
+            `CapitalAccountId` varchar(64) NULL,
+            `UpdatedAtUtc` datetime(6) NOT NULL,
+            PRIMARY KEY (`Id`),
+            UNIQUE KEY `IX_accounting_mappings_CompanyId` (`CompanyId`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS `accounting_vouchers` (
+            `Id` varchar(64) NOT NULL,
+            `CompanyId` varchar(32) NOT NULL,
+            `BranchId` varchar(64) NOT NULL,
+            `FinancialYearId` varchar(32) NOT NULL,
+            `VoucherNumber` varchar(64) NOT NULL,
+            `VoucherType` varchar(32) NOT NULL,
+            `TransactionDate` date NOT NULL,
+            `PrimaryAccountId` varchar(64) NOT NULL,
+            `PrimaryAccountName` varchar(200) NOT NULL,
+            `PaymentMode` varchar(32) NOT NULL,
+            `DepositType` varchar(32) NULL,
+            `ReferenceNumber` varchar(100) NULL,
+            `ChequeDate` date NULL,
+            `BankName` varchar(120) NULL,
+            `ExecutiveId` varchar(64) NULL,
+            `ExecutiveName` varchar(150) NULL,
+            `PartyName` varchar(200) NULL,
+            `GrandTotal` decimal(18,2) NOT NULL DEFAULT 0.00,
+            `Narration` varchar(500) NULL,
+            `Status` varchar(24) NOT NULL,
+            `PostedAtUtc` datetime(6) NULL,
+            `PostedBy` varchar(100) NULL,
+            `ReversedAtUtc` datetime(6) NULL,
+            `ReversedBy` varchar(100) NULL,
+            `ReversalReason` varchar(300) NULL,
+            `CreatedAtUtc` datetime(6) NOT NULL,
+            `CreatedBy` varchar(100) NULL,
+            `UpdatedAtUtc` datetime(6) NULL,
+            `UpdatedBy` varchar(100) NULL,
+            `RowVersion` varchar(64) NOT NULL DEFAULT '',
+            PRIMARY KEY (`Id`),
+            UNIQUE KEY `IX_accounting_vouchers_CompanyId_VoucherNumber` (`CompanyId`, `VoucherNumber`),
+            KEY `IX_accounting_vouchers_Scope` (`CompanyId`, `BranchId`, `FinancialYearId`, `TransactionDate`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS `accounting_voucher_rows` (
+            `Id` varchar(64) NOT NULL,
+            `VoucherId` varchar(64) NOT NULL,
+            `LineNo` int NOT NULL,
+            `AccountId` varchar(64) NOT NULL,
+            `AccountName` varchar(200) NOT NULL,
+            `AccountCategory` varchar(40) NOT NULL,
+            `Particulars` varchar(300) NULL,
+            `Amount` decimal(18,2) NOT NULL DEFAULT 0.00,
+            `LinkedDocId` varchar(64) NULL,
+            `LinkedDocNumber` varchar(64) NULL,
+            PRIMARY KEY (`Id`),
+            KEY `IX_accounting_voucher_rows_VoucherId` (`VoucherId`),
+            CONSTRAINT `FK_accounting_voucher_rows_VoucherId` FOREIGN KEY (`VoucherId`) REFERENCES `accounting_vouchers` (`Id`) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS `journal_entries` (
+            `Id` varchar(64) NOT NULL,
+            `CompanyId` varchar(32) NOT NULL,
+            `BranchId` varchar(64) NOT NULL,
+            `FinancialYearId` varchar(32) NOT NULL,
+            `VoucherId` varchar(64) NULL,
+            `SourceDocumentType` varchar(32) NOT NULL,
+            `SourceDocumentId` varchar(64) NOT NULL,
+            `SourceDocumentNumber` varchar(64) NOT NULL,
+            `TransactionDate` date NOT NULL,
+            `AccountId` varchar(64) NOT NULL,
+            `AccountName` varchar(200) NOT NULL,
+            `AccountCategory` varchar(40) NOT NULL,
+            `DrCr` varchar(4) NOT NULL,
+            `Amount` decimal(18,2) NOT NULL DEFAULT 0.00,
+            `Narration` varchar(500) NULL,
+            `PostingStatus` varchar(24) NOT NULL,
+            `CreatedAtUtc` datetime(6) NOT NULL,
+            `CreatedBy` varchar(100) NULL,
+            PRIMARY KEY (`Id`),
+            KEY `IX_journal_entries_Scope` (`CompanyId`, `BranchId`, `FinancialYearId`, `TransactionDate`),
+            KEY `IX_journal_entries_SourceDoc` (`CompanyId`, `SourceDocumentId`, `PostingStatus`),
+            KEY `IX_journal_entries_AccountId` (`AccountId`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
         """
     ];
 
@@ -392,13 +543,36 @@ public static class DashboardSchemaAndSeeder
         ("BranchType", "varchar(32) NOT NULL DEFAULT 'Branch Office'"),
         ("IsHeadOffice", "tinyint(1) NOT NULL DEFAULT 0"),
         ("IsDefault", "tinyint(1) NOT NULL DEFAULT 0"),
+        ("ManagerName", "varchar(150) NULL"),
+        ("ContactPerson", "varchar(150) NULL"),
+        ("Mobile", "varchar(32) NULL"),
+        ("AlternateMobile", "varchar(32) NULL"),
+        ("Email", "varchar(200) NULL"),
+        ("Landline", "varchar(32) NULL"),
+        ("AddressLine1", "varchar(250) NULL"),
+        ("AddressLine2", "varchar(250) NULL"),
+        ("CountryId", "varchar(64) NULL"),
+        ("CountryName", "varchar(120) NULL"),
+        ("StateId", "varchar(64) NULL"),
+        ("StateName", "varchar(120) NULL"),
+        ("DistrictId", "varchar(64) NULL"),
+        ("DistrictName", "varchar(120) NULL"),
+        ("CityId", "varchar(64) NULL"),
+        ("CityName", "varchar(120) NULL"),
+        ("PinCode", "varchar(16) NULL"),
+        ("Location", "varchar(200) NULL"),
+        ("GstRegistrationStatus", "varchar(32) NOT NULL DEFAULT 'Unregistered'"),
         ("Gstin", "varchar(20) NULL"),
         ("Pan", "varchar(16) NULL"),
         ("StateCode", "varchar(8) NULL"),
-        ("CityName", "varchar(120) NULL"),
-        ("StateName", "varchar(120) NULL"),
-        ("PinCode", "varchar(16) NULL"),
-        ("Remarks", "varchar(500) NULL")
+        ("OpeningDate", "date NULL"),
+        ("Remarks", "varchar(500) NULL"),
+        ("LegacyBranchKey", "varchar(100) NULL"),
+        ("CreatedAtUtc", "datetime(6) NOT NULL DEFAULT '2026-04-01 09:00:00'"),
+        ("CreatedBy", "varchar(100) NULL"),
+        ("UpdatedAtUtc", "datetime(6) NULL"),
+        ("UpdatedBy", "varchar(100) NULL"),
+        ("RowVersion", "varchar(64) NOT NULL DEFAULT ''")
     ];
 
     public static async Task EnsureSchemaAsync(AppDbContext db, ILogger logger, CancellationToken ct = default)
@@ -412,8 +586,200 @@ public static class DashboardSchemaAndSeeder
         await EnsureMissingColumnsAsync(db, "branches", BranchProfileColumns, logger, ct);
         await BackfillSeedCompanyProfilesAsync(db, logger, ct);
         await SeedLocationsIfEmptyAsync(db, logger, ct);
+        await BackfillSeedBranchProfilesAsync(db, logger, ct);
+        await SeedAccountingIfEmptyAsync(db, logger, ct);
 
         logger.LogInformation("Dashboard & ERP schema tables verified.");
+    }
+
+    private static async Task SeedAccountingIfEmptyAsync(
+        AppDbContext db,
+        ILogger logger,
+        CancellationToken ct)
+    {
+        if (await db.AccountMasters.AnyAsync(ct))
+        {
+            return;
+        }
+
+        var seededAt = new DateTime(2026, 4, 1, 9, 0, 0, DateTimeKind.Utc);
+
+        db.AccountGroups.AddRange(
+            new AccountGroup { Id = "KCPL-GRP-CSH", CompanyId = "KCPL", Code = "CSH", Name = "Cash-in-Hand", Nature = "Asset", IsSystem = true },
+            new AccountGroup { Id = "KCPL-GRP-BNK", CompanyId = "KCPL", Code = "BNK", Name = "Bank Accounts", Nature = "Asset", IsSystem = true },
+            new AccountGroup { Id = "KCPL-GRP-CLN", CompanyId = "KCPL", Code = "CLN", Name = "Sundry Debtors (Clients)", Nature = "Asset", IsSystem = true },
+            new AccountGroup { Id = "KCPL-GRP-SUP", CompanyId = "KCPL", Code = "SUP", Name = "Sundry Creditors (Media Suppliers)", Nature = "Liability", IsSystem = true },
+            new AccountGroup { Id = "KCPL-GRP-ADI", CompanyId = "KCPL", Code = "ADI", Name = "Advertising Income", Nature = "Income", IsSystem = true },
+            new AccountGroup { Id = "KCPL-GRP-PBE", CompanyId = "KCPL", Code = "PBE", Name = "Direct Media Expenses", Nature = "Expense", IsSystem = true },
+            new AccountGroup { Id = "KCPL-GRP-ADE", CompanyId = "KCPL", Code = "ADE", Name = "Indirect & Admin Expenses", Nature = "Expense", IsSystem = true },
+            new AccountGroup { Id = "KCPL-GRP-TAX", CompanyId = "KCPL", Code = "TAX", Name = "Duties & Taxes (GST)", Nature = "Liability", IsSystem = true },
+            new AccountGroup { Id = "KCPL-GRP-CAP", CompanyId = "KCPL", Code = "CAP", Name = "Capital & Reserves", Nature = "Liability", IsSystem = true }
+        );
+
+        db.AccountMasters.AddRange(
+            new AccountMaster { Id = "ACC-CSH-01", CompanyId = "KCPL", Code = "ACC-CS-001", Name = "Main Cash Account - Bhimavaram", AccountGroupId = "KCPL-GRP-CSH", AccountCategory = "Cash", TaxType = "Exempt", CityName = "Bhimavaram", StateName = "Andhra Pradesh", CreatedAtUtc = seededAt },
+            new AccountMaster { Id = "ACC-BNK-01", CompanyId = "KCPL", Code = "ACC-BK-001", Name = "HDFC Current Account - Bhimavaram", AccountGroupId = "KCPL-GRP-BNK", AccountCategory = "Bank", TaxType = "Exempt", MaskedAccountRef = "HDFC-****5521", CityName = "Bhimavaram", StateName = "Andhra Pradesh", CreatedAtUtc = seededAt },
+            new AccountMaster { Id = "ACC-BNK-02", CompanyId = "KCPL", Code = "ACC-BK-002", Name = "SBI Current Account - Vijayawada", AccountGroupId = "KCPL-GRP-BNK", AccountCategory = "Bank", TaxType = "Exempt", MaskedAccountRef = "SBI-****8812", CityName = "Vijayawada", StateName = "Andhra Pradesh", CreatedAtUtc = seededAt },
+            new AccountMaster { Id = "CL-01", CompanyId = "KCPL", Code = "CL-001", Name = "Sri Venkateswara Jewellers", AccountGroupId = "KCPL-GRP-CLN", AccountCategory = "Client", TaxType = "GST", Gstin = "37AABCS1122D1Z1", CityName = "Bhimavaram", StateName = "Andhra Pradesh", CreatedAtUtc = seededAt },
+            new AccountMaster { Id = "CL-02", CompanyId = "KCPL", Code = "CL-002", Name = "Godavari Aqua Feeds Pvt Ltd", AccountGroupId = "KCPL-GRP-CLN", AccountCategory = "Client", TaxType = "GST", Gstin = "37AABCG2233E1Z2", CityName = "Bhimavaram", StateName = "Andhra Pradesh", CreatedAtUtc = seededAt },
+            new AccountMaster { Id = "CL-03", CompanyId = "KCPL", Code = "CL-003", Name = "Vishnu Educational Society", AccountGroupId = "KCPL-GRP-CLN", AccountCategory = "Client", TaxType = "GST", Gstin = "37AABCV3344F1Z3", CityName = "Bhimavaram", StateName = "Andhra Pradesh", CreatedAtUtc = seededAt },
+            new AccountMaster { Id = "CL-04", CompanyId = "KCPL", Code = "CL-004", Name = "Delta Super Speciality Hospital", AccountGroupId = "KCPL-GRP-CLN", AccountCategory = "Client", TaxType = "GST", Gstin = "37AABCD4455G1Z4", CityName = "Bhimavaram", StateName = "Andhra Pradesh", CreatedAtUtc = seededAt },
+            new AccountMaster { Id = "SUP-P1", CompanyId = "KCPL", Code = "SUP-P-001", Name = "Eenadu Daily (Ushodaya Enterprises)", AccountGroupId = "KCPL-GRP-SUP", AccountCategory = "Publisher", MediaType = "Print Media", TaxType = "GST", CityName = "Vijayawada", StateName = "Andhra Pradesh", CreatedAtUtc = seededAt },
+            new AccountMaster { Id = "SUP-P2", CompanyId = "KCPL", Code = "SUP-P-002", Name = "Sakshi Daily (Jagati Publications)", AccountGroupId = "KCPL-GRP-SUP", AccountCategory = "Publisher", MediaType = "Print Media", TaxType = "GST", CityName = "Hyderabad", StateName = "Telangana", CreatedAtUtc = seededAt },
+            new AccountMaster { Id = "SUP-E1", CompanyId = "KCPL", Code = "SUP-E-001", Name = "ETV Telugu (Eenadu Television)", AccountGroupId = "KCPL-GRP-SUP", AccountCategory = "Media Company", MediaType = "Electronic Media", TaxType = "GST", CityName = "Hyderabad", StateName = "Telangana", CreatedAtUtc = seededAt },
+            new AccountMaster { Id = "ACC-INC-01", CompanyId = "KCPL", Code = "ACC-IN-001", Name = "Print Advertisement Sales", AccountGroupId = "KCPL-GRP-ADI", AccountCategory = "Income", MediaType = "Print Media", TaxType = "GST", HsnSac = "998363", CreatedAtUtc = seededAt },
+            new AccountMaster { Id = "ACC-INC-02", CompanyId = "KCPL", Code = "ACC-IN-002", Name = "Electronic Advertisement Sales", AccountGroupId = "KCPL-GRP-ADI", AccountCategory = "Income", MediaType = "Electronic Media", TaxType = "GST", HsnSac = "998366", CreatedAtUtc = seededAt },
+            new AccountMaster { Id = "ACC-EXP-01", CompanyId = "KCPL", Code = "ACC-EX-001", Name = "Print Space Purchase A/c", AccountGroupId = "KCPL-GRP-PBE", AccountCategory = "Expense", MediaType = "Print Media", TaxType = "GST", HsnSac = "998363", CreatedAtUtc = seededAt },
+            new AccountMaster { Id = "ACC-EXP-02", CompanyId = "KCPL", Code = "ACC-EX-002", Name = "Electronic Airtime Purchase A/c", AccountGroupId = "KCPL-GRP-PBE", AccountCategory = "Expense", MediaType = "Electronic Media", TaxType = "GST", HsnSac = "998366", CreatedAtUtc = seededAt },
+            new AccountMaster { Id = "ACC-EXP-03", CompanyId = "KCPL", Code = "ACC-EX-003", Name = "Office & Administrative Expenses", AccountGroupId = "KCPL-GRP-ADE", AccountCategory = "Expense", TaxType = "Exempt", CreatedAtUtc = seededAt },
+            new AccountMaster { Id = "ACC-TAX-01", CompanyId = "KCPL", Code = "ACC-TX-001", Name = "Output GST Payable", AccountGroupId = "KCPL-GRP-TAX", AccountCategory = "Tax", TaxType = "GST", CreatedAtUtc = seededAt },
+            new AccountMaster { Id = "ACC-TAX-02", CompanyId = "KCPL", Code = "ACC-TX-002", Name = "Input GST Eligible Credit", AccountGroupId = "KCPL-GRP-TAX", AccountCategory = "Tax", TaxType = "GST", CreatedAtUtc = seededAt },
+            new AccountMaster { Id = "ACC-CAP-01", CompanyId = "KCPL", Code = "ACC-CP-001", Name = "Agency Capital & Reserves", AccountGroupId = "KCPL-GRP-CAP", AccountCategory = "Other", TaxType = "Exempt", CreatedAtUtc = seededAt }
+        );
+
+        db.AccountOpeningBalances.AddRange(
+            new AccountOpeningBalance { Id = "AOB-01", CompanyId = "KCPL", AccountId = "ACC-CSH-01", BranchId = "BHIMAVARAM", FinancialYearId = "2026-2027", OpeningBalance = 185000m, DrCr = "Dr", EffectiveDate = new DateOnly(2026, 4, 1) },
+            new AccountOpeningBalance { Id = "AOB-02", CompanyId = "KCPL", AccountId = "ACC-BNK-01", BranchId = "BHIMAVARAM", FinancialYearId = "2026-2027", OpeningBalance = 840000m, DrCr = "Dr", EffectiveDate = new DateOnly(2026, 4, 1) },
+            new AccountOpeningBalance { Id = "AOB-03", CompanyId = "KCPL", AccountId = "ACC-BNK-02", BranchId = "VIJAYAWADA", FinancialYearId = "2026-2027", OpeningBalance = 320000m, DrCr = "Dr", EffectiveDate = new DateOnly(2026, 4, 1) },
+            new AccountOpeningBalance { Id = "AOB-04", CompanyId = "KCPL", AccountId = "ACC-CAP-01", BranchId = "BHIMAVARAM", FinancialYearId = "2026-2027", OpeningBalance = 1025000m, DrCr = "Cr", EffectiveDate = new DateOnly(2026, 4, 1) }
+        );
+
+        db.AccountingMappings.Add(new AccountingMapping
+        {
+            Id = "MAP-KCPL",
+            CompanyId = "KCPL",
+            DefaultCashAccountId = "ACC-CSH-01",
+            DefaultBankAccountId = "ACC-BNK-01",
+            AdvertisingRevenueAccountId = "ACC-INC-01",
+            ElectronicRevenueAccountId = "ACC-INC-02",
+            PublisherExpenseAccountId = "ACC-EXP-01",
+            ChannelExpenseAccountId = "ACC-EXP-02",
+            AdminExpenseAccountId = "ACC-EXP-03",
+            OutputGstAccountId = "ACC-TAX-01",
+            InputGstAccountId = "ACC-TAX-02",
+            CapitalAccountId = "ACC-CAP-01",
+            UpdatedAtUtc = seededAt
+        });
+
+        var v1 = new AccountingVoucher
+        {
+            Id = "VCH-CR-001",
+            CompanyId = "KCPL",
+            BranchId = "BHIMAVARAM",
+            FinancialYearId = "2026-2027",
+            VoucherNumber = "BHM/CR/26-27/0001",
+            VoucherType = "Cash Receipt",
+            TransactionDate = new DateOnly(2026, 5, 25),
+            PrimaryAccountId = "ACC-CSH-01",
+            PrimaryAccountName = "Main Cash Account - Bhimavaram",
+            PaymentMode = "Cash",
+            PartyName = "Sri Venkateswara Jewellers",
+            GrandTotal = 150000m,
+            Narration = "Part receipt against invoice GST/BHM-26-27/001",
+            Status = "Posted",
+            PostedAtUtc = new DateTime(2026, 5, 25, 11, 0, 0, DateTimeKind.Utc),
+            PostedBy = "admin",
+            CreatedAtUtc = new DateTime(2026, 5, 25, 11, 0, 0, DateTimeKind.Utc),
+            CreatedBy = "admin",
+            Rows =
+            [
+                new AccountingVoucherRow { Id = "VCHR-001", LineNo = 1, AccountId = "CL-01", AccountName = "Sri Venkateswara Jewellers", AccountCategory = "Client", Particulars = "Against GST/BHM-26-27/001", Amount = 150000m, LinkedDocId = "CB-101", LinkedDocNumber = "GST/BHM-26-27/001" }
+            ]
+        };
+
+        var v2 = new AccountingVoucher
+        {
+            Id = "VCH-BP-001",
+            CompanyId = "KCPL",
+            BranchId = "BHIMAVARAM",
+            FinancialYearId = "2026-2027",
+            VoucherNumber = "BHM/BP/26-27/0001",
+            VoucherType = "Bank Payment",
+            TransactionDate = new DateOnly(2026, 6, 15),
+            PrimaryAccountId = "ACC-BNK-01",
+            PrimaryAccountName = "HDFC Current Account - Bhimavaram",
+            PaymentMode = "NEFT",
+            ReferenceNumber = "UTR-HDFC-2026061501",
+            PartyName = "Eenadu Daily (Ushodaya Enterprises)",
+            GrandTotal = 120000m,
+            Narration = "NEFT settlement towards Eenadu print bills",
+            Status = "Posted",
+            PostedAtUtc = new DateTime(2026, 6, 15, 14, 30, 0, DateTimeKind.Utc),
+            PostedBy = "admin",
+            CreatedAtUtc = new DateTime(2026, 6, 15, 14, 30, 0, DateTimeKind.Utc),
+            CreatedBy = "admin",
+            Rows =
+            [
+                new AccountingVoucherRow { Id = "VCHR-002", LineNo = 1, AccountId = "SUP-P1", AccountName = "Eenadu Daily (Ushodaya Enterprises)", AccountCategory = "Publisher", Particulars = "Print space settlement", Amount = 120000m }
+            ]
+        };
+
+        var v3 = new AccountingVoucher
+        {
+            Id = "VCH-BD-001",
+            CompanyId = "KCPL",
+            BranchId = "BHIMAVARAM",
+            FinancialYearId = "2026-2027",
+            VoucherNumber = "BHM/BD/26-27/0001",
+            VoucherType = "Bank Deposit",
+            TransactionDate = new DateOnly(2026, 7, 10),
+            PrimaryAccountId = "ACC-BNK-01",
+            PrimaryAccountName = "HDFC Current Account - Bhimavaram",
+            PaymentMode = "Cash Deposit",
+            DepositType = "Cash Deposit",
+            ReferenceNumber = "SLIP-2026-0710",
+            PartyName = "Main Cash Account - Bhimavaram",
+            GrandTotal = 50000m,
+            Narration = "Branch cash deposited into HDFC current account",
+            Status = "Posted",
+            PostedAtUtc = new DateTime(2026, 7, 10, 16, 0, 0, DateTimeKind.Utc),
+            PostedBy = "admin",
+            CreatedAtUtc = new DateTime(2026, 7, 10, 16, 0, 0, DateTimeKind.Utc),
+            CreatedBy = "admin",
+            Rows =
+            [
+                new AccountingVoucherRow { Id = "VCHR-003", LineNo = 1, AccountId = "ACC-CSH-01", AccountName = "Main Cash Account - Bhimavaram", AccountCategory = "Cash", Particulars = "Cash deposit contra", Amount = 50000m }
+            ]
+        };
+
+        var v4 = new AccountingVoucher
+        {
+            Id = "VCH-CP-001",
+            CompanyId = "KCPL",
+            BranchId = "BHIMAVARAM",
+            FinancialYearId = "2026-2027",
+            VoucherNumber = "DRAFT-CP-001",
+            VoucherType = "Cash Payment",
+            TransactionDate = new DateOnly(2026, 12, 18),
+            PrimaryAccountId = "ACC-CSH-01",
+            PrimaryAccountName = "Main Cash Account - Bhimavaram",
+            PaymentMode = "Cash",
+            ReferenceNumber = "PETTY-019",
+            PartyName = "Office & Administrative Expenses",
+            GrandTotal = 4500m,
+            Narration = "Stationery & courier charges (draft)",
+            Status = "Draft",
+            CreatedAtUtc = new DateTime(2026, 12, 18, 10, 0, 0, DateTimeKind.Utc),
+            CreatedBy = "admin",
+            Rows =
+            [
+                new AccountingVoucherRow { Id = "VCHR-004", LineNo = 1, AccountId = "ACC-EXP-03", AccountName = "Office & Administrative Expenses", AccountCategory = "Expense", Particulars = "Courier & stationery", Amount = 4500m }
+            ]
+        };
+
+        db.AccountingVouchers.AddRange(v1, v2, v3, v4);
+
+        db.JournalEntries.AddRange(
+            new JournalEntryLine { Id = "JE-001", CompanyId = "KCPL", BranchId = "BHIMAVARAM", FinancialYearId = "2026-2027", VoucherId = v1.Id, SourceDocumentType = "Voucher", SourceDocumentId = v1.Id, SourceDocumentNumber = v1.VoucherNumber, TransactionDate = v1.TransactionDate, AccountId = "ACC-CSH-01", AccountName = "Main Cash Account - Bhimavaram", AccountCategory = "Cash", DrCr = "DR", Amount = 150000m, Narration = v1.Narration, PostingStatus = "Posted", CreatedAtUtc = v1.CreatedAtUtc, CreatedBy = "admin" },
+            new JournalEntryLine { Id = "JE-002", CompanyId = "KCPL", BranchId = "BHIMAVARAM", FinancialYearId = "2026-2027", VoucherId = v1.Id, SourceDocumentType = "Voucher", SourceDocumentId = v1.Id, SourceDocumentNumber = v1.VoucherNumber, TransactionDate = v1.TransactionDate, AccountId = "CL-01", AccountName = "Sri Venkateswara Jewellers", AccountCategory = "Client", DrCr = "CR", Amount = 150000m, Narration = v1.Narration, PostingStatus = "Posted", CreatedAtUtc = v1.CreatedAtUtc, CreatedBy = "admin" },
+            new JournalEntryLine { Id = "JE-003", CompanyId = "KCPL", BranchId = "BHIMAVARAM", FinancialYearId = "2026-2027", VoucherId = v2.Id, SourceDocumentType = "Voucher", SourceDocumentId = v2.Id, SourceDocumentNumber = v2.VoucherNumber, TransactionDate = v2.TransactionDate, AccountId = "SUP-P1", AccountName = "Eenadu Daily (Ushodaya Enterprises)", AccountCategory = "Publisher", DrCr = "DR", Amount = 120000m, Narration = v2.Narration, PostingStatus = "Posted", CreatedAtUtc = v2.CreatedAtUtc, CreatedBy = "admin" },
+            new JournalEntryLine { Id = "JE-004", CompanyId = "KCPL", BranchId = "BHIMAVARAM", FinancialYearId = "2026-2027", VoucherId = v2.Id, SourceDocumentType = "Voucher", SourceDocumentId = v2.Id, SourceDocumentNumber = v2.VoucherNumber, TransactionDate = v2.TransactionDate, AccountId = "ACC-BNK-01", AccountName = "HDFC Current Account - Bhimavaram", AccountCategory = "Bank", DrCr = "CR", Amount = 120000m, Narration = v2.Narration, PostingStatus = "Posted", CreatedAtUtc = v2.CreatedAtUtc, CreatedBy = "admin" },
+            new JournalEntryLine { Id = "JE-005", CompanyId = "KCPL", BranchId = "BHIMAVARAM", FinancialYearId = "2026-2027", VoucherId = v3.Id, SourceDocumentType = "Voucher", SourceDocumentId = v3.Id, SourceDocumentNumber = v3.VoucherNumber, TransactionDate = v3.TransactionDate, AccountId = "ACC-BNK-01", AccountName = "HDFC Current Account - Bhimavaram", AccountCategory = "Bank", DrCr = "DR", Amount = 50000m, Narration = v3.Narration, PostingStatus = "Posted", CreatedAtUtc = v3.CreatedAtUtc, CreatedBy = "admin" },
+            new JournalEntryLine { Id = "JE-006", CompanyId = "KCPL", BranchId = "BHIMAVARAM", FinancialYearId = "2026-2027", VoucherId = v3.Id, SourceDocumentType = "Voucher", SourceDocumentId = v3.Id, SourceDocumentNumber = v3.VoucherNumber, TransactionDate = v3.TransactionDate, AccountId = "ACC-CSH-01", AccountName = "Main Cash Account - Bhimavaram", AccountCategory = "Cash", DrCr = "CR", Amount = 50000m, Narration = v3.Narration, PostingStatus = "Posted", CreatedAtUtc = v3.CreatedAtUtc, CreatedBy = "admin" }
+        );
+
+        await db.SaveChangesAsync(ct);
+        logger.LogInformation("Seeded accounting masters, balances, mappings, and sample vouchers.");
     }
 
     private static async Task EnsureMissingColumnsAsync(
@@ -520,6 +886,99 @@ public static class DashboardSchemaAndSeeder
 
         await db.SaveChangesAsync(ct);
         logger.LogInformation("Seeded location master data (countries, states, districts, cities, areas).");
+    }
+
+    private static async Task BackfillSeedBranchProfilesAsync(
+        AppDbContext db,
+        ILogger logger,
+        CancellationToken ct)
+    {
+        var locationPresets = new Dictionary<string, (
+            string CountryId, string Country, string StateId, string State, string StateCode,
+            string DistrictId, string District, string CityId, string City, string PinCode, string Location)>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["BHIMAVARAM"] = ("CTR-IN", "India", "ST-AP", "Andhra Pradesh", "37", "DST-WG", "West Godavari", "CTY-BHM", "Bhimavaram", "534201", "Bhimavaram, Andhra Pradesh"),
+            ["VIJAYAWADA"] = ("CTR-IN", "India", "ST-AP", "Andhra Pradesh", "37", "DST-NTR", "NTR (Vijayawada)", "CTY-VJA", "Vijayawada", "520001", "Vijayawada, Andhra Pradesh"),
+            ["HYDERABAD"] = ("CTR-IN", "India", "ST-TS", "Telangana", "36", "DST-HYD", "Hyderabad", "CTY-HYD", "Hyderabad", "500001", "Hyderabad, Telangana"),
+            ["GUNTUR"] = ("CTR-IN", "India", "ST-AP", "Andhra Pradesh", "37", "DST-GNT", "Guntur", "CTY-GNT", "Guntur", "522001", "Guntur, Andhra Pradesh"),
+            ["VISAKHAPATNAM"] = ("CTR-IN", "India", "ST-AP", "Andhra Pradesh", "37", "DST-VSP", "Visakhapatnam", "CTY-VSP", "Visakhapatnam", "530001", "Visakhapatnam, Andhra Pradesh"),
+            ["ELURU"] = ("CTR-IN", "India", "ST-AP", "Andhra Pradesh", "37", "DST-ELR", "Eluru", "CTY-ELR", "Eluru", "534001", "Eluru, Andhra Pradesh")
+        };
+
+        var companies = await db.Companies.AsNoTracking().ToDictionaryAsync(c => c.Id, ct);
+        var branches = await db.Branches.ToListAsync(ct);
+        var updated = false;
+
+        foreach (var b in branches)
+        {
+            if (string.IsNullOrWhiteSpace(b.RowVersion))
+            {
+                b.RowVersion = Guid.NewGuid().ToString("N");
+                updated = true;
+            }
+
+            if (string.IsNullOrWhiteSpace(b.LegacyBranchKey))
+            {
+                b.LegacyBranchKey = b.Name;
+                updated = true;
+            }
+
+            if (locationPresets.TryGetValue(b.Name, out var preset) && string.IsNullOrWhiteSpace(b.Location))
+            {
+                b.CountryId = preset.CountryId;
+                b.CountryName = preset.Country;
+                b.StateId = preset.StateId;
+                b.StateName = preset.State;
+                b.StateCode = preset.StateCode;
+                b.DistrictId = preset.DistrictId;
+                b.DistrictName = preset.District;
+                b.CityId = preset.CityId;
+                b.CityName = preset.City;
+                b.PinCode = preset.PinCode;
+                b.Location = preset.Location;
+                updated = true;
+            }
+
+            if (companies.TryGetValue(b.CompanyId, out var comp))
+            {
+                var isDefault = string.Equals(comp.DefaultBranch, b.Name, StringComparison.OrdinalIgnoreCase);
+                if (isDefault && !b.IsHeadOffice && !b.IsDefault)
+                {
+                    b.BranchType = "Head Office";
+                    b.IsHeadOffice = true;
+                    b.IsDefault = true;
+                    if (string.IsNullOrWhiteSpace(b.ShortName)) b.ShortName = $"{b.CityName ?? b.Name} HO";
+                    updated = true;
+                }
+                else if (string.Equals(b.Name, "VIJAYAWADA", StringComparison.OrdinalIgnoreCase) && b.BranchType == "Branch Office")
+                {
+                    b.BranchType = "Regional Office";
+                    updated = true;
+                }
+                else if (string.Equals(b.Name, "HYDERABAD", StringComparison.OrdinalIgnoreCase) && b.BranchType == "Branch Office" && b.CompanyId == "KCPL")
+                {
+                    b.BranchType = "Regional Office";
+                    updated = true;
+                }
+
+                if (b.GstRegistrationStatus == "Unregistered" &&
+                    comp.IsGstRegistered &&
+                    !string.IsNullOrWhiteSpace(comp.Gstin) &&
+                    string.Equals(b.StateCode, comp.StateCode, StringComparison.OrdinalIgnoreCase))
+                {
+                    b.GstRegistrationStatus = "Same as Company";
+                    b.Gstin = comp.Gstin;
+                    b.Pan = comp.Pan;
+                    updated = true;
+                }
+            }
+        }
+
+        if (updated)
+        {
+            await db.SaveChangesAsync(ct);
+            logger.LogInformation("Backfilled branch profile metadata for existing records.");
+        }
     }
 
     private static async Task BackfillSeedCompanyProfilesAsync(

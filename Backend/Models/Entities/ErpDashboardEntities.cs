@@ -57,14 +57,41 @@ public sealed class Branch
     public string BranchType { get; set; } = "Branch Office";
     public bool IsHeadOffice { get; set; }
     public bool IsDefault { get; set; }
+
+    public string? ManagerName { get; set; }
+    public string? ContactPerson { get; set; }
+    public string? Mobile { get; set; }
+    public string? AlternateMobile { get; set; }
+    public string? Email { get; set; }
+    public string? Landline { get; set; }
+
+    public string? AddressLine1 { get; set; }
+    public string? AddressLine2 { get; set; }
+    public string? CountryId { get; set; }
+    public string? CountryName { get; set; }
+    public string? StateId { get; set; }
+    public string? StateName { get; set; }
+    public string? DistrictId { get; set; }
+    public string? DistrictName { get; set; }
+    public string? CityId { get; set; }
+    public string? CityName { get; set; }
+    public string? PinCode { get; set; }
+    public string? Location { get; set; }
+
+    public string GstRegistrationStatus { get; set; } = "Unregistered";
     public string? Gstin { get; set; }
     public string? Pan { get; set; }
     public string? StateCode { get; set; }
-    public string? CityName { get; set; }
-    public string? StateName { get; set; }
-    public string? PinCode { get; set; }
+
+    public DateOnly? OpeningDate { get; set; }
     public string? Remarks { get; set; }
+    public string? LegacyBranchKey { get; set; }
     public bool IsActive { get; set; } = true;
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+    public string? CreatedBy { get; set; }
+    public DateTime? UpdatedAtUtc { get; set; }
+    public string? UpdatedBy { get; set; }
+    public string RowVersion { get; set; } = Guid.NewGuid().ToString("N");
 }
 
 public sealed class Country
