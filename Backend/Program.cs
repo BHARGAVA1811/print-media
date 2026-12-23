@@ -57,6 +57,7 @@ builder.Services.AddScoped<IElectronicMediaOrderService, ElectronicMediaOrderSer
 builder.Services.AddScoped<IPrintReleaseOrderService, PrintReleaseOrderService>();
 builder.Services.AddScoped<IElectronicReleaseOrderService, ElectronicReleaseOrderService>();
 builder.Services.AddScoped<IRoDiaryService, RoDiaryService>();
+builder.Services.AddScoped<IRoReportService, RoReportService>();
 
 // --- Controllers & Consistent ProblemDetails Validation Responses ---
 builder.Services.AddControllers()

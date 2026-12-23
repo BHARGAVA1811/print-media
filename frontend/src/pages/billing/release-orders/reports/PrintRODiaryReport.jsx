@@ -6,19 +6,19 @@ import {
   ROStatusBadge,
   SearchableDropdown,
 } from '../../../../components';
-import { roReportService } from '../../../../services/roReportService';
+import { roReportGatewayService } from '../../../../services/roReportGatewayService';
 import { resolveDiaryDateRange } from '../../../../services/roDiaryService';
 import { PRINT_EXECUTION_STATUSES } from '../../../../services/releaseOrderService';
-import { accountService } from '../../../../services/accountService';
-import { publicationService } from '../../../../services/publicationService';
+import { billingMasterService } from '../../../../services/billingMasterService';
 import { useCompany } from '../../../../hooks/useCompany';
+import { useToast } from '../../../../hooks/useToast';
 import { formatDateDDMMYYYY } from '../../../../utils/dateUtils';
 import { formatCurrencyINR } from '../../../../utils/formatters';
-import { exportRowsToCsv } from '../../../../utils/exportCsv';
 import './PrintRODiaryReport.css';
 
 export function PrintRODiaryReport() {
   const { selectedCompany, selectedFY, activeBranch } = useCompany();
+  const { addToast } = useToast();
   const navigate = useNavigate();
 
   const companyId = selectedCompany?.id || '';
@@ -45,7 +45,7 @@ export function PrintRODiaryReport() {
 
   const runReport = useCallback(() => {
     setLoading(true);
-    roReportService
+    roReportGatewayService
       .generatePrintDiaryReport({
         companyId,
         branchId: branchFilter,
@@ -53,6 +53,7 @@ export function PrintRODiaryReport() {
         supplierAccountId: publisherFilter,
         publicationId: publicationFilter,
         executionStatus: statusFilter,
+        datePreset,
         startDate: range.startDate,
         endDate: range.endDate,
       })
@@ -60,7 +61,10 @@ export function PrintRODiaryReport() {
         setReport(res);
         setLoading(false);
       })
-      .catch(() => setLoading(false));
+      .catch((err) => {
+        addToast({ type: 'error', title: 'Report Error', message: err.message });
+        setLoading(false);
+      });
   }, [
     companyId,
     branchFilter,
@@ -68,15 +72,17 @@ export function PrintRODiaryReport() {
     publisherFilter,
     publicationFilter,
     statusFilter,
+    datePreset,
     range.startDate,
     range.endDate,
+    addToast,
   ]);
 
   useEffect(() => {
     let active = true;
     Promise.all([
-      accountService.getSupplierAccounts({ companyId, mediaType: 'Print Media', includeInactive: true }),
-      publicationService.getAll({ companyId, mediaType: 'Print Media' }),
+      billingMasterService.getPublishers({ companyId, mediaType: 'Print Media', includeInactive: true }),
+      billingMasterService.getPublications({ companyId, mediaType: 'Print Media' }),
     ]).then(([sups, pubs]) => {
       if (!active) return;
       setSuppliers(sups);
@@ -89,7 +95,8 @@ export function PrintRODiaryReport() {
 
   useEffect(() => {
     let active = true;
-    roReportService
+    setLoading(true);
+    roReportGatewayService
       .generatePrintDiaryReport({
         companyId,
         branchId: branchFilter,
@@ -97,6 +104,7 @@ export function PrintRODiaryReport() {
         supplierAccountId: publisherFilter,
         publicationId: publicationFilter,
         executionStatus: statusFilter,
+        datePreset,
         startDate: range.startDate,
         endDate: range.endDate,
       })
@@ -106,8 +114,11 @@ export function PrintRODiaryReport() {
           setLoading(false);
         }
       })
-      .catch(() => {
-        if (active) setLoading(false);
+      .catch((err) => {
+        if (active) {
+          addToast({ type: 'error', title: 'Report Error', message: err.message });
+          setLoading(false);
+        }
       });
     return () => {
       active = false;
@@ -119,8 +130,10 @@ export function PrintRODiaryReport() {
     publisherFilter,
     publicationFilter,
     statusFilter,
+    datePreset,
     range.startDate,
     range.endDate,
+    addToast,
   ]);
 
   const exportCols = [
@@ -157,7 +170,25 @@ export function PrintRODiaryReport() {
         onCustomEndChange={setCustomEnd}
         onRun={runReport}
         onRefresh={runReport}
-        onExportCsv={() => exportRowsToCsv('print-ro-diary-report.csv', exportCols, entries)}
+        onExportCsv={() =>
+          roReportGatewayService
+            .exportPrintDiaryCsv(
+              {
+                companyId,
+                branchId: branchFilter,
+                financialYearId,
+                supplierAccountId: publisherFilter,
+                publicationId: publicationFilter,
+                executionStatus: statusFilter,
+                datePreset,
+                startDate: range.startDate,
+                endDate: range.endDate,
+              },
+              exportCols,
+              entries
+            )
+            .catch((err) => addToast({ type: 'error', title: 'Export Error', message: err.message }))
+        }
         onPrint={() => window.print()}
         onBack={() => navigate('/billing/release-orders')}
         loading={loading}

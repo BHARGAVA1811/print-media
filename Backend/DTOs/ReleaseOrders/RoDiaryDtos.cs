@@ -85,6 +85,7 @@ public sealed class DiaryEntryItemDto
     public decimal PublisherRate { get; set; }
     public decimal PublisherValue { get; set; }
     public decimal SupplierValue { get; set; }
+    public decimal MediaCompanyValue { get; set; }
     public decimal NetSupplierCost { get; set; }
     public string ExecutionStatus { get; set; } = "Pending";
     public string BillingStatus { get; set; } = "Not Billed";
