@@ -257,6 +257,15 @@ public sealed class ReleaseOrderEntry
     public decimal MediaCompanyDurationSeconds { get; set; }
     public string? MediaCompanyRateBasis { get; set; }
     public decimal MediaCompanyRate { get; set; }
+
+    // Diary Execution tracking fields (nullable for Dashboard compatibility)
+    public DateOnly? ActualExecutionDate { get; set; }
+    public string? ActualExecutionTime { get; set; }
+    public decimal ActualDurationSeconds { get; set; }
+    public string? ExecutionRemarks { get; set; }
+    public string? CancellationReason { get; set; }
+    public string? ProofAttachmentIdsJson { get; set; }
+    public string? RescheduleHistoryJson { get; set; }
 }
 
 public sealed class RoNumberCounter

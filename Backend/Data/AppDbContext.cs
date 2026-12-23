@@ -464,6 +464,13 @@ public sealed class AppDbContext : DbContext
             entity.Property(x => x.MediaCompanyDurationSeconds).HasPrecision(10, 2);
             entity.Property(x => x.MediaCompanyRateBasis).HasMaxLength(32);
             entity.Property(x => x.MediaCompanyRate).HasPrecision(18, 2);
+            entity.Property(x => x.ActualExecutionDate).HasColumnType("date");
+            entity.Property(x => x.ActualExecutionTime).HasMaxLength(16);
+            entity.Property(x => x.ActualDurationSeconds).HasPrecision(10, 2);
+            entity.Property(x => x.ExecutionRemarks).HasMaxLength(500);
+            entity.Property(x => x.CancellationReason).HasMaxLength(500);
+            entity.Property(x => x.ProofAttachmentIdsJson).HasColumnType("json");
+            entity.Property(x => x.RescheduleHistoryJson).HasColumnType("json");
             entity.HasIndex(x => x.ReleaseOrderId);
             entity.HasOne(x => x.ReleaseOrder)
                 .WithMany(r => r.Entries)

@@ -136,6 +136,10 @@ export const API_ENDPOINTS = {
     duplicate: (id) => `/release-orders/${enc(id)}/duplicate`,
     cancel: (id) => `/release-orders/${enc(id)}/cancel`,
     diary: '/release-orders/diary',
+    diaryExecution: '/release-orders/diary/execution',
+    diaryBulkPublish: '/release-orders/diary/bulk-publish',
+    diaryClientBillHandoff: '/release-orders/diary/handoff/client-bill',
+    diaryPublisherBillHandoff: '/release-orders/diary/handoff/publisher-bill',
     reports: '/release-orders/reports',
   },
   clientBills: {
