@@ -1029,7 +1029,26 @@ public sealed class AppDbContext : DbContext
             entity.HasIndex(x => x.AccountId);
         });
 
-<<<<<<< HEAD
+        modelBuilder.Entity<GstinUpdateHistory>(entity =>
+        {
+            entity.ToTable("gstin_update_history");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasMaxLength(64);
+            entity.Property(x => x.CompanyId).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.AccountId).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.EntityName).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.EntityType).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.BranchId).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.PreviousGstin).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.UpdatedGstin).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.HsnSac).HasMaxLength(16);
+            entity.Property(x => x.EffectiveDate).HasColumnType("date");
+            entity.Property(x => x.Remarks).HasMaxLength(300);
+            entity.Property(x => x.UpdatedBy).HasMaxLength(100).IsRequired();
+            entity.Property(x => x.UpdatedAtUtc).HasColumnType("datetime(6)");
+            entity.HasIndex(x => new { x.CompanyId, x.UpdatedAtUtc });
+        });
+
         ConfigurePayrollEntities(modelBuilder);
     }
 
@@ -1121,7 +1140,11 @@ public sealed class AppDbContext : DbContext
             entity.Property(x => x.EmployeeId).HasMaxLength(64).IsRequired();
             entity.Property(x => x.AttendanceDate).HasColumnType("date");
             entity.Property(x => x.Status).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.CheckInTime).HasMaxLength(16);
+            entity.Property(x => x.CheckOutTime).HasMaxLength(16);
             entity.Property(x => x.Remarks).HasMaxLength(500);
+            entity.Property(x => x.CreatedBy).HasMaxLength(100);
+            entity.Property(x => x.CreatedAtUtc).HasColumnType("datetime(6)");
             entity.Property(x => x.UpdatedAtUtc).HasColumnType("datetime(6)");
             entity.Property(x => x.UpdatedBy).HasMaxLength(100);
             entity.HasIndex(x => new { x.EmployeeId, x.AttendanceDate }).IsUnique();
@@ -1144,26 +1167,6 @@ public sealed class AppDbContext : DbContext
             entity.Property(x => x.ApplicableBranchesJson).HasColumnType("json").IsRequired();
             entity.Property(x => x.Description).HasMaxLength(500);
             entity.HasIndex(x => new { x.CompanyId, x.HolidayDate });
-=======
-        modelBuilder.Entity<GstinUpdateHistory>(entity =>
-        {
-            entity.ToTable("gstin_update_history");
-            entity.HasKey(x => x.Id);
-            entity.Property(x => x.Id).HasMaxLength(64);
-            entity.Property(x => x.CompanyId).HasMaxLength(32).IsRequired();
-            entity.Property(x => x.AccountId).HasMaxLength(64).IsRequired();
-            entity.Property(x => x.EntityName).HasMaxLength(200).IsRequired();
-            entity.Property(x => x.EntityType).HasMaxLength(40).IsRequired();
-            entity.Property(x => x.BranchId).HasMaxLength(64).IsRequired();
-            entity.Property(x => x.PreviousGstin).HasMaxLength(20).IsRequired();
-            entity.Property(x => x.UpdatedGstin).HasMaxLength(20).IsRequired();
-            entity.Property(x => x.HsnSac).HasMaxLength(16);
-            entity.Property(x => x.EffectiveDate).HasColumnType("date");
-            entity.Property(x => x.Remarks).HasMaxLength(300);
-            entity.Property(x => x.UpdatedBy).HasMaxLength(100).IsRequired();
-            entity.Property(x => x.UpdatedAtUtc).HasColumnType("datetime(6)");
-            entity.HasIndex(x => new { x.CompanyId, x.UpdatedAtUtc });
->>>>>>> 009b58077d4bcd577f924050808b3eab457bdabb
         });
     }
 }

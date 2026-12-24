@@ -14,10 +14,12 @@ namespace Printmedia.Controllers;
 public sealed class PayrollController : ControllerBase
 {
     private readonly IPayrollService _payrollService;
+    private readonly IAttendanceService _attendanceService;
 
-    public PayrollController(IPayrollService payrollService)
+    public PayrollController(IPayrollService payrollService, IAttendanceService attendanceService)
     {
         _payrollService = payrollService;
+        _attendanceService = attendanceService;
     }
 
     // ------------------------------------------------------------------
@@ -282,6 +284,160 @@ public sealed class PayrollController : ControllerBase
         return Ok(result);
     }
 
+    // ------------------------------------------------------------------
+    // Daily Attendance Register & Edit Attendance Modal
+    // ------------------------------------------------------------------
+
+    /// <summary>Returns the Daily Attendance Register rows, working hours, punctuality, leave conflicts, and KPI summary.</summary>
+    [HttpGet("attendance/daily")]
+    [ProducesResponseType(typeof(DailyAttendanceResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<DailyAttendanceResponseDto>> GetDailyAttendance(
+        [FromQuery] DailyAttendanceQueryDto query,
+        CancellationToken ct = default)
+    {
+        var effective = new DailyAttendanceQueryDto
+        {
+            CompanyId = ResolveCompanyId(query.CompanyId),
+            BranchId = !string.IsNullOrWhiteSpace(query.BranchId) ? query.BranchId : Request.Headers["X-Branch-Id"].FirstOrDefault(),
+            DepartmentId = query.DepartmentId,
+            ShiftId = query.ShiftId,
+            Date = query.Date,
+            Search = query.Search
+        };
+        var result = await _attendanceService.GetDailyAttendanceAsync(effective, ct);
+        return Ok(result);
+    }
+
+    /// <summary>Saves single or multiple attendance records (backs the Edit Attendance Modal with punch and overnight-shift validation).</summary>
+    [HttpPost("attendance/save")]
+    [ProducesResponseType(typeof(SaveAttendanceResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<SaveAttendanceResponseDto>> SaveAttendance(
+        [FromBody] SaveAttendanceRequestDto request,
+        CancellationToken ct = default)
+    {
+        var result = await _attendanceService.SaveAttendanceAsync(request, ResolveCompanyId(request.CompanyId), GetActor(), ct);
+        return Ok(result);
+    }
+
+    /// <summary>Bulk marks selected Not Marked employees as Present, Absent, or Weekly Off while protecting leaves, holidays, and weekly offs.</summary>
+    [HttpPost("attendance/bulk")]
+    [ProducesResponseType(typeof(BulkAttendanceResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<BulkAttendanceResponseDto>> SaveBulkAttendance(
+        [FromBody] BulkAttendanceRequestDto request,
+        CancellationToken ct = default)
+    {
+        var result = await _attendanceService.SaveBulkAttendanceAsync(request, ResolveCompanyId(request.CompanyId), GetActor(), ct);
+        return Ok(result);
+    }
+
+    /// <summary>Returns all valid attendance statuses and short codes for the Edit Attendance Modal dropdown.</summary>
+    [HttpGet("attendance/statuses")]
+    [ProducesResponseType(typeof(IReadOnlyList<AttendanceStatusOptionDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public ActionResult<IReadOnlyList<AttendanceStatusOptionDto>> GetAttendanceStatuses()
+    {
+        return Ok(_attendanceService.GetStatuses());
+    }
+
+    /// <summary>Returns all dropdown options (branches, departments, shifts, statuses, financial years) for the Daily Attendance screen.</summary>
+    [HttpGet("attendance/filters")]
+    [ProducesResponseType(typeof(DailyAttendanceFiltersResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<DailyAttendanceFiltersResponseDto>> GetDailyAttendanceFilters(
+        [FromQuery] string? companyId,
+        CancellationToken ct = default)
+    {
+        var result = await _attendanceService.GetDailyFiltersAsync(ResolveCompanyId(companyId), ct);
+        return Ok(result);
+    }
+
+    // ------------------------------------------------------------------
+    // Monthly Attendance Matrix & Attendance Reports
+    // ------------------------------------------------------------------
+
+    /// <summary>Returns the Monthly Attendance Matrix (day-by-day grid + per-employee summary) for the selected month and year.</summary>
+    [HttpGet("attendance/monthly")]
+    [ProducesResponseType(typeof(MonthlyAttendanceResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<MonthlyAttendanceResponseDto>> GetMonthlyAttendance(
+        [FromQuery] MonthlyAttendanceQueryDto query,
+        CancellationToken ct = default)
+    {
+        var effective = ApplyMonthlyHeaderDefaults(query);
+        var result = await _attendanceService.GetMonthlyAttendanceAsync(effective, ct);
+        return Ok(result);
+    }
+
+    /// <summary>Exports the Monthly Attendance Matrix summary as a formula-safe UTF-8 CSV file.</summary>
+    [HttpGet("attendance/monthly/export")]
+    [Produces("text/csv")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> ExportMonthlyAttendanceCsv(
+        [FromQuery] MonthlyAttendanceQueryDto query,
+        CancellationToken ct = default)
+    {
+        var (fileName, content) = await _attendanceService.ExportMonthlyAttendanceCsvAsync(ApplyMonthlyHeaderDefaults(query), ct);
+        return File(content, "text/csv; charset=utf-8", fileName);
+    }
+
+    /// <summary>Returns all dropdown options (months, years, branches, departments, statuses) for the Monthly Attendance Matrix screen.</summary>
+    [HttpGet("attendance/monthly/filters")]
+    [ProducesResponseType(typeof(MonthlyAttendanceFiltersResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<MonthlyAttendanceFiltersResponseDto>> GetMonthlyAttendanceFilters(
+        [FromQuery] string? companyId,
+        CancellationToken ct = default)
+    {
+        var result = await _attendanceService.GetMonthlyFiltersAsync(ResolveCompanyId(companyId), ct);
+        return Ok(result);
+    }
+
+    /// <summary>Returns all 7 Attendance Report view types for the Report View dropdown.</summary>
+    [HttpGet("attendance/reports/types")]
+    [ProducesResponseType(typeof(IReadOnlyList<AttendanceReportTypeOptionDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public ActionResult<IReadOnlyList<AttendanceReportTypeOptionDto>> GetAttendanceReportTypes()
+    {
+        return Ok(_attendanceService.GetReportTypes());
+    }
+
+    /// <summary>Exports the selected Attendance Report as a formula-safe UTF-8 CSV file.</summary>
+    [HttpGet("attendance/reports/export")]
+    [Produces("text/csv")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> ExportAttendanceReportCsv(
+        [FromQuery] AttendanceReportQueryDto query,
+        CancellationToken ct = default)
+    {
+        var (fileName, content) = await _attendanceService.ExportAttendanceReportCsvAsync(ApplyReportHeaderDefaults(query), ct);
+        return File(content, "text/csv; charset=utf-8", fileName);
+    }
+
+    /// <summary>Generates Attendance Reports for all 7 views (daily, monthly, employee, department, late, absent, unmarked).</summary>
+    [HttpGet("attendance/reports")]
+    [ProducesResponseType(typeof(AttendanceReportResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<AttendanceReportResponseDto>> GetAttendanceReport(
+        [FromQuery] AttendanceReportQueryDto query,
+        CancellationToken ct = default)
+    {
+        var result = await _attendanceService.GetAttendanceReportAsync(ApplyReportHeaderDefaults(query), ct);
+        return Ok(result);
+    }
+
     /// <summary>Returns the company and branch holiday calendar (supports year and upcomingFrom filters).</summary>
     [HttpGet("holidays")]
     [ProducesResponseType(typeof(IReadOnlyList<HolidayDto>), StatusCodes.Status200OK)]
@@ -313,6 +469,32 @@ public sealed class PayrollController : ControllerBase
             EmploymentType = query.EmploymentType,
             Status = query.Status,
             Search = query.Search
+        };
+
+    private MonthlyAttendanceQueryDto ApplyMonthlyHeaderDefaults(MonthlyAttendanceQueryDto query) =>
+        new()
+        {
+            CompanyId = ResolveCompanyId(query.CompanyId),
+            BranchId = !string.IsNullOrWhiteSpace(query.BranchId) ? query.BranchId : Request.Headers["X-Branch-Id"].FirstOrDefault(),
+            DepartmentId = query.DepartmentId,
+            EmployeeId = query.EmployeeId,
+            StatusFilter = query.StatusFilter,
+            Year = query.Year,
+            Month = query.Month
+        };
+
+    private AttendanceReportQueryDto ApplyReportHeaderDefaults(AttendanceReportQueryDto query) =>
+        new()
+        {
+            CompanyId = ResolveCompanyId(query.CompanyId),
+            BranchId = !string.IsNullOrWhiteSpace(query.BranchId) ? query.BranchId : Request.Headers["X-Branch-Id"].FirstOrDefault(),
+            DepartmentId = query.DepartmentId,
+            EmployeeId = query.EmployeeId,
+            FromDate = query.FromDate,
+            ToDate = query.ToDate,
+            AttendanceStatus = query.AttendanceStatus,
+            Status = query.Status,
+            ReportType = query.ReportType
         };
 
     private string ResolveCompanyId(string? queryCompanyId) =>
