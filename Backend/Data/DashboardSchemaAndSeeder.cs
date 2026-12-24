@@ -500,6 +500,25 @@ public static class DashboardSchemaAndSeeder
             KEY `IX_journal_entries_SourceDoc` (`CompanyId`, `SourceDocumentId`, `PostingStatus`),
             KEY `IX_journal_entries_AccountId` (`AccountId`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS `gstin_update_history` (
+            `Id` varchar(64) NOT NULL,
+            `CompanyId` varchar(32) NOT NULL,
+            `AccountId` varchar(64) NOT NULL,
+            `EntityName` varchar(200) NOT NULL,
+            `EntityType` varchar(40) NOT NULL,
+            `BranchId` varchar(64) NOT NULL,
+            `PreviousGstin` varchar(20) NOT NULL,
+            `UpdatedGstin` varchar(20) NOT NULL,
+            `HsnSac` varchar(16) NULL,
+            `EffectiveDate` date NOT NULL,
+            `Remarks` varchar(300) NULL,
+            `UpdatedBy` varchar(100) NOT NULL,
+            `UpdatedAtUtc` datetime(6) NOT NULL,
+            PRIMARY KEY (`Id`),
+            KEY `IX_gstin_update_history_Scope` (`CompanyId`, `UpdatedAtUtc`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
         """
     ];
 
@@ -584,6 +603,7 @@ public static class DashboardSchemaAndSeeder
 
         await EnsureMissingColumnsAsync(db, "companies", CompanyProfileColumns, logger, ct);
         await EnsureMissingColumnsAsync(db, "branches", BranchProfileColumns, logger, ct);
+        await EnsureMissingColumnsAsync(db, "account_groups", [("AccountOrder", "int NOT NULL DEFAULT 0")], logger, ct);
         await BackfillSeedCompanyProfilesAsync(db, logger, ct);
         await SeedLocationsIfEmptyAsync(db, logger, ct);
         await BackfillSeedBranchProfilesAsync(db, logger, ct);

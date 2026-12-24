@@ -8,6 +8,7 @@ public sealed class AccountGroup
     public string Name { get; set; } = string.Empty;
     public string? ParentGroupId { get; set; }
     public string Nature { get; set; } = "Asset"; // Asset | Liability | Income | Expense
+    public int AccountOrder { get; set; }
     public bool IsSystem { get; set; }
     public bool IsActive { get; set; } = true;
 }
@@ -141,4 +142,21 @@ public sealed class JournalEntryLine
     public string PostingStatus { get; set; } = "Posted"; // Posted | Reversed
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
     public string? CreatedBy { get; set; }
+}
+
+public sealed class GstinUpdateHistory
+{
+    public string Id { get; set; } = string.Empty;
+    public string CompanyId { get; set; } = string.Empty;
+    public string AccountId { get; set; } = string.Empty;
+    public string EntityName { get; set; } = string.Empty;
+    public string EntityType { get; set; } = string.Empty;
+    public string BranchId { get; set; } = "ALL";
+    public string PreviousGstin { get; set; } = "—";
+    public string UpdatedGstin { get; set; } = string.Empty;
+    public string? HsnSac { get; set; }
+    public DateOnly EffectiveDate { get; set; }
+    public string? Remarks { get; set; }
+    public string UpdatedBy { get; set; } = string.Empty;
+    public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
 }
