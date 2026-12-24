@@ -409,6 +409,18 @@ public sealed class LeaveApplication
     public DateOnly FromDate { get; set; }
     public DateOnly ToDate { get; set; }
     public string Status { get; set; } = "Pending Approval"; // Pending Approval | Approved | Rejected | Cancelled
+
+    // Extended Payroll & Approval fields (nullable/defaulted for Dashboard compatibility)
+    public string? ApplicationNumber { get; set; }
+    public string? DepartmentId { get; set; }
+    public string? EmployeeId { get; set; }
+    public string? LeaveTypeCode { get; set; }
+    public decimal RequestedDays { get; set; }
+    public bool IsHalfDay { get; set; }
+    public string? Reason { get; set; }
+    public DateOnly? ApprovedDate { get; set; }
+    public string? ApprovedBy { get; set; }
+    public string? ApprovalRemarks { get; set; }
 }
 
 public sealed class OptionalHolidayApplication
@@ -420,4 +432,10 @@ public sealed class OptionalHolidayApplication
     public string HolidayName { get; set; } = string.Empty;
     public DateOnly HolidayDate { get; set; }
     public string Status { get; set; } = "Pending Approval"; // Pending Approval | Approved | Rejected | Cancelled
+
+    // Extended Payroll fields (nullable for Dashboard compatibility)
+    public string? DepartmentId { get; set; }
+    public string? EmployeeId { get; set; }
+    public string? HolidayId { get; set; }
+    public string? Remarks { get; set; }
 }
