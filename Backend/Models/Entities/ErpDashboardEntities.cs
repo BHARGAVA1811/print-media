@@ -408,7 +408,28 @@ public sealed class LeaveApplication
     public string LeaveType { get; set; } = string.Empty;
     public DateOnly FromDate { get; set; }
     public DateOnly ToDate { get; set; }
-    public string Status { get; set; } = "Pending Approval"; // Pending Approval | Approved | Rejected | Cancelled
+    public string Status { get; set; } = "Pending Approval"; // Draft | Pending Approval | Approved | Rejected | Cancelled
+
+    public string? ApplicationNumber { get; set; }
+    public string? DepartmentId { get; set; }
+    public string? DepartmentName { get; set; }
+    public string? EmployeeId { get; set; }
+    public string? LeaveTypeCode { get; set; }
+    public string? LeaveTypeName { get; set; }
+    public DateOnly? ApplicationDate { get; set; }
+    public bool IsHalfDay { get; set; }
+    public string? HalfDaySession { get; set; }
+    public decimal RequestedDays { get; set; }
+    public decimal PaidDays { get; set; }
+    public decimal LopDays { get; set; }
+    public string? Reason { get; set; }
+    public string? AddressDuringLeave { get; set; }
+    public string? ContactPhone { get; set; }
+    public DateOnly? ApprovedDate { get; set; }
+    public string? ApprovedBy { get; set; }
+    public string? ApprovalRemarks { get; set; }
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+    public DateTime? UpdatedAtUtc { get; set; }
 }
 
 public sealed class OptionalHolidayApplication
@@ -420,4 +441,16 @@ public sealed class OptionalHolidayApplication
     public string HolidayName { get; set; } = string.Empty;
     public DateOnly HolidayDate { get; set; }
     public string Status { get; set; } = "Pending Approval"; // Pending Approval | Approved | Rejected | Cancelled
+
+    public string? ApplicationNumber { get; set; }
+    public string? DepartmentId { get; set; }
+    public string? DepartmentName { get; set; }
+    public string? EmployeeId { get; set; }
+    public string? HolidayId { get; set; }
+    public DateOnly? ApplicationDate { get; set; }
+    public string? Remarks { get; set; }
+    public DateOnly? ApprovedDate { get; set; }
+    public string? ApprovedBy { get; set; }
+    public string? ApprovalRemarks { get; set; }
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 }
