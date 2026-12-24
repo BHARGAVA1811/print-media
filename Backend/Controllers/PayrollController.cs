@@ -2,7 +2,6 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Printmedia.Common;
 using Printmedia.DTOs.Payroll;
 using Printmedia.Services;
 
@@ -14,312 +13,325 @@ namespace Printmedia.Controllers;
 [Produces("application/json")]
 public sealed class PayrollController : ControllerBase
 {
-    private readonly IPayrollLeaveService _payrollService;
+    private readonly IPayrollService _payrollService;
 
-    public PayrollController(IPayrollLeaveService payrollService)
+    public PayrollController(IPayrollService payrollService)
     {
         _payrollService = payrollService;
     }
 
-    // ---------------- DEPARTMENTS & EMPLOYEES ----------------
+    // ------------------------------------------------------------------
+    // Payroll Dashboard & Config
+    // ------------------------------------------------------------------
 
-    [HttpGet("departments")]
-    [ProducesResponseType(typeof(IReadOnlyList<DepartmentDto>), StatusCodes.Status200OK)]
-    public async Task<ActionResult<IReadOnlyList<DepartmentDto>>> GetDepartments(
-        [FromQuery] string? companyId = null,
-        CancellationToken ct = default) =>
-        Ok(await _payrollService.GetDepartmentsAsync(ResolveHeader(companyId, "X-Company-Id"), ct));
+    /// <summary>Returns the complete Payroll, Attendance &amp; Leave Hub dashboard payload.</summary>
+    [HttpGet("dashboard")]
+    [ProducesResponseType(typeof(PayrollDashboardResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<PayrollDashboardResponseDto>> GetDashboard(
+        [FromQuery] PayrollDashboardQueryDto query,
+        CancellationToken ct = default)
+    {
+        var effective = new PayrollDashboardQueryDto
+        {
+            CompanyId = ResolveCompanyId(query.CompanyId),
+            BranchId = !string.IsNullOrWhiteSpace(query.BranchId) ? query.BranchId : Request.Headers["X-Branch-Id"].FirstOrDefault(),
+            DepartmentId = query.DepartmentId,
+            Date = query.Date
+        };
+        var result = await _payrollService.GetDashboardAsync(effective, ct);
+        return Ok(result);
+    }
 
+    /// <summary>Returns Payroll module configuration (including Optional Salary Processing Demo flag).</summary>
+    [HttpGet("config")]
+    [ProducesResponseType(typeof(PayrollConfigDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<PayrollConfigDto>> GetConfig(
+        [FromQuery] string? companyId,
+        CancellationToken ct = default)
+    {
+        var result = await _payrollService.GetConfigAsync(ResolveCompanyId(companyId), ct);
+        return Ok(result);
+    }
+
+    /// <summary>Updates Payroll configuration (such as toggling the Optional Salary Processing Demo).</summary>
+    [HttpPut("config")]
+    [ProducesResponseType(typeof(PayrollConfigDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<PayrollConfigDto>> UpdateConfig(
+        [FromBody] UpdatePayrollConfigRequestDto request,
+        CancellationToken ct = default)
+    {
+        var result = await _payrollService.UpdateConfigAsync(ResolveCompanyId(request.CompanyId), request, GetActor(), ct);
+        return Ok(result);
+    }
+
+    // ------------------------------------------------------------------
+    // Employee Master Directory & Create/Edit Employee Profile
+    // ------------------------------------------------------------------
+
+    /// <summary>Returns dropdown masters (branches, departments, designations, shifts, employment types, statuses).</summary>
+    [HttpGet("employees/masters")]
+    [ProducesResponseType(typeof(EmployeeMastersResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<EmployeeMastersResponseDto>> GetEmployeeMasters(
+        [FromQuery] string? companyId,
+        CancellationToken ct = default)
+    {
+        var result = await _payrollService.GetEmployeeMastersAsync(ResolveCompanyId(companyId), ct);
+        return Ok(result);
+    }
+
+    /// <summary>Returns the next auto-generated employee code (e.g. EX-008) for the Create Employee screen.</summary>
+    [HttpGet("employees/next-code")]
+    [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<object>> GetNextEmployeeCode(
+        [FromQuery] string? companyId,
+        CancellationToken ct = default)
+    {
+        var code = await _payrollService.GenerateNextEmployeeCodeAsync(ResolveCompanyId(companyId), ct);
+        return Ok(new { code });
+    }
+
+    /// <summary>Returns filtered Employee Master Directory KPI summary counts (matching, active/on notice, leave eligible).</summary>
+    [HttpGet("employees/summary")]
+    [ProducesResponseType(typeof(EmployeeSummaryDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<EmployeeSummaryDto>> GetEmployeeSummary(
+        [FromQuery] EmployeeQueryDto query,
+        CancellationToken ct = default)
+    {
+        var result = await _payrollService.GetEmployeeSummaryAsync(ApplyEmployeeHeaderDefaults(query), ct);
+        return Ok(result);
+    }
+
+    /// <summary>Exports filtered employees as a formula-safe UTF-8 CSV file.</summary>
+    [HttpGet("employees/export")]
+    [Produces("text/csv")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> ExportEmployeesCsv(
+        [FromQuery] EmployeeQueryDto query,
+        CancellationToken ct = default)
+    {
+        var (fileName, content) = await _payrollService.ExportEmployeesCsvAsync(ApplyEmployeeHeaderDefaults(query), ct);
+        return File(content, "text/csv; charset=utf-8", fileName);
+    }
+
+    /// <summary>Returns the filtered list of employees for the Employee Master Directory.</summary>
     [HttpGet("employees")]
-    [HttpGet("reports/employee-register")]
-    [ProducesResponseType(typeof(IReadOnlyList<EmployeeProfileDto>), StatusCodes.Status200OK)]
-    public async Task<ActionResult<IReadOnlyList<EmployeeProfileDto>>> GetEmployees(
-        [FromQuery] string? companyId = null,
-        [FromQuery] string? branchId = null,
-        [FromQuery] string? departmentId = null,
-        [FromQuery] string? status = "all",
-        CancellationToken ct = default) =>
-        Ok(await _payrollService.GetEmployeesAsync(
-            ResolveHeader(companyId, "X-Company-Id"),
-            ResolveHeader(branchId, "X-Branch-Id", "ALL"),
+    [ProducesResponseType(typeof(IReadOnlyList<EmployeeDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<IReadOnlyList<EmployeeDto>>> GetEmployees(
+        [FromQuery] EmployeeQueryDto query,
+        CancellationToken ct = default)
+    {
+        var result = await _payrollService.GetEmployeesAsync(ApplyEmployeeHeaderDefaults(query), ct);
+        return Ok(result);
+    }
+
+    /// <summary>Returns a single employee profile by ID.</summary>
+    [HttpGet("employees/{id}")]
+    [ProducesResponseType(typeof(EmployeeDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<EmployeeDto>> GetEmployeeById(
+        string id,
+        [FromQuery] string? companyId,
+        CancellationToken ct = default)
+    {
+        var result = await _payrollService.GetEmployeeByIdAsync(id, ResolveOptionalCompanyId(companyId), ct);
+        Response.Headers.ETag = $"\"{result.RowVersion}\"";
+        return Ok(result);
+    }
+
+    /// <summary>Creates a new employee profile in the shared employee master.</summary>
+    [HttpPost("employees")]
+    [ProducesResponseType(typeof(EmployeeDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<EmployeeDto>> CreateEmployee(
+        [FromBody] CreateEmployeeRequestDto request,
+        CancellationToken ct = default)
+    {
+        var created = await _payrollService.CreateEmployeeAsync(request, ResolveCompanyId(request.CompanyId), GetActor(), ct);
+        Response.Headers.ETag = $"\"{created.RowVersion}\"";
+        return CreatedAtAction(nameof(GetEmployeeById), new { id = created.Id, companyId = created.CompanyId }, created);
+    }
+
+    /// <summary>Updates an existing employee profile (supports optional If-Match ETag concurrency check).</summary>
+    [HttpPut("employees/{id}")]
+    [ProducesResponseType(typeof(EmployeeDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status412PreconditionFailed)]
+    public async Task<ActionResult<EmployeeDto>> UpdateEmployee(
+        string id,
+        [FromBody] UpdateEmployeeRequestDto request,
+        [FromQuery] string? companyId,
+        CancellationToken ct = default)
+    {
+        var ifMatch = Request.Headers.IfMatch.FirstOrDefault();
+        var updated = await _payrollService.UpdateEmployeeAsync(id, request, ResolveOptionalCompanyId(companyId), ifMatch, GetActor(), ct);
+        Response.Headers.ETag = $"\"{updated.RowVersion}\"";
+        return Ok(updated);
+    }
+
+    /// <summary>Activates, deactivates, or updates employment status while keeping attendance and leave history intact.</summary>
+    [HttpPatch("employees/{id}/status")]
+    [ProducesResponseType(typeof(EmployeeDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<EmployeeDto>> UpdateEmployeeStatus(
+        string id,
+        [FromBody] UpdateEmployeeStatusRequestDto? request,
+        [FromQuery] string? companyId,
+        CancellationToken ct = default)
+    {
+        var updated = await _payrollService.UpdateEmployeeStatusAsync(
+            id,
+            request ?? new UpdateEmployeeStatusRequestDto(),
+            ResolveOptionalCompanyId(companyId),
+            GetActor(),
+            ct);
+        Response.Headers.ETag = $"\"{updated.RowVersion}\"";
+        return Ok(updated);
+    }
+
+    // ------------------------------------------------------------------
+    // Quick Leave Approvals, Attendance Snapshot & Holidays
+    // ------------------------------------------------------------------
+
+    /// <summary>Lists leave applications (filterable by branch, department, and status).</summary>
+    [HttpGet("leaves")]
+    [ProducesResponseType(typeof(IReadOnlyList<PendingLeaveApprovalItemDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<IReadOnlyList<PendingLeaveApprovalItemDto>>> GetLeaves(
+        [FromQuery] string? companyId,
+        [FromQuery] string? branchId,
+        [FromQuery] string? departmentId,
+        [FromQuery] string? status,
+        CancellationToken ct = default)
+    {
+        var result = await _payrollService.GetLeaveApprovalsAsync(
+            ResolveCompanyId(companyId),
+            !string.IsNullOrWhiteSpace(branchId) ? branchId : Request.Headers["X-Branch-Id"].FirstOrDefault(),
             departmentId,
             status,
-            ct));
-
-    // ---------------- LEAVE & HOLIDAY HUB ----------------
-
-    [HttpGet("leave/hub")]
-    [ProducesResponseType(typeof(LeaveHubSummaryDto), StatusCodes.Status200OK)]
-    public async Task<ActionResult<LeaveHubSummaryDto>> GetLeaveHub(
-        [FromQuery] string? companyId = null,
-        [FromQuery] string? branchId = null,
-        CancellationToken ct = default) =>
-        Ok(await _payrollService.GetLeaveHubAsync(
-            ResolveHeader(companyId, "X-Company-Id"),
-            ResolveHeader(branchId, "X-Branch-Id", "ALL"),
-            ct));
-
-    // ---------------- LEAVE POLICIES ----------------
-
-    [HttpGet("leave/policies")]
-    [ProducesResponseType(typeof(IReadOnlyList<LeavePolicyDto>), StatusCodes.Status200OK)]
-    public async Task<ActionResult<IReadOnlyList<LeavePolicyDto>>> GetLeavePolicies(
-        [FromQuery] string? companyId = null,
-        [FromQuery] bool includeInactive = false,
-        CancellationToken ct = default) =>
-        Ok(await _payrollService.GetLeavePoliciesAsync(ResolveHeader(companyId, "X-Company-Id"), includeInactive, ct));
-
-    [HttpPost("leave/policies")]
-    [ProducesResponseType(typeof(LeavePolicyDto), StatusCodes.Status201Created)]
-    public async Task<ActionResult<LeavePolicyDto>> CreateLeavePolicy(
-        [FromBody] UpsertLeavePolicyRequestDto request,
-        CancellationToken ct = default)
-    {
-        request.CompanyId ??= Request.Headers["X-Company-Id"].FirstOrDefault();
-        var created = await _payrollService.CreateLeavePolicyAsync(request, ct);
-        return StatusCode(StatusCodes.Status201Created, created);
+            ct);
+        return Ok(result);
     }
 
-    [HttpPut("leave/policies/{id}")]
-    [ProducesResponseType(typeof(LeavePolicyDto), StatusCodes.Status200OK)]
-    public async Task<ActionResult<LeavePolicyDto>> UpdateLeavePolicy(
+    /// <summary>Quick-approves a pending leave application from the Payroll Dashboard or approval queue.</summary>
+    [HttpPost("leaves/{id}/approve")]
+    [ProducesResponseType(typeof(PendingLeaveApprovalItemDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<PendingLeaveApprovalItemDto>> ApproveLeave(
         string id,
-        [FromBody] UpsertLeavePolicyRequestDto request,
-        CancellationToken ct = default) =>
-        Ok(await _payrollService.UpdateLeavePolicyAsync(id, request, ct));
-
-    [HttpPatch("leave/policies/{id}/status")]
-    [ProducesResponseType(typeof(LeavePolicyDto), StatusCodes.Status200OK)]
-    public async Task<ActionResult<LeavePolicyDto>> UpdateLeavePolicyStatus(
-        string id,
-        [FromBody] StatusToggleRequestDto request,
-        CancellationToken ct = default) =>
-        Ok(await _payrollService.UpdateLeavePolicyStatusAsync(id, request.Status, ct));
-
-    // ---------------- LEAVE BALANCES & LEDGER ----------------
-
-    [HttpGet("leave/balances")]
-    [ProducesResponseType(typeof(IReadOnlyList<LeaveBalanceRowDto>), StatusCodes.Status200OK)]
-    public async Task<ActionResult<IReadOnlyList<LeaveBalanceRowDto>>> GetLeaveBalances(
-        [FromQuery] string? companyId = null,
-        [FromQuery] string? branchId = null,
-        [FromQuery] string? departmentId = null,
-        [FromQuery] string? employeeId = null,
-        [FromQuery] string? leaveTypeCode = null,
-        [FromQuery] string? asOnDate = null,
-        CancellationToken ct = default) =>
-        Ok(await _payrollService.GetLeaveBalancesAsync(
-            ResolveHeader(companyId, "X-Company-Id"),
-            ResolveHeader(branchId, "X-Branch-Id", "ALL"),
-            departmentId, employeeId, leaveTypeCode, asOnDate, ct));
-
-    [HttpGet("leave/ledger")]
-    [ProducesResponseType(typeof(IReadOnlyList<LeaveLedgerEntryDto>), StatusCodes.Status200OK)]
-    public async Task<ActionResult<IReadOnlyList<LeaveLedgerEntryDto>>> GetLeaveLedger(
-        [FromQuery] string? companyId = null,
-        [FromQuery] string? employeeId = null,
-        [FromQuery] string? leaveTypeCode = null,
-        [FromQuery] string? policyPeriod = null,
-        [FromQuery] string? asOnDate = null,
-        CancellationToken ct = default) =>
-        Ok(await _payrollService.GetLeaveLedgerAsync(
-            ResolveHeader(companyId, "X-Company-Id"),
-            employeeId, leaveTypeCode, policyPeriod, asOnDate, ct));
-
-    // ---------------- LEAVE APPLICATIONS & APPROVALS ----------------
-
-    [HttpPost("leave/calculate-days")]
-    [ProducesResponseType(typeof(CalculateLeaveDaysResponseDto), StatusCodes.Status200OK)]
-    public async Task<ActionResult<CalculateLeaveDaysResponseDto>> CalculateLeaveDays(
-        [FromBody] CalculateLeaveDaysRequestDto request,
+        [FromBody] LeaveDecisionRequestDto? request,
         CancellationToken ct = default)
     {
-        request.CompanyId ??= Request.Headers["X-Company-Id"].FirstOrDefault();
-        request.BranchId ??= Request.Headers["X-Branch-Id"].FirstOrDefault();
-        return Ok(await _payrollService.CalculateLeaveDaysAsync(request, ct));
+        var result = await _payrollService.ApproveLeaveAsync(id, request ?? new LeaveDecisionRequestDto(), GetActor(), ct);
+        return Ok(result);
     }
 
-    [HttpGet("leave/applications")]
-    [HttpGet("leave/approvals")]
-    [HttpGet("reports/leave-register")]
-    [ProducesResponseType(typeof(IReadOnlyList<LeaveApplicationDto>), StatusCodes.Status200OK)]
-    public async Task<ActionResult<IReadOnlyList<LeaveApplicationDto>>> GetLeaveApplications(
-        [FromQuery] string? companyId = null,
-        [FromQuery] string? branchId = null,
-        [FromQuery] string? departmentId = null,
-        [FromQuery] string? employeeId = null,
-        [FromQuery] string? leaveTypeCode = null,
-        [FromQuery] string? status = "all",
-        [FromQuery] string? fromDate = null,
-        [FromQuery] string? toDate = null,
-        [FromQuery] string? search = null,
-        CancellationToken ct = default) =>
-        Ok(await _payrollService.GetLeaveApplicationsAsync(
-            ResolveHeader(companyId, "X-Company-Id"),
-            ResolveHeader(branchId, "X-Branch-Id", "ALL"),
-            departmentId, employeeId, leaveTypeCode, status, fromDate, toDate, search, ct));
-
-    [HttpGet("leave/applications/{id}")]
-    [ProducesResponseType(typeof(LeaveApplicationDto), StatusCodes.Status200OK)]
-    public async Task<ActionResult<LeaveApplicationDto>> GetLeaveApplicationById(string id, CancellationToken ct = default) =>
-        Ok(await _payrollService.GetLeaveApplicationByIdAsync(id, ct));
-
-    [HttpPost("leave/applications")]
-    [ProducesResponseType(typeof(LeaveApplicationDto), StatusCodes.Status201Created)]
-    public async Task<ActionResult<LeaveApplicationDto>> CreateLeaveApplication(
-        [FromBody] UpsertLeaveApplicationRequestDto request,
+    /// <summary>Rejects a pending leave application with optional remarks.</summary>
+    [HttpPost("leaves/{id}/reject")]
+    [ProducesResponseType(typeof(PendingLeaveApprovalItemDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<PendingLeaveApprovalItemDto>> RejectLeave(
+        string id,
+        [FromBody] LeaveDecisionRequestDto? request,
         CancellationToken ct = default)
     {
-        request.CompanyId ??= Request.Headers["X-Company-Id"].FirstOrDefault();
-        request.BranchId ??= Request.Headers["X-Branch-Id"].FirstOrDefault();
-        var created = await _payrollService.CreateLeaveApplicationAsync(request, ct);
-        return CreatedAtAction(nameof(GetLeaveApplicationById), new { id = created.Id }, created);
+        var result = await _payrollService.RejectLeaveAsync(id, request ?? new LeaveDecisionRequestDto(), GetActor(), ct);
+        return Ok(result);
     }
 
-    [HttpPut("leave/applications/{id}")]
-    [ProducesResponseType(typeof(LeaveApplicationDto), StatusCodes.Status200OK)]
-    public async Task<ActionResult<LeaveApplicationDto>> UpdateLeaveApplication(
-        string id,
-        [FromBody] UpsertLeaveApplicationRequestDto request,
-        CancellationToken ct = default) =>
-        Ok(await _payrollService.UpdateLeaveApplicationAsync(id, request, ct));
-
-    [HttpPost("leave/applications/{id}/withdraw")]
-    [ProducesResponseType(typeof(LeaveApplicationDto), StatusCodes.Status200OK)]
-    public async Task<ActionResult<LeaveApplicationDto>> WithdrawLeaveApplication(string id, CancellationToken ct = default) =>
-        Ok(await _payrollService.WithdrawLeaveApplicationAsync(id, ct));
-
-    [HttpPost("leave/applications/{id}/approve")]
-    [ProducesResponseType(typeof(LeaveApplicationDto), StatusCodes.Status200OK)]
-    public async Task<ActionResult<LeaveApplicationDto>> ApproveLeaveApplication(
-        string id,
-        [FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)]
-        LeaveDecisionRequestDto? request,
-        CancellationToken ct = default) =>
-        Ok(await _payrollService.ApproveLeaveApplicationAsync(RequireCurrentUserId(), id, request ?? new LeaveDecisionRequestDto(), ct));
-
-    [HttpPost("leave/applications/{id}/reject")]
-    [ProducesResponseType(typeof(LeaveApplicationDto), StatusCodes.Status200OK)]
-    public async Task<ActionResult<LeaveApplicationDto>> RejectLeaveApplication(
-        string id,
-        [FromBody] LeaveDecisionRequestDto request,
-        CancellationToken ct = default) =>
-        Ok(await _payrollService.RejectLeaveApplicationAsync(RequireCurrentUserId(), id, request, ct));
-
-    [HttpPost("leave/approvals/bulk")]
-    [ProducesResponseType(typeof(IReadOnlyList<LeaveApplicationDto>), StatusCodes.Status200OK)]
-    public async Task<ActionResult<IReadOnlyList<LeaveApplicationDto>>> BulkLeaveDecision(
-        [FromBody] BulkLeaveDecisionRequestDto request,
-        CancellationToken ct = default) =>
-        Ok(await _payrollService.BulkDecisionAsync(RequireCurrentUserId(), request, ct));
-
-    // ---------------- HOLIDAY CALENDAR ----------------
-
-    [HttpGet("holidays")]
-    [ProducesResponseType(typeof(IReadOnlyList<HolidayCalendarDto>), StatusCodes.Status200OK)]
-    public async Task<ActionResult<IReadOnlyList<HolidayCalendarDto>>> GetHolidayCalendar(
-        [FromQuery] string? companyId = null,
-        [FromQuery] string? branchId = null,
-        [FromQuery] string? year = null,
-        [FromQuery] string? holidayType = "all",
-        [FromQuery] bool includeInactive = false,
-        CancellationToken ct = default) =>
-        Ok(await _payrollService.GetHolidayCalendarAsync(
-            ResolveHeader(companyId, "X-Company-Id"),
-            ResolveHeader(branchId, "X-Branch-Id", "ALL"),
-            year, holidayType, includeInactive, ct));
-
-    [HttpPost("holidays")]
-    [ProducesResponseType(typeof(HolidayCalendarDto), StatusCodes.Status201Created)]
-    public async Task<ActionResult<HolidayCalendarDto>> CreateHoliday(
-        [FromBody] UpsertHolidayRequestDto request,
+    /// <summary>Returns Attendance Status Snapshot counts (Present, Approved Leave, Absent, Not Marked) for the given date.</summary>
+    [HttpGet("attendance/snapshot")]
+    [ProducesResponseType(typeof(AttendanceSnapshotDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<AttendanceSnapshotDto>> GetAttendanceSnapshot(
+        [FromQuery] PayrollDashboardQueryDto query,
         CancellationToken ct = default)
     {
-        request.CompanyId ??= Request.Headers["X-Company-Id"].FirstOrDefault();
-        var created = await _payrollService.CreateHolidayAsync(request, ct);
-        return StatusCode(StatusCodes.Status201Created, created);
-    }
-
-    [HttpPut("holidays/{id}")]
-    [ProducesResponseType(typeof(HolidayCalendarDto), StatusCodes.Status200OK)]
-    public async Task<ActionResult<HolidayCalendarDto>> UpdateHoliday(
-        string id,
-        [FromBody] UpsertHolidayRequestDto request,
-        CancellationToken ct = default) =>
-        Ok(await _payrollService.UpdateHolidayAsync(id, request, ct));
-
-    [HttpPatch("holidays/{id}/status")]
-    [ProducesResponseType(typeof(HolidayCalendarDto), StatusCodes.Status200OK)]
-    public async Task<ActionResult<HolidayCalendarDto>> UpdateHolidayStatus(
-        string id,
-        [FromBody] StatusToggleRequestDto request,
-        CancellationToken ct = default) =>
-        Ok(await _payrollService.UpdateHolidayStatusAsync(id, request.Status, ct));
-
-    // ---------------- OPTIONAL HOLIDAYS ----------------
-
-    [HttpGet("optional-holidays/balance")]
-    [ProducesResponseType(typeof(OptionalHolidayBalanceDto), StatusCodes.Status200OK)]
-    public async Task<ActionResult<OptionalHolidayBalanceDto>> GetOptionalHolidayBalance(
-        [FromQuery] string employeeId,
-        [FromQuery] string? companyId = null,
-        CancellationToken ct = default) =>
-        Ok(await _payrollService.GetOptionalHolidayBalanceAsync(ResolveHeader(companyId, "X-Company-Id"), employeeId, ct));
-
-    [HttpGet("optional-holidays")]
-    [ProducesResponseType(typeof(IReadOnlyList<OptionalHolidayApplicationDto>), StatusCodes.Status200OK)]
-    public async Task<ActionResult<IReadOnlyList<OptionalHolidayApplicationDto>>> GetOptionalHolidayApplications(
-        [FromQuery] string? companyId = null,
-        [FromQuery] string? branchId = null,
-        [FromQuery] string? departmentId = null,
-        [FromQuery] string? status = "all",
-        CancellationToken ct = default) =>
-        Ok(await _payrollService.GetOptionalHolidayApplicationsAsync(
-            ResolveHeader(companyId, "X-Company-Id"),
-            ResolveHeader(branchId, "X-Branch-Id", "ALL"),
-            departmentId, status, ct));
-
-    [HttpPost("optional-holidays")]
-    [ProducesResponseType(typeof(OptionalHolidayApplicationDto), StatusCodes.Status201Created)]
-    public async Task<ActionResult<OptionalHolidayApplicationDto>> CreateOptionalHolidayApplication(
-        [FromBody] CreateOptionalHolidayRequestDto request,
-        CancellationToken ct = default)
-    {
-        request.CompanyId ??= Request.Headers["X-Company-Id"].FirstOrDefault();
-        request.BranchId ??= Request.Headers["X-Branch-Id"].FirstOrDefault();
-        var created = await _payrollService.CreateOptionalHolidayApplicationAsync(request, ct);
-        return StatusCode(StatusCodes.Status201Created, created);
-    }
-
-    [HttpPost("optional-holidays/{id}/approve")]
-    [ProducesResponseType(typeof(OptionalHolidayApplicationDto), StatusCodes.Status200OK)]
-    public async Task<ActionResult<OptionalHolidayApplicationDto>> ApproveOptionalHoliday(
-        string id,
-        [FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)]
-        LeaveDecisionRequestDto? request,
-        CancellationToken ct = default) =>
-        Ok(await _payrollService.ApproveOptionalHolidayAsync(RequireCurrentUserId(), id, request ?? new LeaveDecisionRequestDto(), ct));
-
-    [HttpPost("optional-holidays/{id}/reject")]
-    [ProducesResponseType(typeof(OptionalHolidayApplicationDto), StatusCodes.Status200OK)]
-    public async Task<ActionResult<OptionalHolidayApplicationDto>> RejectOptionalHoliday(
-        string id,
-        [FromBody] LeaveDecisionRequestDto request,
-        CancellationToken ct = default) =>
-        Ok(await _payrollService.RejectOptionalHolidayAsync(RequireCurrentUserId(), id, request, ct));
-
-    private string ResolveHeader(string? explicitValue, string headerName, string fallback = "") =>
-        !string.IsNullOrWhiteSpace(explicitValue)
-            ? explicitValue.Trim()
-            : Request.Headers[headerName].FirstOrDefault() ?? fallback;
-
-    private string RequireCurrentUserId()
-    {
-        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue(JwtRegisteredClaimNames.Sub);
-        if (string.IsNullOrWhiteSpace(userId))
+        var effective = new PayrollDashboardQueryDto
         {
-            throw new AppException(StatusCodes.Status401Unauthorized, "UNAUTHORIZED", "User identity claim is missing.");
-        }
-        return userId;
+            CompanyId = ResolveCompanyId(query.CompanyId),
+            BranchId = !string.IsNullOrWhiteSpace(query.BranchId) ? query.BranchId : Request.Headers["X-Branch-Id"].FirstOrDefault(),
+            DepartmentId = query.DepartmentId,
+            Date = query.Date
+        };
+        var result = await _payrollService.GetAttendanceSnapshotAsync(effective, ct);
+        return Ok(result);
     }
+
+    /// <summary>Returns the company and branch holiday calendar (supports year and upcomingFrom filters).</summary>
+    [HttpGet("holidays")]
+    [ProducesResponseType(typeof(IReadOnlyList<HolidayDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<IReadOnlyList<HolidayDto>>> GetHolidays(
+        [FromQuery] string? companyId,
+        [FromQuery] string? branchId,
+        [FromQuery] int? year,
+        [FromQuery] string? upcomingFrom,
+        CancellationToken ct = default)
+    {
+        var result = await _payrollService.GetHolidaysAsync(
+            ResolveCompanyId(companyId),
+            !string.IsNullOrWhiteSpace(branchId) ? branchId : Request.Headers["X-Branch-Id"].FirstOrDefault(),
+            year,
+            upcomingFrom,
+            ct);
+        return Ok(result);
+    }
+
+    private EmployeeQueryDto ApplyEmployeeHeaderDefaults(EmployeeQueryDto query) =>
+        new()
+        {
+            CompanyId = ResolveCompanyId(query.CompanyId),
+            BranchId = !string.IsNullOrWhiteSpace(query.BranchId) ? query.BranchId : Request.Headers["X-Branch-Id"].FirstOrDefault(),
+            DepartmentId = query.DepartmentId,
+            Designation = query.Designation,
+            EmploymentType = query.EmploymentType,
+            Status = query.Status,
+            Search = query.Search
+        };
+
+    private string ResolveCompanyId(string? queryCompanyId) =>
+        !string.IsNullOrWhiteSpace(queryCompanyId)
+            ? queryCompanyId.Trim()
+            : Request.Headers["X-Company-Id"].FirstOrDefault()?.Trim() is { Length: > 0 } hdr
+                ? hdr
+                : "KCPL";
+
+    private string? ResolveOptionalCompanyId(string? queryCompanyId) =>
+        !string.IsNullOrWhiteSpace(queryCompanyId)
+            ? queryCompanyId.Trim()
+            : Request.Headers["X-Company-Id"].FirstOrDefault()?.Trim() is { Length: > 0 } hdr
+                ? hdr
+                : null;
+
+    private string GetActor() =>
+        User.FindFirstValue(ClaimTypes.Name)
+        ?? User.FindFirstValue(JwtRegisteredClaimNames.UniqueName)
+        ?? User.FindFirstValue(ClaimTypes.NameIdentifier)
+        ?? "admin";
 }

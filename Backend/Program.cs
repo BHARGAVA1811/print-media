@@ -58,7 +58,11 @@ builder.Services.AddScoped<IElectronicMediaOrderService, ElectronicMediaOrderSer
 builder.Services.AddScoped<IPrintReleaseOrderService, PrintReleaseOrderService>();
 builder.Services.AddScoped<IElectronicReleaseOrderService, ElectronicReleaseOrderService>();
 builder.Services.AddScoped<IRoDiaryService, RoDiaryService>();
+<<<<<<< HEAD
+builder.Services.AddScoped<IPayrollService, PayrollService>();
+=======
 builder.Services.AddScoped<IRoReportService, RoReportService>();
+>>>>>>> 009b58077d4bcd577f924050808b3eab457bdabb
 
 // --- Controllers & Consistent ProblemDetails Validation Responses ---
 builder.Services.AddControllers()
@@ -245,12 +249,14 @@ using (var scope = app.Services.CreateScope())
         await DashboardSchemaAndSeeder.EnsureSchemaAsync(db, logger);
         await OrderSchemaAndSeeder.EnsureSchemaAsync(db, logger);
         await ReleaseOrderSchemaAndSeeder.EnsureSchemaAsync(db, logger);
+        await PayrollSchemaAndSeeder.EnsureSchemaAsync(db, logger);
         if (app.Environment.IsDevelopment())
         {
             await DashboardSchemaAndSeeder.SeedSampleDataIfEmptyAsync(db, logger);
             await OrderSchemaAndSeeder.SeedSampleDataIfEmptyAsync(db, logger);
             await ReleaseOrderSchemaAndSeeder.SeedSamplePrintRosIfEmptyAsync(db, logger);
             await ReleaseOrderSchemaAndSeeder.SeedSampleElectronicRosIfEmptyAsync(db, logger);
+            await PayrollSchemaAndSeeder.SeedSampleDataIfEmptyAsync(db, logger);
         }
     }
     catch (Exception ex)

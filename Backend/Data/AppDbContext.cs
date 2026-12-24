@@ -62,12 +62,14 @@ public sealed class AppDbContext : DbContext
     public DbSet<JournalEntryLine> JournalEntries => Set<JournalEntryLine>();
     public DbSet<GstinUpdateHistory> GstinUpdateHistories => Set<GstinUpdateHistory>();
 
-    // Payroll, Leave & Holiday entities
-    public DbSet<DepartmentMaster> Departments => Set<DepartmentMaster>();
-    public DbSet<EmployeeProfile> Employees => Set<EmployeeProfile>();
-    public DbSet<LeavePolicy> LeavePolicies => Set<LeavePolicy>();
-    public DbSet<LeaveLedgerEntry> LeaveLedger => Set<LeaveLedgerEntry>();
-    public DbSet<HolidayCalendarItem> HolidayCalendar => Set<HolidayCalendarItem>();
+    // Payroll, Attendance, Leave & Employee entities
+    public DbSet<PayrollConfig> PayrollConfigs => Set<PayrollConfig>();
+    public DbSet<HrDepartment> HrDepartments => Set<HrDepartment>();
+    public DbSet<HrDesignation> HrDesignations => Set<HrDesignation>();
+    public DbSet<HrWorkShift> HrWorkShifts => Set<HrWorkShift>();
+    public DbSet<HrEmployee> HrEmployees => Set<HrEmployee>();
+    public DbSet<HrAttendanceRecord> HrAttendanceRecords => Set<HrAttendanceRecord>();
+    public DbSet<HrHoliday> HrHolidays => Set<HrHoliday>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -646,6 +648,15 @@ public sealed class AppDbContext : DbContext
             entity.Property(x => x.FromDate).HasColumnType("date");
             entity.Property(x => x.ToDate).HasColumnType("date");
             entity.Property(x => x.Status).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.ApplicationNumber).HasMaxLength(64);
+            entity.Property(x => x.DepartmentId).HasMaxLength(64);
+            entity.Property(x => x.EmployeeId).HasMaxLength(64);
+            entity.Property(x => x.LeaveTypeCode).HasMaxLength(16);
+            entity.Property(x => x.RequestedDays).HasPrecision(6, 2);
+            entity.Property(x => x.Reason).HasMaxLength(500);
+            entity.Property(x => x.ApprovedDate).HasColumnType("date");
+            entity.Property(x => x.ApprovedBy).HasMaxLength(100);
+            entity.Property(x => x.ApprovalRemarks).HasMaxLength(500);
             entity.HasIndex(x => new { x.CompanyId, x.BranchId, x.Status });
         });
 
@@ -660,6 +671,10 @@ public sealed class AppDbContext : DbContext
             entity.Property(x => x.HolidayName).HasMaxLength(150).IsRequired();
             entity.Property(x => x.HolidayDate).HasColumnType("date");
             entity.Property(x => x.Status).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.DepartmentId).HasMaxLength(64);
+            entity.Property(x => x.EmployeeId).HasMaxLength(64);
+            entity.Property(x => x.HolidayId).HasMaxLength(64);
+            entity.Property(x => x.Remarks).HasMaxLength(500);
             entity.HasIndex(x => new { x.CompanyId, x.BranchId, x.Status });
         });
     }
@@ -1014,6 +1029,122 @@ public sealed class AppDbContext : DbContext
             entity.HasIndex(x => x.AccountId);
         });
 
+<<<<<<< HEAD
+        ConfigurePayrollEntities(modelBuilder);
+    }
+
+    private static void ConfigurePayrollEntities(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<PayrollConfig>(entity =>
+        {
+            entity.ToTable("payroll_configs");
+            entity.HasKey(x => x.CompanyId);
+            entity.Property(x => x.CompanyId).HasMaxLength(32);
+            entity.Property(x => x.DefaultProrationBasis).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.WeeklyOffDaysJson).HasColumnType("json").IsRequired();
+            entity.Property(x => x.LeavePolicyPeriod).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.UpdatedAtUtc).HasColumnType("datetime(6)");
+            entity.Property(x => x.UpdatedBy).HasMaxLength(100);
+        });
+
+        modelBuilder.Entity<HrDepartment>(entity =>
+        {
+            entity.ToTable("hr_departments");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasMaxLength(64);
+            entity.Property(x => x.CompanyId).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Code).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Name).HasMaxLength(150).IsRequired();
+            entity.HasIndex(x => new { x.CompanyId, x.Code }).IsUnique();
+        });
+
+        modelBuilder.Entity<HrDesignation>(entity =>
+        {
+            entity.ToTable("hr_designations");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasMaxLength(64);
+            entity.Property(x => x.CompanyId).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Name).HasMaxLength(150).IsRequired();
+            entity.HasIndex(x => new { x.CompanyId, x.Name });
+        });
+
+        modelBuilder.Entity<HrWorkShift>(entity =>
+        {
+            entity.ToTable("hr_work_shifts");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasMaxLength(64);
+            entity.Property(x => x.CompanyId).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Code).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Name).HasMaxLength(150).IsRequired();
+            entity.Property(x => x.StartTime).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.EndTime).HasMaxLength(16).IsRequired();
+            entity.HasIndex(x => new { x.CompanyId, x.Code }).IsUnique();
+        });
+
+        modelBuilder.Entity<HrEmployee>(entity =>
+        {
+            entity.ToTable("hr_employees");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasMaxLength(64);
+            entity.Property(x => x.CompanyId).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.BranchId).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.Code).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Name).HasMaxLength(150).IsRequired();
+            entity.Property(x => x.DepartmentId).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.DepartmentName).HasMaxLength(150).IsRequired();
+            entity.Property(x => x.Designation).HasMaxLength(120);
+            entity.Property(x => x.EmploymentType).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.JoiningDate).HasColumnType("date");
+            entity.Property(x => x.ShiftId).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.ReportingManagerId).HasMaxLength(64);
+            entity.Property(x => x.Status).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.ExitDate).HasColumnType("date");
+            entity.Property(x => x.Email).HasMaxLength(200);
+            entity.Property(x => x.Mobile).HasMaxLength(32);
+            entity.Property(x => x.Address).HasMaxLength(500);
+            entity.Property(x => x.CreatedBy).HasMaxLength(100);
+            entity.Property(x => x.CreatedAtUtc).HasColumnType("datetime(6)");
+            entity.Property(x => x.UpdatedBy).HasMaxLength(100);
+            entity.Property(x => x.UpdatedAtUtc).HasColumnType("datetime(6)");
+            entity.Property(x => x.RowVersion).HasMaxLength(64).IsConcurrencyToken();
+            entity.HasIndex(x => new { x.CompanyId, x.Code }).IsUnique();
+            entity.HasIndex(x => new { x.CompanyId, x.BranchId, x.DepartmentId, x.Status });
+        });
+
+        modelBuilder.Entity<HrAttendanceRecord>(entity =>
+        {
+            entity.ToTable("hr_attendance_records");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasMaxLength(64);
+            entity.Property(x => x.CompanyId).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.BranchId).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.EmployeeId).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.AttendanceDate).HasColumnType("date");
+            entity.Property(x => x.Status).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Remarks).HasMaxLength(500);
+            entity.Property(x => x.UpdatedAtUtc).HasColumnType("datetime(6)");
+            entity.Property(x => x.UpdatedBy).HasMaxLength(100);
+            entity.HasIndex(x => new { x.EmployeeId, x.AttendanceDate }).IsUnique();
+            entity.HasIndex(x => new { x.CompanyId, x.BranchId, x.AttendanceDate });
+            entity.HasOne(x => x.Employee)
+                .WithMany()
+                .HasForeignKey(x => x.EmployeeId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<HrHoliday>(entity =>
+        {
+            entity.ToTable("hr_holidays");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasMaxLength(64);
+            entity.Property(x => x.CompanyId).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Name).HasMaxLength(180).IsRequired();
+            entity.Property(x => x.HolidayDate).HasColumnType("date");
+            entity.Property(x => x.HolidayType).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.ApplicableBranchesJson).HasColumnType("json").IsRequired();
+            entity.Property(x => x.Description).HasMaxLength(500);
+            entity.HasIndex(x => new { x.CompanyId, x.HolidayDate });
+=======
         modelBuilder.Entity<GstinUpdateHistory>(entity =>
         {
             entity.ToTable("gstin_update_history");
@@ -1032,86 +1163,7 @@ public sealed class AppDbContext : DbContext
             entity.Property(x => x.UpdatedBy).HasMaxLength(100).IsRequired();
             entity.Property(x => x.UpdatedAtUtc).HasColumnType("datetime(6)");
             entity.HasIndex(x => new { x.CompanyId, x.UpdatedAtUtc });
-        });
-
-        ConfigurePayrollLeaveEntities(modelBuilder);
-    }
-
-    private static void ConfigurePayrollLeaveEntities(ModelBuilder modelBuilder)
-    {
-        modelBuilder.Entity<DepartmentMaster>(entity =>
-        {
-            entity.ToTable("departments");
-            entity.HasKey(x => x.Id);
-            entity.Property(x => x.Id).HasMaxLength(64);
-            entity.Property(x => x.CompanyId).HasMaxLength(32).IsRequired();
-            entity.Property(x => x.Code).HasMaxLength(32).IsRequired();
-            entity.Property(x => x.Name).HasMaxLength(150).IsRequired();
-            entity.HasIndex(x => new { x.CompanyId, x.Code }).IsUnique();
-        });
-
-        modelBuilder.Entity<EmployeeProfile>(entity =>
-        {
-            entity.ToTable("employees");
-            entity.HasKey(x => x.Id);
-            entity.Property(x => x.Id).HasMaxLength(64);
-            entity.Property(x => x.CompanyId).HasMaxLength(32).IsRequired();
-            entity.Property(x => x.BranchId).HasMaxLength(64).IsRequired();
-            entity.Property(x => x.Code).HasMaxLength(32).IsRequired();
-            entity.Property(x => x.Name).HasMaxLength(150).IsRequired();
-            entity.Property(x => x.DepartmentId).HasMaxLength(64).IsRequired();
-            entity.Property(x => x.DepartmentName).HasMaxLength(150).IsRequired();
-            entity.Property(x => x.Designation).HasMaxLength(150).IsRequired();
-            entity.Property(x => x.EmploymentType).HasMaxLength(32).IsRequired();
-            entity.Property(x => x.JoiningDate).HasColumnType("date");
-            entity.HasIndex(x => new { x.CompanyId, x.Code }).IsUnique();
-        });
-
-        modelBuilder.Entity<LeavePolicy>(entity =>
-        {
-            entity.ToTable("leave_policies");
-            entity.HasKey(x => x.Id);
-            entity.Property(x => x.Id).HasMaxLength(64);
-            entity.Property(x => x.CompanyId).HasMaxLength(32).IsRequired();
-            entity.Property(x => x.LeaveTypeCode).HasMaxLength(16).IsRequired();
-            entity.Property(x => x.LeaveTypeName).HasMaxLength(100).IsRequired();
-            entity.Property(x => x.Name).HasMaxLength(120).IsRequired();
-            entity.Property(x => x.PolicyPeriod).HasMaxLength(32).IsRequired();
-            entity.Property(x => x.AnnualEntitlement).HasPrecision(6, 2);
-            entity.Property(x => x.AccrualFrequency).HasMaxLength(24).IsRequired();
-            entity.HasIndex(x => new { x.CompanyId, x.LeaveTypeCode, x.PolicyPeriod });
-        });
-
-        modelBuilder.Entity<LeaveLedgerEntry>(entity =>
-        {
-            entity.ToTable("leave_ledger");
-            entity.HasKey(x => x.Id);
-            entity.Property(x => x.Id).HasMaxLength(64);
-            entity.Property(x => x.CompanyId).HasMaxLength(32).IsRequired();
-            entity.Property(x => x.EmployeeId).HasMaxLength(64).IsRequired();
-            entity.Property(x => x.LeaveTypeCode).HasMaxLength(16).IsRequired();
-            entity.Property(x => x.PolicyPeriod).HasMaxLength(32).IsRequired();
-            entity.Property(x => x.TransactionDate).HasColumnType("date");
-            entity.Property(x => x.TransactionType).HasMaxLength(32).IsRequired();
-            entity.Property(x => x.Days).HasPrecision(6, 2);
-            entity.Property(x => x.ApplicationId).HasMaxLength(64);
-            entity.Property(x => x.Remarks).HasMaxLength(300);
-            entity.Property(x => x.CreatedAtUtc).HasColumnType("datetime(6)");
-            entity.HasIndex(x => new { x.CompanyId, x.EmployeeId, x.LeaveTypeCode });
-        });
-
-        modelBuilder.Entity<HolidayCalendarItem>(entity =>
-        {
-            entity.ToTable("holiday_calendar");
-            entity.HasKey(x => x.Id);
-            entity.Property(x => x.Id).HasMaxLength(64);
-            entity.Property(x => x.CompanyId).HasMaxLength(32).IsRequired();
-            entity.Property(x => x.Name).HasMaxLength(150).IsRequired();
-            entity.Property(x => x.Date).HasColumnType("date");
-            entity.Property(x => x.HolidayType).HasMaxLength(40).IsRequired();
-            entity.Property(x => x.ApplicableBranches).HasMaxLength(200).IsRequired();
-            entity.Property(x => x.CreatedAtUtc).HasColumnType("datetime(6)");
-            entity.HasIndex(x => new { x.CompanyId, x.Date });
+>>>>>>> 009b58077d4bcd577f924050808b3eab457bdabb
         });
     }
 }
