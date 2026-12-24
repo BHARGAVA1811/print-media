@@ -519,6 +519,83 @@ public static class DashboardSchemaAndSeeder
             PRIMARY KEY (`Id`),
             KEY `IX_gstin_update_history_Scope` (`CompanyId`, `UpdatedAtUtc`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS `departments` (
+            `Id` varchar(64) NOT NULL,
+            `CompanyId` varchar(32) NOT NULL,
+            `Code` varchar(32) NOT NULL,
+            `Name` varchar(150) NOT NULL,
+            `IsActive` tinyint(1) NOT NULL DEFAULT 1,
+            PRIMARY KEY (`Id`),
+            UNIQUE KEY `IX_departments_CompanyId_Code` (`CompanyId`, `Code`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS `employees` (
+            `Id` varchar(64) NOT NULL,
+            `CompanyId` varchar(32) NOT NULL,
+            `BranchId` varchar(64) NOT NULL,
+            `Code` varchar(32) NOT NULL,
+            `Name` varchar(150) NOT NULL,
+            `DepartmentId` varchar(64) NOT NULL,
+            `DepartmentName` varchar(150) NOT NULL,
+            `Designation` varchar(150) NOT NULL,
+            `EmploymentType` varchar(32) NOT NULL,
+            `JoiningDate` date NOT NULL,
+            `IsActive` tinyint(1) NOT NULL DEFAULT 1,
+            PRIMARY KEY (`Id`),
+            UNIQUE KEY `IX_employees_CompanyId_Code` (`CompanyId`, `Code`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS `leave_policies` (
+            `Id` varchar(64) NOT NULL,
+            `CompanyId` varchar(32) NOT NULL,
+            `LeaveTypeCode` varchar(16) NOT NULL,
+            `LeaveTypeName` varchar(100) NOT NULL,
+            `Name` varchar(120) NOT NULL,
+            `PolicyPeriod` varchar(32) NOT NULL,
+            `AnnualEntitlement` decimal(6,2) NOT NULL DEFAULT 0.00,
+            `AccrualFrequency` varchar(24) NOT NULL,
+            `IsPaid` tinyint(1) NOT NULL DEFAULT 1,
+            `AllowHalfDay` tinyint(1) NOT NULL DEFAULT 1,
+            `IsActive` tinyint(1) NOT NULL DEFAULT 1,
+            PRIMARY KEY (`Id`),
+            KEY `IX_leave_policies_Scope` (`CompanyId`, `LeaveTypeCode`, `PolicyPeriod`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS `leave_ledger` (
+            `Id` varchar(64) NOT NULL,
+            `CompanyId` varchar(32) NOT NULL,
+            `EmployeeId` varchar(64) NOT NULL,
+            `LeaveTypeCode` varchar(16) NOT NULL,
+            `PolicyPeriod` varchar(32) NOT NULL,
+            `TransactionDate` date NOT NULL,
+            `TransactionType` varchar(32) NOT NULL,
+            `Days` decimal(6,2) NOT NULL DEFAULT 0.00,
+            `ApplicationId` varchar(64) NULL,
+            `Remarks` varchar(300) NULL,
+            `CreatedAtUtc` datetime(6) NOT NULL,
+            PRIMARY KEY (`Id`),
+            KEY `IX_leave_ledger_Scope` (`CompanyId`, `EmployeeId`, `LeaveTypeCode`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS `holiday_calendar` (
+            `Id` varchar(64) NOT NULL,
+            `CompanyId` varchar(32) NOT NULL,
+            `Name` varchar(150) NOT NULL,
+            `Date` date NOT NULL,
+            `HolidayType` varchar(40) NOT NULL,
+            `ApplicableBranches` varchar(200) NOT NULL DEFAULT 'ALL',
+            `IsOptionalQuota` tinyint(1) NOT NULL DEFAULT 0,
+            `IsActive` tinyint(1) NOT NULL DEFAULT 1,
+            `CreatedAtUtc` datetime(6) NOT NULL,
+            PRIMARY KEY (`Id`),
+            KEY `IX_holiday_calendar_Scope` (`CompanyId`, `Date`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
         """
     ];
 
@@ -604,12 +681,111 @@ public static class DashboardSchemaAndSeeder
         await EnsureMissingColumnsAsync(db, "companies", CompanyProfileColumns, logger, ct);
         await EnsureMissingColumnsAsync(db, "branches", BranchProfileColumns, logger, ct);
         await EnsureMissingColumnsAsync(db, "account_groups", [("AccountOrder", "int NOT NULL DEFAULT 0")], logger, ct);
+        await EnsureMissingColumnsAsync(db, "leave_applications",
+        [
+            ("ApplicationNumber", "varchar(32) NULL"),
+            ("DepartmentId", "varchar(64) NULL"),
+            ("DepartmentName", "varchar(150) NULL"),
+            ("EmployeeId", "varchar(64) NULL"),
+            ("LeaveTypeCode", "varchar(16) NULL"),
+            ("LeaveTypeName", "varchar(100) NULL"),
+            ("ApplicationDate", "date NULL"),
+            ("IsHalfDay", "tinyint(1) NOT NULL DEFAULT 0"),
+            ("HalfDaySession", "varchar(32) NULL"),
+            ("RequestedDays", "decimal(6,2) NOT NULL DEFAULT 1.00"),
+            ("PaidDays", "decimal(6,2) NOT NULL DEFAULT 0.00"),
+            ("LopDays", "decimal(6,2) NOT NULL DEFAULT 0.00"),
+            ("Reason", "varchar(500) NULL"),
+            ("AddressDuringLeave", "varchar(300) NULL"),
+            ("ContactPhone", "varchar(32) NULL"),
+            ("ApprovedDate", "date NULL"),
+            ("ApprovedBy", "varchar(100) NULL"),
+            ("ApprovalRemarks", "varchar(300) NULL"),
+            ("CreatedAtUtc", "datetime(6) NOT NULL DEFAULT '2026-04-01 09:00:00'"),
+            ("UpdatedAtUtc", "datetime(6) NULL")
+        ], logger, ct);
+        await EnsureMissingColumnsAsync(db, "optional_holiday_applications",
+        [
+            ("ApplicationNumber", "varchar(32) NULL"),
+            ("DepartmentId", "varchar(64) NULL"),
+            ("DepartmentName", "varchar(150) NULL"),
+            ("EmployeeId", "varchar(64) NULL"),
+            ("HolidayId", "varchar(64) NULL"),
+            ("ApplicationDate", "date NULL"),
+            ("Remarks", "varchar(300) NULL"),
+            ("ApprovedDate", "date NULL"),
+            ("ApprovedBy", "varchar(100) NULL"),
+            ("ApprovalRemarks", "varchar(300) NULL"),
+            ("CreatedAtUtc", "datetime(6) NOT NULL DEFAULT '2026-04-01 09:00:00'")
+        ], logger, ct);
         await BackfillSeedCompanyProfilesAsync(db, logger, ct);
         await SeedLocationsIfEmptyAsync(db, logger, ct);
         await BackfillSeedBranchProfilesAsync(db, logger, ct);
         await SeedAccountingIfEmptyAsync(db, logger, ct);
+        await SeedPayrollLeaveIfEmptyAsync(db, logger, ct);
 
         logger.LogInformation("Dashboard & ERP schema tables verified.");
+    }
+
+    private static async Task SeedPayrollLeaveIfEmptyAsync(
+        AppDbContext db,
+        ILogger logger,
+        CancellationToken ct)
+    {
+        if (await db.Employees.AnyAsync(ct))
+        {
+            return;
+        }
+
+        var seededAt = new DateTime(2026, 4, 1, 9, 0, 0, DateTimeKind.Utc);
+
+        db.Departments.AddRange(
+            new DepartmentMaster { Id = "DEPT-MBR", CompanyId = "KCPL", Code = "MBR", Name = "Media Buying & Release" },
+            new DepartmentMaster { Id = "DEPT-SCS", CompanyId = "KCPL", Code = "SCS", Name = "Sales & Client Servicing" },
+            new DepartmentMaster { Id = "DEPT-ACR", CompanyId = "KCPL", Code = "ACR", Name = "Accounts & Recovery" },
+            new DepartmentMaster { Id = "DEPT-CRD", CompanyId = "KCPL", Code = "CRD", Name = "Creative & Design" }
+        );
+
+        db.Employees.AddRange(
+            new EmployeeProfile { Id = "EX-001", CompanyId = "KCPL", BranchId = "BHIMAVARAM", Code = "EX-001", Name = "K. Raghavendra Rao", DepartmentId = "DEPT-MBR", DepartmentName = "Media Buying & Release", Designation = "Senior Media Executive", EmploymentType = "Permanent", JoiningDate = new DateOnly(2021, 4, 12) },
+            new EmployeeProfile { Id = "EX-002", CompanyId = "KCPL", BranchId = "BHIMAVARAM", Code = "EX-002", Name = "M. Swathi Devi", DepartmentId = "DEPT-SCS", DepartmentName = "Sales & Client Servicing", Designation = "Client Servicing Manager", EmploymentType = "Permanent", JoiningDate = new DateOnly(2019, 7, 1) },
+            new EmployeeProfile { Id = "EX-005", CompanyId = "KCPL", BranchId = "BHIMAVARAM", Code = "EX-005", Name = "T. Nagaraju", DepartmentId = "DEPT-MBR", DepartmentName = "Media Buying & Release", Designation = "Media Coordinator", EmploymentType = "Permanent", JoiningDate = new DateOnly(2022, 1, 15) },
+            new EmployeeProfile { Id = "EX-006", CompanyId = "KCPL", BranchId = "BHIMAVARAM", Code = "EX-006", Name = "L. Sowjanya Reddy", DepartmentId = "DEPT-ACR", DepartmentName = "Accounts & Recovery", Designation = "Recovery & Billing Executive", EmploymentType = "Permanent", JoiningDate = new DateOnly(2024, 6, 10) },
+            new EmployeeProfile { Id = "EX-007", CompanyId = "KCPL", BranchId = "BHIMAVARAM", Code = "EX-007", Name = "G. Sai Kiran", DepartmentId = "DEPT-CRD", DepartmentName = "Creative & Design", Designation = "Creative Layout Designer", EmploymentType = "Intern", JoiningDate = new DateOnly(2026, 8, 1) }
+        );
+
+        db.LeavePolicies.AddRange(
+            new LeavePolicy { Id = "LP-KCPL-CL", CompanyId = "KCPL", LeaveTypeCode = "CL", LeaveTypeName = "Casual Leave", Name = "Casual Leave", PolicyPeriod = "2026-2027", AnnualEntitlement = 12m, AccrualFrequency = "Annual", IsPaid = true, AllowHalfDay = true },
+            new LeavePolicy { Id = "LP-KCPL-EL", CompanyId = "KCPL", LeaveTypeCode = "EL", LeaveTypeName = "Earned Leave", Name = "Earned Leave", PolicyPeriod = "2026-2027", AnnualEntitlement = 15m, AccrualFrequency = "Monthly", IsPaid = true, AllowHalfDay = false },
+            new LeavePolicy { Id = "LP-KCPL-LWP", CompanyId = "KCPL", LeaveTypeCode = "LWP", LeaveTypeName = "Leave Without Pay", Name = "Leave Without Pay", PolicyPeriod = "2026-2027", AnnualEntitlement = 0m, AccrualFrequency = "None", IsPaid = false, AllowHalfDay = true },
+            new LeavePolicy { Id = "LP-KCPL-OPT", CompanyId = "KCPL", LeaveTypeCode = "OPT", LeaveTypeName = "Optional Holiday", Name = "Optional Holiday", PolicyPeriod = "2026-2027", AnnualEntitlement = 2m, AccrualFrequency = "Annual", IsPaid = true, AllowHalfDay = false },
+            new LeavePolicy { Id = "LP-KCPL-SL", CompanyId = "KCPL", LeaveTypeCode = "SL", LeaveTypeName = "Sick Leave", Name = "Sick Leave", PolicyPeriod = "2026-2027", AnnualEntitlement = 8m, AccrualFrequency = "Annual", IsPaid = true, AllowHalfDay = true }
+        );
+
+        var empIds = new[] { "EX-001", "EX-002", "EX-005", "EX-006" };
+        foreach (var empId in empIds)
+        {
+            db.LeaveLedger.AddRange(
+                new LeaveLedgerEntry { Id = $"LL-{empId}-CL", CompanyId = "KCPL", EmployeeId = empId, LeaveTypeCode = "CL", PolicyPeriod = "2026-2027", TransactionDate = new DateOnly(2026, 4, 1), TransactionType = "ENTITLEMENT", Days = 12m, Remarks = "Annual CL entitlement", CreatedAtUtc = seededAt },
+                new LeaveLedgerEntry { Id = $"LL-{empId}-SL", CompanyId = "KCPL", EmployeeId = empId, LeaveTypeCode = "SL", PolicyPeriod = "2026-2027", TransactionDate = new DateOnly(2026, 4, 1), TransactionType = "ENTITLEMENT", Days = 8m, Remarks = "Annual SL entitlement", CreatedAtUtc = seededAt },
+                new LeaveLedgerEntry { Id = $"LL-{empId}-EL", CompanyId = "KCPL", EmployeeId = empId, LeaveTypeCode = "EL", PolicyPeriod = "2026-2027", TransactionDate = new DateOnly(2026, 4, 1), TransactionType = "ENTITLEMENT", Days = 14m, Remarks = "Accrued EL entitlement", CreatedAtUtc = seededAt },
+                new LeaveLedgerEntry { Id = $"LL-{empId}-OPT", CompanyId = "KCPL", EmployeeId = empId, LeaveTypeCode = "OPT", PolicyPeriod = "2026-2027", TransactionDate = new DateOnly(2026, 4, 1), TransactionType = "ENTITLEMENT", Days = 2m, Remarks = "Optional holiday quota", CreatedAtUtc = seededAt }
+            );
+        }
+
+        db.HolidayCalendar.AddRange(
+            new HolidayCalendarItem { Id = "HOL-01", CompanyId = "KCPL", Name = "Independence Day (Sample)", Date = new DateOnly(2026, 8, 15), HolidayType = "Public Holiday", ApplicableBranches = "ALL", CreatedAtUtc = seededAt },
+            new HolidayCalendarItem { Id = "HOL-02", CompanyId = "KCPL", Name = "Gandhi Jayanti (Sample)", Date = new DateOnly(2026, 10, 2), HolidayType = "Public Holiday", ApplicableBranches = "ALL", CreatedAtUtc = seededAt },
+            new HolidayCalendarItem { Id = "HOL-03", CompanyId = "KCPL", Name = "Deepavali Festival Day (Sample)", Date = new DateOnly(2026, 11, 8), HolidayType = "Company Holiday", ApplicableBranches = "ALL", CreatedAtUtc = seededAt },
+            new HolidayCalendarItem { Id = "HOL-04", CompanyId = "KCPL", Name = "Kartika Purnima / Gurunanak Jayanti (Optional Sample)", Date = new DateOnly(2026, 11, 24), HolidayType = "Optional Holiday", ApplicableBranches = "ALL", IsOptionalQuota = true, CreatedAtUtc = seededAt },
+            new HolidayCalendarItem { Id = "HOL-05", CompanyId = "KCPL", Name = "Branch Foundation Celebration (Sample)", Date = new DateOnly(2026, 12, 15), HolidayType = "Branch-specific Holiday", ApplicableBranches = "BHIMAVARAM", CreatedAtUtc = seededAt },
+            new HolidayCalendarItem { Id = "HOL-06", CompanyId = "KCPL", Name = "Christmas Eve Optional Observance (Sample)", Date = new DateOnly(2026, 12, 24), HolidayType = "Optional Holiday", ApplicableBranches = "ALL", IsOptionalQuota = true, CreatedAtUtc = seededAt },
+            new HolidayCalendarItem { Id = "HOL-07", CompanyId = "KCPL", Name = "Christmas Day (Sample)", Date = new DateOnly(2026, 12, 25), HolidayType = "Public Holiday", ApplicableBranches = "ALL", CreatedAtUtc = seededAt },
+            new HolidayCalendarItem { Id = "HOL-08", CompanyId = "KCPL", Name = "Year-End Optional Holiday (Sample)", Date = new DateOnly(2026, 12, 31), HolidayType = "Optional Holiday", ApplicableBranches = "ALL", IsOptionalQuota = true, CreatedAtUtc = seededAt }
+        );
+
+        await db.SaveChangesAsync(ct);
+        logger.LogInformation("Seeded payroll departments, employees, leave policies, ledger, and holiday calendar.");
     }
 
     private static async Task SeedAccountingIfEmptyAsync(

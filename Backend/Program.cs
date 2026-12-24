@@ -50,6 +50,7 @@ builder.Services.AddScoped<ICompanyService, CompanyService>();
 builder.Services.AddScoped<IBranchService, BranchService>();
 builder.Services.AddScoped<IPlacesService, PlacesService>();
 builder.Services.AddScoped<IAccountsService, AccountsService>();
+builder.Services.AddScoped<IPayrollLeaveService, PayrollLeaveService>();
 builder.Services.AddScoped<IDashboardService, DashboardService>();
 builder.Services.AddScoped<IBillingMasterService, BillingMasterService>();
 builder.Services.AddScoped<IPrintMediaOrderService, PrintMediaOrderService>();
