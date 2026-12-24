@@ -180,6 +180,7 @@ public sealed class AccountsController : ControllerBase
     }
 
     [HttpPost("masters/gstin")]
+    [HttpPost("/api/v1/account-masters/gstin")]
     [ProducesResponseType(typeof(GstinUpdateResultDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -192,6 +193,7 @@ public sealed class AccountsController : ControllerBase
     }
 
     [HttpGet("masters/gstin/history")]
+    [HttpGet("/api/v1/account-masters/gstin/history")]
     [ProducesResponseType(typeof(IReadOnlyList<GstinUpdateHistoryDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<GstinUpdateHistoryDto>>> GetGstinUpdateHistory(
         [FromQuery] string? companyId = null,
