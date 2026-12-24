@@ -691,6 +691,7 @@ public sealed class RoDiaryService : IRoDiaryService
             PublisherRate = e.PublisherRate,
             PublisherValue = supplierVal,
             SupplierValue = supplierVal,
+            MediaCompanyValue = supplierVal,
             NetSupplierCost = supplierVal,
             ExecutionStatus = e.ExecutionStatus,
             BillingStatus = e.BillingStatus,

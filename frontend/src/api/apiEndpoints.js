@@ -141,6 +141,12 @@ export const API_ENDPOINTS = {
     diaryClientBillHandoff: '/release-orders/diary/handoff/client-bill',
     diaryPublisherBillHandoff: '/release-orders/diary/handoff/publisher-bill',
     reports: '/release-orders/reports',
+    printDiaryReport: '/release-orders/reports/print-diary',
+    printDiaryReportExport: '/release-orders/reports/print-diary/export',
+    electronicDiaryReport: '/release-orders/reports/electronic-diary',
+    electronicDiaryReportExport: '/release-orders/reports/electronic-diary/export',
+    electronicRegisterReport: '/release-orders/reports/electronic-register',
+    electronicRegisterReportExport: '/release-orders/reports/electronic-register/export',
   },
   clientBills: {
     base: '/client-bills',

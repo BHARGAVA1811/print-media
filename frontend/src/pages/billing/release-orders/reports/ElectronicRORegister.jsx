@@ -7,21 +7,20 @@ import {
   ROStatusBadge,
   SearchableDropdown,
 } from '../../../../components';
-import { roReportService } from '../../../../services/roReportService';
+import { roReportGatewayService } from '../../../../services/roReportGatewayService';
 import { resolveDiaryDateRange } from '../../../../services/roDiaryService';
 import { RO_LIFECYCLE_STATUSES } from '../../../../services/releaseOrderService';
-import { orderService } from '../../../../services/orderService';
-import { accountService } from '../../../../services/accountService';
-import { publicationService } from '../../../../services/publicationService';
+import { billingMasterService } from '../../../../services/billingMasterService';
 import { useCompany } from '../../../../hooks/useCompany';
+import { useToast } from '../../../../hooks/useToast';
 import { formatDateDDMMYYYY } from '../../../../utils/dateUtils';
 import { formatCurrencyINR } from '../../../../utils/formatters';
 import { formatTime12Hour } from '../../../../utils/orderCalculationUtils';
-import { exportRowsToCsv } from '../../../../utils/exportCsv';
 import './ElectronicRORegister.css';
 
 export function ElectronicRORegister() {
   const { selectedCompany, selectedFY, activeBranch } = useCompany();
+  const { addToast } = useToast();
   const navigate = useNavigate();
 
   const companyId = selectedCompany?.id || '';
@@ -54,11 +53,12 @@ export function ElectronicRORegister() {
 
   const runReport = useCallback(() => {
     setLoading(true);
-    roReportService
+    roReportGatewayService
       .generateElectronicRORegister({
         companyId,
         branchId: branchFilter,
         financialYearId,
+        datePreset,
         roStartDate: range.startDate,
         roEndDate: range.endDate,
         clientId: clientFilter,
@@ -72,11 +72,15 @@ export function ElectronicRORegister() {
         setReport(res);
         setLoading(false);
       })
-      .catch(() => setLoading(false));
+      .catch((err) => {
+        addToast({ type: 'error', title: 'Report Error', message: err.message });
+        setLoading(false);
+      });
   }, [
     companyId,
     branchFilter,
     financialYearId,
+    datePreset,
     range.startDate,
     range.endDate,
     clientFilter,
@@ -85,19 +89,20 @@ export function ElectronicRORegister() {
     executiveFilter,
     lifecycleFilter,
     roNumberSearch,
+    addToast,
   ]);
 
   useEffect(() => {
     let active = true;
     Promise.all([
-      accountService.getAll({ companyId, accountCategory: 'Client' }),
-      accountService.getSupplierAccounts({
+      billingMasterService.getClients({ companyId }),
+      billingMasterService.getPublishers({
         companyId,
         mediaType: 'Electronic Media',
         includeInactive: true,
       }),
-      publicationService.getAll({ companyId, mediaType: 'Electronic Media' }),
-      orderService.getExecutives({ companyId, includeInactive: true }),
+      billingMasterService.getPublications({ companyId, mediaType: 'Electronic Media' }),
+      billingMasterService.getExecutives({ companyId, includeInactive: true }),
     ]).then(([cls, sups, chns, exs]) => {
       if (!active) return;
       setClients(cls);
@@ -112,11 +117,13 @@ export function ElectronicRORegister() {
 
   useEffect(() => {
     let active = true;
-    roReportService
+    setLoading(true);
+    roReportGatewayService
       .generateElectronicRORegister({
         companyId,
         branchId: branchFilter,
         financialYearId,
+        datePreset,
         roStartDate: range.startDate,
         roEndDate: range.endDate,
         clientId: clientFilter,
@@ -132,8 +139,11 @@ export function ElectronicRORegister() {
           setLoading(false);
         }
       })
-      .catch(() => {
-        if (active) setLoading(false);
+      .catch((err) => {
+        if (active) {
+          addToast({ type: 'error', title: 'Report Error', message: err.message });
+          setLoading(false);
+        }
       });
     return () => {
       active = false;
@@ -142,6 +152,7 @@ export function ElectronicRORegister() {
     companyId,
     branchFilter,
     financialYearId,
+    datePreset,
     range.startDate,
     range.endDate,
     clientFilter,
@@ -150,6 +161,7 @@ export function ElectronicRORegister() {
     executiveFilter,
     lifecycleFilter,
     roNumberSearch,
+    addToast,
   ]);
 
   const rows = report?.rows || [];
@@ -193,7 +205,28 @@ export function ElectronicRORegister() {
         onCustomEndChange={setCustomEnd}
         onRun={runReport}
         onRefresh={runReport}
-        onExportCsv={() => exportRowsToCsv('electronic-ro-register.csv', exportCols, rows)}
+        onExportCsv={() =>
+          roReportGatewayService
+            .exportElectronicRegisterCsv(
+              {
+                companyId,
+                branchId: branchFilter,
+                financialYearId,
+                datePreset,
+                roStartDate: range.startDate,
+                roEndDate: range.endDate,
+                clientId: clientFilter,
+                supplierAccountId: supplierFilter,
+                publicationId: channelFilter,
+                executiveId: executiveFilter,
+                lifecycleStatus: lifecycleFilter,
+                roNumberSearch,
+              },
+              exportCols,
+              rows
+            )
+            .catch((err) => addToast({ type: 'error', title: 'Export Error', message: err.message }))
+        }
         onPrint={() => window.print()}
         onBack={() => navigate('/billing/release-orders')}
         loading={loading}
