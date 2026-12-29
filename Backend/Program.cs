@@ -1,4 +1,4 @@
-cd using System.Text;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
@@ -58,16 +58,10 @@ builder.Services.AddScoped<IElectronicMediaOrderService, ElectronicMediaOrderSer
 builder.Services.AddScoped<IPrintReleaseOrderService, PrintReleaseOrderService>();
 builder.Services.AddScoped<IElectronicReleaseOrderService, ElectronicReleaseOrderService>();
 builder.Services.AddScoped<IRoDiaryService, RoDiaryService>();
-<<<<<<< HEAD
 builder.Services.AddScoped<IPayrollService, PayrollService>();
 builder.Services.AddScoped<IRoReportService, RoReportService>();
-builder.Services.AddScoped<IAttendanceService, AttendanceService>();
-=======
-builder.Services.AddScoped<IRoReportService, RoReportService>();
-builder.Services.AddScoped<IPayrollService, PayrollService>();
 builder.Services.AddScoped<IAttendanceService, AttendanceService>();
 builder.Services.AddScoped<IAdminUserService, AdminUserService>();
->>>>>>> 0bfb7962f3a4eb49597ec421063638693e107a9c
 
 // --- Controllers & Consistent ProblemDetails Validation Responses ---
 builder.Services.AddControllers()
