@@ -58,9 +58,16 @@ builder.Services.AddScoped<IElectronicMediaOrderService, ElectronicMediaOrderSer
 builder.Services.AddScoped<IPrintReleaseOrderService, PrintReleaseOrderService>();
 builder.Services.AddScoped<IElectronicReleaseOrderService, ElectronicReleaseOrderService>();
 builder.Services.AddScoped<IRoDiaryService, RoDiaryService>();
+<<<<<<< HEAD
 builder.Services.AddScoped<IPayrollService, PayrollService>();
 builder.Services.AddScoped<IRoReportService, RoReportService>();
 builder.Services.AddScoped<IAttendanceService, AttendanceService>();
+=======
+builder.Services.AddScoped<IRoReportService, RoReportService>();
+builder.Services.AddScoped<IPayrollService, PayrollService>();
+builder.Services.AddScoped<IAttendanceService, AttendanceService>();
+builder.Services.AddScoped<IAdminUserService, AdminUserService>();
+>>>>>>> 0bfb7962f3a4eb49597ec421063638693e107a9c
 
 // --- Controllers & Consistent ProblemDetails Validation Responses ---
 builder.Services.AddControllers()
@@ -211,7 +218,7 @@ builder.Services.AddSwaggerGen(options =>
     var securityScheme = new OpenApiSecurityScheme
     {
         Name = "Authorization",
-        Description = "Enter JWT Bearer token: Bearer {token}",
+        Description = "Paste ONLY the JWT accessToken (do NOT include the 'Bearer ' prefix — Swagger adds it automatically).",
         In = ParameterLocation.Header,
         Type = SecuritySchemeType.Http,
         Scheme = "bearer",
@@ -275,6 +282,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI(options =>
     {
         options.SwaggerEndpoint("/swagger/v1/swagger.json", "Print Media Billing ERP API v1");
+        options.EnablePersistAuthorization();
     });
 }
 else
