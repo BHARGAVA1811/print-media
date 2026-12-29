@@ -680,7 +680,15 @@ public static class DashboardSchemaAndSeeder
 
         await EnsureMissingColumnsAsync(db, "companies", CompanyProfileColumns, logger, ct);
         await EnsureMissingColumnsAsync(db, "branches", BranchProfileColumns, logger, ct);
-        await EnsureMissingColumnsAsync(db, "account_groups", [("AccountOrder", "int NOT NULL DEFAULT 0")], logger, ct);
+        await EnsureMissingColumnsAsync(db, "account_groups",
+        [
+            ("ParentGroupId", "varchar(64) NULL"),
+            ("Nature", "varchar(32) NOT NULL DEFAULT 'Asset'"),
+            ("AccountOrder", "int NOT NULL DEFAULT 0"),
+            ("IsSystem", "tinyint(1) NOT NULL DEFAULT 0"),
+            ("IsActive", "tinyint(1) NOT NULL DEFAULT 1")
+        ], logger, ct);
+        await EnsureNullableLegacyColumnAsync(db, "account_groups", "Category", "varchar(32) NULL", ct);
         await EnsureMissingColumnsAsync(db, "leave_applications",
         [
             ("ApplicationNumber", "varchar(32) NULL"),
@@ -1013,6 +1021,36 @@ public static class DashboardSchemaAndSeeder
                 await alterCmd.ExecuteNonQueryAsync(ct);
                 logger.LogInformation("Added missing column '{Table}.{Column}'.", tableName, colName);
             }
+        }
+        finally
+        {
+            if (shouldClose) await conn.CloseAsync();
+        }
+    }
+
+    private static async Task EnsureNullableLegacyColumnAsync(
+        AppDbContext db,
+        string tableName,
+        string columnName,
+        string nullableDefinition,
+        CancellationToken ct)
+    {
+        var conn = db.Database.GetDbConnection();
+        var shouldClose = conn.State != System.Data.ConnectionState.Open;
+        if (shouldClose) await conn.OpenAsync(ct);
+
+        try
+        {
+            using var checkCmd = conn.CreateCommand();
+            checkCmd.CommandText =
+                $"SELECT IS_NULLABLE FROM INFORMATION_SCHEMA.COLUMNS " +
+                $"WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '{tableName}' AND COLUMN_NAME = '{columnName}';";
+            var isNullable = await checkCmd.ExecuteScalarAsync(ct) as string;
+            if (!string.Equals(isNullable, "NO", StringComparison.OrdinalIgnoreCase)) return;
+
+            using var alterCmd = conn.CreateCommand();
+            alterCmd.CommandText = $"ALTER TABLE `{tableName}` MODIFY COLUMN `{columnName}` {nullableDefinition};";
+            await alterCmd.ExecuteNonQueryAsync(ct);
         }
         finally
         {
