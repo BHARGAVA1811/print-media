@@ -1148,7 +1148,11 @@ public sealed class AppDbContext : DbContext
             entity.Property(x => x.EmployeeId).HasMaxLength(64).IsRequired();
             entity.Property(x => x.AttendanceDate).HasColumnType("date");
             entity.Property(x => x.Status).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.CheckInTime).HasMaxLength(16);
+            entity.Property(x => x.CheckOutTime).HasMaxLength(16);
             entity.Property(x => x.Remarks).HasMaxLength(500);
+            entity.Property(x => x.CreatedBy).HasMaxLength(100);
+            entity.Property(x => x.CreatedAtUtc).HasColumnType("datetime(6)");
             entity.Property(x => x.UpdatedAtUtc).HasColumnType("datetime(6)");
             entity.Property(x => x.UpdatedBy).HasMaxLength(100);
             entity.HasIndex(x => new { x.EmployeeId, x.AttendanceDate }).IsUnique();
@@ -1171,6 +1175,7 @@ public sealed class AppDbContext : DbContext
             entity.Property(x => x.ApplicableBranchesJson).HasColumnType("json").IsRequired();
             entity.Property(x => x.Description).HasMaxLength(500);
             entity.HasIndex(x => new { x.CompanyId, x.HolidayDate });
+<<<<<<< HEAD
         });
     }
 
@@ -1249,6 +1254,8 @@ public sealed class AppDbContext : DbContext
             entity.Property(x => x.ApplicableBranches).HasMaxLength(200).IsRequired();
             entity.Property(x => x.CreatedAtUtc).HasColumnType("datetime(6)");
             entity.HasIndex(x => new { x.CompanyId, x.Date });
+=======
+>>>>>>> 69248c268aa020bd2cebbe31f8d002e846326de4
         });
     }
 }

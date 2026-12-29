@@ -80,8 +80,12 @@ public sealed class HrAttendanceRecord
     public string EmployeeId { get; set; } = string.Empty;
     public HrEmployee? Employee { get; set; }
     public DateOnly AttendanceDate { get; set; }
-    public string Status { get; set; } = "Present"; // Present | Absent | Work From Home | On Duty | Half Day | Approved Leave | Not Marked
+    public string Status { get; set; } = "Present"; // Not Marked | Present | Absent | Half Day | Approved Leave | Weekly Off | Holiday | Work From Home | On Duty
+    public string? CheckInTime { get; set; } // HH:mm
+    public string? CheckOutTime { get; set; } // HH:mm
     public string? Remarks { get; set; }
+    public string? CreatedBy { get; set; }
+    public DateTime? CreatedAtUtc { get; set; }
     public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
     public string? UpdatedBy { get; set; }
 }

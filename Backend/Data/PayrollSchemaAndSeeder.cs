@@ -138,7 +138,12 @@ public static class PayrollSchemaAndSeeder
         ("optional_holiday_applications", "DepartmentId", "ALTER TABLE `optional_holiday_applications` ADD COLUMN `DepartmentId` varchar(64) NULL;"),
         ("optional_holiday_applications", "EmployeeId", "ALTER TABLE `optional_holiday_applications` ADD COLUMN `EmployeeId` varchar(64) NULL;"),
         ("optional_holiday_applications", "HolidayId", "ALTER TABLE `optional_holiday_applications` ADD COLUMN `HolidayId` varchar(64) NULL;"),
-        ("optional_holiday_applications", "Remarks", "ALTER TABLE `optional_holiday_applications` ADD COLUMN `Remarks` varchar(500) NULL;")
+        ("optional_holiday_applications", "Remarks", "ALTER TABLE `optional_holiday_applications` ADD COLUMN `Remarks` varchar(500) NULL;"),
+
+        ("hr_attendance_records", "CheckInTime", "ALTER TABLE `hr_attendance_records` ADD COLUMN `CheckInTime` varchar(16) NULL;"),
+        ("hr_attendance_records", "CheckOutTime", "ALTER TABLE `hr_attendance_records` ADD COLUMN `CheckOutTime` varchar(16) NULL;"),
+        ("hr_attendance_records", "CreatedBy", "ALTER TABLE `hr_attendance_records` ADD COLUMN `CreatedBy` varchar(100) NULL;"),
+        ("hr_attendance_records", "CreatedAtUtc", "ALTER TABLE `hr_attendance_records` ADD COLUMN `CreatedAtUtc` datetime(6) NULL;")
     ];
 
     public static async Task EnsureSchemaAsync(AppDbContext db, ILogger logger, CancellationToken ct = default)
