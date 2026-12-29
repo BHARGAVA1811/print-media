@@ -2,15 +2,6 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Printmedia.DTOs.Payroll;
 
-public sealed class DepartmentDto
-{
-    public string Id { get; init; } = string.Empty;
-    public string CompanyId { get; init; } = string.Empty;
-    public string Code { get; init; } = string.Empty;
-    public string Name { get; init; } = string.Empty;
-    public bool IsActive { get; init; } = true;
-}
-
 public sealed class EmployeeProfileDto
 {
     public string Id { get; init; } = string.Empty;
@@ -183,12 +174,6 @@ public sealed class UpsertLeaveApplicationRequestDto
     public string? ContactPhone { get; set; }
 
     public bool SaveAsDraft { get; set; }
-}
-
-public sealed class LeaveDecisionRequestDto
-{
-    public string? ApprovedDate { get; set; }
-    public string? Remarks { get; set; }
 }
 
 public sealed class BulkLeaveDecisionRequestDto

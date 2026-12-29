@@ -36,6 +36,7 @@ public sealed class DepartmentDto
     public string Code { get; init; } = string.Empty;
     public string Name { get; init; } = string.Empty;
     public string Status { get; init; } = "Active";
+    public bool IsActive { get; init; } = true;
 }
 
 public sealed class DesignationDto
@@ -294,9 +295,9 @@ public sealed class PendingLeaveApprovalItemDto
 
 public sealed class LeaveDecisionRequestDto
 {
-    public string? ApprovedDate { get; init; }
+    public string? ApprovedDate { get; set; }
     [MaxLength(500)]
-    public string? Remarks { get; init; }
+    public string? Remarks { get; set; }
 }
 
 public sealed class HolidayDto
