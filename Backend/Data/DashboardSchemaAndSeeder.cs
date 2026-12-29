@@ -718,6 +718,7 @@ public static class DashboardSchemaAndSeeder
             ("ApprovalRemarks", "varchar(300) NULL"),
             ("CreatedAtUtc", "datetime(6) NOT NULL DEFAULT '2026-04-01 09:00:00'")
         ], logger, ct);
+        await DropForeignKeyIfExistsAsync(db, "payment_allocations", "FK_payment_allocations_bank_payments", logger, ct);
         await BackfillSeedCompanyProfilesAsync(db, logger, ct);
         await SeedLocationsIfEmptyAsync(db, logger, ct);
         await BackfillSeedBranchProfilesAsync(db, logger, ct);
@@ -1019,6 +1020,38 @@ public static class DashboardSchemaAndSeeder
         }
     }
 
+    private static async Task DropForeignKeyIfExistsAsync(
+        AppDbContext db,
+        string tableName,
+        string constraintName,
+        ILogger logger,
+        CancellationToken ct)
+    {
+        var conn = db.Database.GetDbConnection();
+        var shouldClose = conn.State != System.Data.ConnectionState.Open;
+        if (shouldClose) await conn.OpenAsync(ct);
+
+        try
+        {
+            using var checkCmd = conn.CreateCommand();
+            checkCmd.CommandText =
+                $"SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS " +
+                $"WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '{tableName}' " +
+                $"AND CONSTRAINT_NAME = '{constraintName}' AND CONSTRAINT_TYPE = 'FOREIGN KEY';";
+            var count = Convert.ToInt64(await checkCmd.ExecuteScalarAsync(ct));
+            if (count == 0) return;
+
+            using var dropCmd = conn.CreateCommand();
+            dropCmd.CommandText = $"ALTER TABLE `{tableName}` DROP FOREIGN KEY `{constraintName}`;";
+            await dropCmd.ExecuteNonQueryAsync(ct);
+            logger.LogInformation("Dropped obsolete foreign key '{Table}.{Constraint}'.", tableName, constraintName);
+        }
+        finally
+        {
+            if (shouldClose) await conn.CloseAsync();
+        }
+    }
+
     private static async Task SeedLocationsIfEmptyAsync(
         AppDbContext db,
         ILogger logger,
@@ -1036,6 +1069,7 @@ public static class DashboardSchemaAndSeeder
             new Country { Id = "CTR-UK", Code = "UK", Name = "United Kingdom", IsActive = true, CreatedAtUtc = seededAt },
             new Country { Id = "CTR-AE", Code = "AE", Name = "United Arab Emirates", IsActive = true, CreatedAtUtc = seededAt }
         );
+        await db.SaveChangesAsync(ct);
 
         db.States.AddRange(
             new State { Id = "ST-AP", Code = "AP", Name = "Andhra Pradesh", CountryId = "CTR-IN", GstStateCode = "37", IsActive = true, CreatedAtUtc = seededAt },
@@ -1046,6 +1080,7 @@ public static class DashboardSchemaAndSeeder
             new State { Id = "ST-KL", Code = "KL", Name = "Kerala", CountryId = "CTR-IN", GstStateCode = "32", IsActive = true, CreatedAtUtc = seededAt },
             new State { Id = "ST-OD", Code = "OD", Name = "Odisha", CountryId = "CTR-IN", GstStateCode = "21", IsActive = true, CreatedAtUtc = seededAt }
         );
+        await db.SaveChangesAsync(ct);
 
         db.Districts.AddRange(
             new District { Id = "DST-WG", Code = "WG", Name = "West Godavari", CountryId = "CTR-IN", StateId = "ST-AP", IsActive = true, CreatedAtUtc = seededAt },
@@ -1058,6 +1093,7 @@ public static class DashboardSchemaAndSeeder
             new District { Id = "DST-CHN", Code = "CHN", Name = "Chennai", CountryId = "CTR-IN", StateId = "ST-TN", IsActive = true, CreatedAtUtc = seededAt },
             new District { Id = "DST-BLR", Code = "BLR", Name = "Bengaluru Urban", CountryId = "CTR-IN", StateId = "ST-KA", IsActive = true, CreatedAtUtc = seededAt }
         );
+        await db.SaveChangesAsync(ct);
 
         db.Cities.AddRange(
             new City { Id = "CTY-BHM", Code = "BHM", Name = "Bhimavaram", CountryId = "CTR-IN", StateId = "ST-AP", DistrictId = "DST-WG", PinCode = "534201", IsActive = true, CreatedAtUtc = seededAt },
@@ -1070,6 +1106,7 @@ public static class DashboardSchemaAndSeeder
             new City { Id = "CTY-CHN", Code = "CHN", Name = "Chennai", CountryId = "CTR-IN", StateId = "ST-TN", DistrictId = "DST-CHN", PinCode = "600001", IsActive = true, CreatedAtUtc = seededAt },
             new City { Id = "CTY-BLR", Code = "BLR", Name = "Bengaluru", CountryId = "CTR-IN", StateId = "ST-KA", DistrictId = "DST-BLR", PinCode = "560001", IsActive = true, CreatedAtUtc = seededAt }
         );
+        await db.SaveChangesAsync(ct);
 
         db.Areas.AddRange(
             new Area { Id = "ARE-01", Code = "AR-BHM-01", Name = "Juvvalapalem Road", CountryId = "CTR-IN", StateId = "ST-AP", DistrictId = "DST-WG", CityId = "CTY-BHM", PinCode = "534202", Description = "Commercial retail hub in Bhimavaram", IsActive = true, CreatedAtUtc = seededAt },
@@ -1079,7 +1116,6 @@ public static class DashboardSchemaAndSeeder
             new Area { Id = "ARE-05", Code = "AR-HYD-01", Name = "Somajiguda", CountryId = "CTR-IN", StateId = "ST-TS", DistrictId = "DST-HYD", CityId = "CTY-HYD", PinCode = "500082", Description = "Press & media headquarters district", IsActive = true, CreatedAtUtc = seededAt },
             new Area { Id = "ARE-06", Code = "AR-VSP-01", Name = "Dwaraka Nagar", CountryId = "CTR-IN", StateId = "ST-AP", DistrictId = "DST-VSP", CityId = "CTY-VSP", PinCode = "530016", Description = "Visakhapatnam central commercial area", IsActive = true, CreatedAtUtc = seededAt }
         );
-
         await db.SaveChangesAsync(ct);
         logger.LogInformation("Seeded location master data (countries, states, districts, cities, areas).");
     }
