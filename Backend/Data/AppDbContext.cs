@@ -1175,7 +1175,6 @@ public sealed class AppDbContext : DbContext
             entity.Property(x => x.ApplicableBranchesJson).HasColumnType("json").IsRequired();
             entity.Property(x => x.Description).HasMaxLength(500);
             entity.HasIndex(x => new { x.CompanyId, x.HolidayDate });
-<<<<<<< HEAD
         });
     }
 
@@ -1254,8 +1253,6 @@ public sealed class AppDbContext : DbContext
             entity.Property(x => x.ApplicableBranches).HasMaxLength(200).IsRequired();
             entity.Property(x => x.CreatedAtUtc).HasColumnType("datetime(6)");
             entity.HasIndex(x => new { x.CompanyId, x.Date });
-=======
->>>>>>> 69248c268aa020bd2cebbe31f8d002e846326de4
         });
     }
 }
