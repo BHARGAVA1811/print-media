@@ -13,12 +13,9 @@ import {
   EligibleROSelectionModal,
   SelectedROEntriesTable,
 } from '../../../../components';
-import { electronicClientBillService } from '../../../../services/electronicClientBillService';
-import { clientBillService } from '../../../../services/clientBillService';
+import { electronicClientBillGatewayService } from '../../../../services/electronicClientBillGatewayService';
+import { billingMasterService } from '../../../../services/billingMasterService';
 import { clientBillNumberService } from '../../../../services/clientBillNumberService';
-import { accountService } from '../../../../services/accountService';
-import { publicationService } from '../../../../services/publicationService';
-import { editionService } from '../../../../services/editionService';
 import { branchService } from '../../../../services/branchService';
 import { getBranchOperationalKey } from '../../../../models/branchModel';
 import { useCompany } from '../../../../hooks/useCompany';
@@ -90,6 +87,7 @@ export function ElectronicClientBillForm() {
     taxPercentage: DEFAULT_ELECTRONIC_TAX_RATE,
     roundOffEnabled: true,
     lifecycleStatus: 'Draft',
+    rowVersion: '',
   }));
 
   const [entries, setEntries] = useState([]);
@@ -117,19 +115,19 @@ export function ElectronicClientBillForm() {
       setLoading(true);
       try {
         const [clis, sups, chns, progs] = await Promise.all([
-          accountService.getAll({ companyId, accountCategory: 'Client', status: 'Active' }),
-          accountService.getSupplierAccounts({ companyId, mediaType: 'Electronic Media' }),
-          publicationService.getAll({ companyId, mediaType: 'Electronic Media' }),
-          editionService.getAll({ companyId }),
+          billingMasterService.getClients({ companyId, status: 'Active' }),
+          billingMasterService.getPublishers({ companyId, mediaType: 'Electronic Media' }),
+          billingMasterService.getPublications({ companyId, mediaType: 'Electronic Media' }),
+          billingMasterService.getEditions({ companyId }),
         ]);
         if (!active) return;
-        setClients(clis);
-        setSuppliers(sups);
-        setChannels(chns);
-        setProgrammes(progs);
+        setClients(Array.isArray(clis) ? clis : []);
+        setSuppliers(Array.isArray(sups) ? sups : []);
+        setChannels(Array.isArray(chns) ? chns : []);
+        setProgrammes(Array.isArray(progs) ? progs : []);
 
         if (isEdit) {
-          const existing = await electronicClientBillService.getById(id, companyId);
+          const existing = await electronicClientBillGatewayService.getById(id, companyId);
           if (!active) return;
           if (!existing) {
             addToast({ type: 'error', title: 'Bill Not Found', message: 'Electronic Client Bill not found.' });
@@ -167,6 +165,7 @@ export function ElectronicClientBillForm() {
             taxPercentage: existing.taxPercentage ?? DEFAULT_ELECTRONIC_TAX_RATE,
             roundOffEnabled: existing.roundOffEnabled !== false,
             lifecycleStatus: 'Draft',
+            rowVersion: existing.rowVersion || '',
           });
           setEntries(existing.entries || []);
           setIsDirty(false);
@@ -181,7 +180,7 @@ export function ElectronicClientBillForm() {
                 : activeList[0]
                   ? getBranchOperationalKey(activeList[0])
                   : '';
-          const suggestedNo = await electronicClientBillService.previewNextNumber({
+          const suggestedNo = await electronicClientBillGatewayService.previewNextNumber({
             companyId,
             branchId: initBranch,
             financialYearId,
@@ -216,10 +215,11 @@ export function ElectronicClientBillForm() {
             taxPercentage: DEFAULT_ELECTRONIC_TAX_RATE,
             roundOffEnabled: true,
             lifecycleStatus: 'Draft',
+            rowVersion: '',
           };
 
           if (preClientId) {
-            const prof = await clientBillService.getClientProfile(preClientId, companyId);
+            const prof = await electronicClientBillGatewayService.getClientProfile(preClientId, companyId);
             if (prof && active) {
               nextForm = {
                 ...nextForm,
@@ -236,7 +236,7 @@ export function ElectronicClientBillForm() {
               };
             }
             if (preEntryIds.length > 0) {
-              const eligible = await electronicClientBillService.getEligibleEntries({
+              const eligible = await electronicClientBillGatewayService.getEligibleEntries({
                 companyId,
                 branchId: initBranch,
                 financialYearId,
@@ -260,13 +260,13 @@ export function ElectronicClientBillForm() {
     };
   }, [companyId, financialYearId, id, isEdit, activeBranch, selectedFY, searchParams, user?.username, navigate, addToast]);
 
-  // Recalculate Previous Due whenever Client / Bill Date / Branch changes
+  // Recalculate Previous Due whenever Client / Bill Date changes
   useEffect(() => {
     let active = true;
     if (!companyId || !form.clientId) {
       return undefined;
     }
-    clientBillService
+    electronicClientBillGatewayService
       .getClientPreviousDue({
         clientId: form.clientId,
         companyId,
@@ -274,8 +274,9 @@ export function ElectronicClientBillForm() {
         asOnDate: form.billDate || getInitialDateForFY(selectedFY),
       })
       .then((info) => {
-        if (active) setPreviousDueInfo(info);
-      });
+        if (active && info) setPreviousDueInfo(info);
+      })
+      .catch(() => {});
     return () => {
       active = false;
     };
@@ -342,7 +343,7 @@ export function ElectronicClientBillForm() {
   };
 
   const handleBranchChange = async (branchId) => {
-    const suggested = await electronicClientBillService.previewNextNumber({
+    const suggested = await electronicClientBillGatewayService.previewNextNumber({
       companyId,
       branchId,
       financialYearId,
@@ -354,7 +355,7 @@ export function ElectronicClientBillForm() {
   };
 
   const handleClientChange = async (clientId) => {
-    const prof = clientId ? await clientBillService.getClientProfile(clientId, companyId) : null;
+    const prof = clientId ? await electronicClientBillGatewayService.getClientProfile(clientId, companyId) : null;
     setForm((prev) => ({
       ...prev,
       clientId,
@@ -384,7 +385,12 @@ export function ElectronicClientBillForm() {
   const handleSaveDraft = async () => {
     setBusy(true);
     try {
-      const saved = await electronicClientBillService.saveDraft(buildPayload(), id || null);
+      const saved = await electronicClientBillGatewayService.saveDraft(buildPayload(), id || null);
+      setForm((prev) => ({
+        ...prev,
+        billNumber: saved.billNumber || prev.billNumber,
+        rowVersion: saved.rowVersion || '',
+      }));
       addToast({
         type: 'success',
         title: 'Draft Saved',
@@ -402,7 +408,7 @@ export function ElectronicClientBillForm() {
   const handleIssue = async (andNew = false) => {
     setBusy(true);
     try {
-      const issued = await electronicClientBillService.issue(buildPayload(), id || null);
+      const issued = await electronicClientBillGatewayService.issue(buildPayload(), id || null);
       addToast({
         type: 'success',
         title: 'Electronic Client Invoice Issued',
@@ -411,7 +417,7 @@ export function ElectronicClientBillForm() {
       setIsDirty(false);
       if (andNew) {
         setEntries([]);
-        const nextNo = await electronicClientBillService.previewNextNumber({
+        const nextNo = await electronicClientBillGatewayService.previewNextNumber({
           companyId,
           branchId: form.branchId,
           financialYearId,
@@ -426,6 +432,7 @@ export function ElectronicClientBillForm() {
           discountPercentage: 0,
           discountAmountInput: 0,
           adjustmentReason: '',
+          rowVersion: '',
         }));
         navigate('/billing/client-bills/electronic/create', { replace: true });
       } else {

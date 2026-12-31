@@ -8,16 +8,13 @@ import {
   SupplierBillReportFilters,
   SupplierBillStatusBadge,
 } from '../../../../components';
-import { supplierBillReportService } from '../../../../services/supplierBillReportService';
+import { supplierBillReportGatewayService } from '../../../../services/supplierBillReportGatewayService';
+import { billingMasterService } from '../../../../services/billingMasterService';
 import { supplierBillDocumentService } from '../../../../services/supplierBillDocumentService';
-import { triggerCsvDownload } from '../../../../services/clientBillReportService';
-import { accountService } from '../../../../services/accountService';
-import { publicationService } from '../../../../services/publicationService';
 import { locationService } from '../../../../services/locationService';
 import { getBranchOperationalKey } from '../../../../models/branchModel';
 import { useCompany } from '../../../../hooks/useCompany';
 import { useToast } from '../../../../hooks/useToast';
-import { usePagination } from '../../../../hooks/usePagination';
 import { formatDateDDMMYYYY } from '../../../../utils/dateUtils';
 import { formatCurrencyINR } from '../../../../utils/formatters';
 import './ChannelBillsRegister.css';
@@ -57,7 +54,11 @@ export function ChannelBillsRegister() {
   const [suppliers, setSuppliers] = useState([]);
   const [channels, setChannels] = useState([]);
   const [clients, setClients] = useState([]);
-  const [rows, setRows] = useState([]);
+  const [pagedItems, setPagedItems] = useState([]);
+  const [allRows, setAllRows] = useState([]);
+  const [totalItems, setTotalItems] = useState(0);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSizeState] = useState(25);
   const [summary, setSummary] = useState({
     count: 0,
     grossAmount: 0,
@@ -70,21 +71,32 @@ export function ChannelBillsRegister() {
   const [loading, setLoading] = useState(true);
   const [runTick, setRunTick] = useState(0);
 
+  const setPageSize = (sz) => {
+    setPageSizeState(sz);
+    setCurrentPage(1);
+  };
+
   useEffect(() => {
     let active = true;
     if (!companyId) return undefined;
     Promise.all([
       locationService.getStates(),
-      accountService.getSupplierAccounts({ companyId, mediaType: 'Electronic Media', includeInactive: true }),
-      publicationService.getAll({ companyId, mediaType: 'Electronic Media' }),
-      accountService.getAll({ companyId, accountCategory: 'Client', status: 'all' }),
-    ]).then(([st, s, ch, c]) => {
-      if (!active) return;
-      setStates(st);
-      setSuppliers(s);
-      setChannels(ch);
-      setClients(c);
-    });
+      billingMasterService.getPublishers({
+        companyId,
+        mediaType: 'Electronic Media',
+        includeInactive: true,
+      }),
+      billingMasterService.getPublications({ companyId, mediaType: 'Electronic Media' }),
+      billingMasterService.getClients({ companyId, status: 'all' }),
+    ])
+      .then(([st, s, ch, c]) => {
+        if (!active) return;
+        setStates(Array.isArray(st) ? st : []);
+        setSuppliers(Array.isArray(s) ? s : []);
+        setChannels(Array.isArray(ch) ? ch : []);
+        setClients(Array.isArray(c) ? c : []);
+      })
+      .catch(() => {});
     return () => {
       active = false;
     };
@@ -92,13 +104,15 @@ export function ChannelBillsRegister() {
 
   const handleRun = useCallback(() => {
     setLoading(true);
+    setCurrentPage(1);
     setRunTick((t) => t + 1);
   }, []);
 
   useEffect(() => {
     if (!companyId) return undefined;
     let active = true;
-    supplierBillReportService
+    setLoading(true);
+    supplierBillReportGatewayService
       .getChannelBillsRegister({
         companyId,
         state: stateFilter,
@@ -114,11 +128,25 @@ export function ChannelBillsRegister() {
         supplierBillNumber,
         internalReferenceNumber,
         paymentStatus,
+        page: currentPage,
+        pageSize,
       })
       .then((res) => {
         if (!active) return;
-        setRows(res.rows);
-        setSummary(res.summary);
+        setPagedItems(res.rows || []);
+        setAllRows(res.allRows || res.rows || []);
+        setTotalItems(Number(res.totalCount ?? 0));
+        setSummary(
+          res.summary || {
+            count: 0,
+            grossAmount: 0,
+            totalDiscounts: 0,
+            totalTax: 0,
+            netPayable: 0,
+            paidAmount: 0,
+            outstandingPayable: 0,
+          }
+        );
         setLoading(false);
       })
       .catch((err) => {
@@ -144,51 +172,41 @@ export function ChannelBillsRegister() {
     supplierBillNumber,
     internalReferenceNumber,
     paymentStatus,
+    currentPage,
+    pageSize,
     runTick,
     addToast,
   ]);
 
-  const { currentPage, pageSize, totalItems, pagedItems, setCurrentPage, setPageSize } =
-    usePagination(rows, 25);
-
-  const handleExportCsv = () => {
-    const headers = [
-      'Sr No',
-      'Bill Date',
-      'Supplier Bill Number',
-      'Reference Number',
-      'Media Company',
-      'Client',
-      'Branch',
-      'Gross Amount',
-      'Discount',
-      'Misc Charges',
-      'Tax Amount',
-      'Legacy Cess',
-      'Net Amount',
-      'Paid Amount',
-      'Outstanding Amount',
-      'Status',
-    ];
-    const csvRows = rows.map((r, idx) => [
-      idx + 1,
-      r.billDate,
-      r.supplierBillNumber,
-      r.internalReferenceNumber,
-      r.supplierName,
-      r.clientName,
-      r.branchId,
-      r.actualGrossAmount,
-      r.discountAmount,
-      r.miscellaneousCharges,
-      r.taxAmount,
-      r.legacyCessAmount,
-      r.netPayable,
-      r.paidAmount,
-      r.outstandingPayable,
-      r.lifecycleStatus === 'Recorded' ? r.paymentStatus : r.lifecycleStatus,
-    ]);
-    triggerCsvDownload(`Channel_Bills_Register_${companyId}_${financialYearId}.csv`, headers, csvRows);
+  const handleExportCsv = async () => {
+    try {
+      const count = await supplierBillReportGatewayService.exportChannelBillsRegisterCsv(
+        {
+          companyId,
+          state: stateFilter,
+          branchId: branchFilter,
+          financialYearId,
+          fy: selectedFY,
+          datePreset,
+          customStart,
+          customEnd,
+          supplierId,
+          channelId,
+          clientId,
+          supplierBillNumber,
+          internalReferenceNumber,
+          paymentStatus,
+        },
+        allRows
+      );
+      addToast({
+        type: 'success',
+        title: 'CSV Exported',
+        message: count >= 0 ? `${count} record(s) downloaded.` : 'Channel bills register CSV downloaded.',
+      });
+    } catch (err) {
+      addToast({ type: 'error', title: 'Export Failed', message: err.message });
+    }
   };
 
   return (
@@ -198,7 +216,7 @@ export function ChannelBillsRegister() {
         subtitle="Audit register for broadcast Media Company bills mapped by Supplier State (legacy Publisher mapped to Media Company), Branch, and Bill Date."
         docPage="Doc p.14–15"
         loading={loading}
-        hasRows={rows.length > 0}
+        hasRows={totalItems > 0}
         onRun={handleRun}
         onReset={() => {
           setStateFilter('');
@@ -212,12 +230,13 @@ export function ChannelBillsRegister() {
           setSupplierBillNumber('');
           setInternalReferenceNumber('');
           setPaymentStatus('all');
+          setCurrentPage(1);
         }}
         onBack={() => navigate('/billing/publisher-bills')}
         onPrintReport={() => window.print()}
         onDownloadPdf={() =>
           supplierBillDocumentService.downloadSupplierRegisterPdf(
-            rows.filter((r) => r.lifecycleStatus === 'Recorded'),
+            allRows.filter((r) => r.lifecycleStatus === 'Recorded'),
             'Electronic_Channel_Bills_Register',
             selectedCompany
           )
@@ -226,7 +245,13 @@ export function ChannelBillsRegister() {
       >
         <label className="screen-cbr__field">
           <span>State (Media Co. State)</span>
-          <select value={stateFilter} onChange={(e) => setStateFilter(e.target.value)}>
+          <select
+            value={stateFilter}
+            onChange={(e) => {
+              setStateFilter(e.target.value);
+              setCurrentPage(1);
+            }}
+          >
             <option value="">All States</option>
             {states.map((st) => (
               <option key={st.id} value={st.name}>
@@ -238,7 +263,13 @@ export function ChannelBillsRegister() {
 
         <label className="screen-cbr__field">
           <span>Branch</span>
-          <select value={branchFilter} onChange={(e) => setBranchOverride(e.target.value)}>
+          <select
+            value={branchFilter}
+            onChange={(e) => {
+              setBranchOverride(e.target.value);
+              setCurrentPage(1);
+            }}
+          >
             <option value="ALL">All Branches</option>
             {companyBranches.map((b) => (
               <option key={b.id} value={getBranchOperationalKey(b)}>
@@ -253,14 +284,23 @@ export function ChannelBillsRegister() {
             label="Media Company (Legacy: Publisher)"
             options={suppliers.map((s) => ({ value: s.id, label: s.name, meta: s.code }))}
             value={supplierId}
-            onChange={setSupplierId}
+            onChange={(val) => {
+              setSupplierId(val);
+              setCurrentPage(1);
+            }}
             placeholder="All Media Companies..."
           />
         </div>
 
         <label className="screen-cbr__field">
           <span>Date Range (Bill Date)</span>
-          <select value={datePreset} onChange={(e) => setDatePreset(e.target.value)}>
+          <select
+            value={datePreset}
+            onChange={(e) => {
+              setDatePreset(e.target.value);
+              setCurrentPage(1);
+            }}
+          >
             {DATE_PRESETS.map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
@@ -273,18 +313,38 @@ export function ChannelBillsRegister() {
           <>
             <label className="screen-cbr__field">
               <span>From Date</span>
-              <input type="date" value={customStart} onChange={(e) => setCustomStart(e.target.value)} />
+              <input
+                type="date"
+                value={customStart}
+                onChange={(e) => {
+                  setCustomStart(e.target.value);
+                  setCurrentPage(1);
+                }}
+              />
             </label>
             <label className="screen-cbr__field">
               <span>To Date</span>
-              <input type="date" value={customEnd} onChange={(e) => setCustomEnd(e.target.value)} />
+              <input
+                type="date"
+                value={customEnd}
+                onChange={(e) => {
+                  setCustomEnd(e.target.value);
+                  setCurrentPage(1);
+                }}
+              />
             </label>
           </>
         ) : null}
 
         <label className="screen-cbr__field">
           <span>Channel</span>
-          <select value={channelId} onChange={(e) => setChannelId(e.target.value)}>
+          <select
+            value={channelId}
+            onChange={(e) => {
+              setChannelId(e.target.value);
+              setCurrentPage(1);
+            }}
+          >
             <option value="">All Channels</option>
             {channels.map((ch) => (
               <option key={ch.id} value={ch.id}>
@@ -299,7 +359,10 @@ export function ChannelBillsRegister() {
             label="Client"
             options={clients.map((c) => ({ value: c.id, label: c.name, meta: c.code }))}
             value={clientId}
-            onChange={setClientId}
+            onChange={(val) => {
+              setClientId(val);
+              setCurrentPage(1);
+            }}
             placeholder="All Clients..."
           />
         </div>
@@ -310,7 +373,10 @@ export function ChannelBillsRegister() {
             type="text"
             placeholder="Vendor bill..."
             value={supplierBillNumber}
-            onChange={(e) => setSupplierBillNumber(e.target.value)}
+            onChange={(e) => {
+              setSupplierBillNumber(e.target.value);
+              setCurrentPage(1);
+            }}
           />
         </label>
 
@@ -318,15 +384,24 @@ export function ChannelBillsRegister() {
           <span>Reference Number</span>
           <input
             type="text"
-            placeholder="CB-26-27-..."
+            placeholder="CHB-26-27-..."
             value={internalReferenceNumber}
-            onChange={(e) => setInternalReferenceNumber(e.target.value)}
+            onChange={(e) => {
+              setInternalReferenceNumber(e.target.value);
+              setCurrentPage(1);
+            }}
           />
         </label>
 
         <label className="screen-cbr__field">
           <span>Payment Status</span>
-          <select value={paymentStatus} onChange={(e) => setPaymentStatus(e.target.value)}>
+          <select
+            value={paymentStatus}
+            onChange={(e) => {
+              setPaymentStatus(e.target.value);
+              setCurrentPage(1);
+            }}
+          >
             <option value="all">All Payments</option>
             <option value="Unpaid">Unpaid</option>
             <option value="Partially Paid">Partially Paid</option>

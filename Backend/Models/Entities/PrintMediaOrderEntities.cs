@@ -102,6 +102,7 @@ public sealed class OrderForm
 
     public DateTime? CancelledAtUtc { get; set; }
     public string? CancellationReason { get; set; }
+    public string? AttachmentIdsJson { get; set; }
 
     public string CreatedBy { get; set; } = "admin";
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
@@ -165,4 +166,17 @@ public sealed class OrderReleaseLink
     public string ReleaseOrderId { get; set; } = string.Empty;
     public string? SourceOrderEntryId { get; set; }
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+}
+
+public sealed class OrderAttachment
+{
+    public string Id { get; set; } = string.Empty;
+    public string? CompanyId { get; set; }
+    public string FileName { get; set; } = string.Empty;
+    public string StoredFileName { get; set; } = string.Empty;
+    public string ContentType { get; set; } = string.Empty;
+    public string Extension { get; set; } = string.Empty;
+    public long SizeBytes { get; set; }
+    public string UploadedBy { get; set; } = "admin";
+    public DateTime UploadedAtUtc { get; set; } = DateTime.UtcNow;
 }

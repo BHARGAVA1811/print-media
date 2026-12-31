@@ -9,14 +9,11 @@ import {
   Pagination,
   SearchableDropdown,
 } from '../../../../components';
-import { clientBillReportService, triggerCsvDownload } from '../../../../services/clientBillReportService';
-import { accountService } from '../../../../services/accountService';
-import { publicationService } from '../../../../services/publicationService';
-import { editionService } from '../../../../services/editionService';
+import { clientBillReportGatewayService } from '../../../../services/clientBillReportGatewayService';
+import { billingMasterService } from '../../../../services/billingMasterService';
 import { getBranchOperationalKey } from '../../../../models/branchModel';
 import { useCompany } from '../../../../hooks/useCompany';
 import { useToast } from '../../../../hooks/useToast';
-import { usePagination } from '../../../../hooks/usePagination';
 import { formatDateDDMMYYYY } from '../../../../utils/dateUtils';
 import { formatCurrencyINR } from '../../../../utils/formatters';
 import './ElectronicClientBillsPending.css';
@@ -43,7 +40,11 @@ export function ElectronicClientBillsPending() {
   const [channels, setChannels] = useState([]);
   const [programmes, setProgrammes] = useState([]);
 
-  const [rows, setRows] = useState([]);
+  const [pagedItems, setPagedItems] = useState([]);
+  const [allRows, setAllRows] = useState([]);
+  const [totalItems, setTotalItems] = useState(0);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSizeState] = useState(25);
   const [summary, setSummary] = useState({
     unbilledEntries: 0,
     clientsPending: 0,
@@ -54,21 +55,28 @@ export function ElectronicClientBillsPending() {
   const [runTick, setRunTick] = useState(0);
   const [selectedIds, setSelectedIds] = useState([]);
 
+  const setPageSize = (sz) => {
+    setPageSizeState(sz);
+    setCurrentPage(1);
+  };
+
   useEffect(() => {
     let active = true;
     if (!companyId) return undefined;
     Promise.all([
-      accountService.getAll({ companyId, accountCategory: 'Client', status: 'all' }),
-      accountService.getSupplierAccounts({ companyId, mediaType: 'Electronic Media' }),
-      publicationService.getAll({ companyId, mediaType: 'Electronic Media' }),
-      editionService.getAll({ companyId }),
-    ]).then(([c, s, p, e]) => {
-      if (!active) return;
-      setClients(c);
-      setSuppliers(s);
-      setChannels(p);
-      setProgrammes(e);
-    });
+      billingMasterService.getClients({ companyId, status: 'all' }),
+      billingMasterService.getPublishers({ companyId, mediaType: 'Electronic Media' }),
+      billingMasterService.getPublications({ companyId, mediaType: 'Electronic Media' }),
+      billingMasterService.getEditions({ companyId }),
+    ])
+      .then(([c, s, p, e]) => {
+        if (!active) return;
+        setClients(Array.isArray(c) ? c : []);
+        setSuppliers(Array.isArray(s) ? s : []);
+        setChannels(Array.isArray(p) ? p : []);
+        setProgrammes(Array.isArray(e) ? e : []);
+      })
+      .catch(() => {});
     return () => {
       active = false;
     };
@@ -76,13 +84,15 @@ export function ElectronicClientBillsPending() {
 
   const handleRun = useCallback(() => {
     setLoading(true);
+    setCurrentPage(1);
     setRunTick((t) => t + 1);
   }, []);
 
   useEffect(() => {
     if (!companyId) return undefined;
     let active = true;
-    clientBillReportService
+    setLoading(true);
+    clientBillReportGatewayService
       .getPendingElectronicBillsReport({
         companyId,
         branchId: branchFilter,
@@ -93,11 +103,22 @@ export function ElectronicClientBillsPending() {
         publicationId,
         programmeId,
         roNumber,
+        page: currentPage,
+        pageSize,
       })
       .then((res) => {
         if (!active) return;
-        setRows(res.rows);
-        setSummary(res.summary);
+        setPagedItems(res.rows || []);
+        setAllRows(res.allRows || res.rows || []);
+        setTotalItems(Number(res.totalCount ?? 0));
+        setSummary(
+          res.summary || {
+            unbilledEntries: 0,
+            clientsPending: 0,
+            estimatedUnbilledValue: 0,
+            snapshotNote: '',
+          }
+        );
         setSelectedIds([]);
         setLoading(false);
       })
@@ -119,16 +140,15 @@ export function ElectronicClientBillsPending() {
     publicationId,
     programmeId,
     roNumber,
+    currentPage,
+    pageSize,
     runTick,
     addToast,
   ]);
 
-  const { currentPage, pageSize, totalItems, pagedItems, setCurrentPage, setPageSize } =
-    usePagination(rows, 25);
-
   const selectedEntries = useMemo(
-    () => rows.filter((r) => selectedIds.includes(r.releaseOrderEntryId)),
-    [rows, selectedIds]
+    () => pagedItems.filter((r) => selectedIds.includes(r.releaseOrderEntryId)),
+    [pagedItems, selectedIds]
   );
 
   const toggleRow = (entryId) => {
@@ -169,32 +189,30 @@ export function ElectronicClientBillsPending() {
     navigate(`/billing/client-bills/electronic/create?${params.toString()}`);
   };
 
-  const handleExportCsv = () => {
-    const headers = [
-      'Client',
-      'RO Number',
-      'Branch',
-      'Telecast Date',
-      'Channel',
-      'Programme',
-      'Spot',
-      'Duration (s)',
-      'Client Value',
-      'Billing Status',
-    ];
-    const csvRows = rows.map((r) => [
-      r.clientName,
-      r.roNumber,
-      r.branchId,
-      r.telecastDate,
-      r.channelName,
-      r.programmeName,
-      r.spotName,
-      r.durationSeconds,
-      r.clientValue,
-      r.billingStatus,
-    ]);
-    triggerCsvDownload(`Electronic_Client_Bills_Pending_${companyId}_${asOnDate}.csv`, headers, csvRows);
+  const handleExportCsv = async () => {
+    try {
+      const count = await clientBillReportGatewayService.exportPendingElectronicBillsCsv(
+        {
+          companyId,
+          branchId: branchFilter,
+          financialYearId,
+          clientId,
+          asOnDate,
+          supplierAccountId,
+          publicationId,
+          programmeId,
+          roNumber,
+        },
+        allRows
+      );
+      addToast({
+        type: 'success',
+        title: 'CSV Exported',
+        message: count >= 0 ? `${count} record(s) downloaded.` : 'Pending electronic bills CSV downloaded.',
+      });
+    } catch (err) {
+      addToast({ type: 'error', title: 'Export Failed', message: err.message });
+    }
   };
 
   return (
@@ -204,7 +222,7 @@ export function ElectronicClientBillsPending() {
         subtitle="Review Telecast Electronic Media RO entries awaiting Client Bill creation filtered up to As On Date."
         docPage="Doc p.10"
         loading={loading}
-        hasRows={rows.length > 0}
+        hasRows={totalItems > 0}
         onRun={handleRun}
         onReset={() => {
           setBranchOverride('ALL');
@@ -213,6 +231,7 @@ export function ElectronicClientBillsPending() {
           setPublicationId('');
           setProgrammeId('');
           setRoNumber('');
+          setCurrentPage(1);
         }}
         onBack={() => navigate('/billing/client-bills')}
         onPrintReport={() => window.print()}
@@ -232,7 +251,13 @@ export function ElectronicClientBillsPending() {
       >
         <label className="screen-ecbp__field">
           <span>Branch</span>
-          <select value={branchFilter} onChange={(e) => setBranchOverride(e.target.value)}>
+          <select
+            value={branchFilter}
+            onChange={(e) => {
+              setBranchOverride(e.target.value);
+              setCurrentPage(1);
+            }}
+          >
             <option value="ALL">All Branches</option>
             {companyBranches.map((b) => (
               <option key={b.id} value={getBranchOperationalKey(b)}>
@@ -247,7 +272,10 @@ export function ElectronicClientBillsPending() {
             label="Client"
             options={clients.map((c) => ({ value: c.id, label: c.name, meta: c.code }))}
             value={clientId}
-            onChange={setClientId}
+            onChange={(val) => {
+              setClientId(val);
+              setCurrentPage(1);
+            }}
             placeholder="All Clients..."
           />
         </div>
@@ -256,12 +284,25 @@ export function ElectronicClientBillsPending() {
           <span>
             As On Date <em>*</em>
           </span>
-          <input type="date" value={asOnDate} onChange={(e) => setAsOnDate(e.target.value)} />
+          <input
+            type="date"
+            value={asOnDate}
+            onChange={(e) => {
+              setAsOnDate(e.target.value);
+              setCurrentPage(1);
+            }}
+          />
         </label>
 
         <label className="screen-ecbp__field">
           <span>Media Company</span>
-          <select value={supplierAccountId} onChange={(e) => setSupplierAccountId(e.target.value)}>
+          <select
+            value={supplierAccountId}
+            onChange={(e) => {
+              setSupplierAccountId(e.target.value);
+              setCurrentPage(1);
+            }}
+          >
             <option value="">All Media Companies</option>
             {suppliers.map((s) => (
               <option key={s.id} value={s.id}>
@@ -273,7 +314,13 @@ export function ElectronicClientBillsPending() {
 
         <label className="screen-ecbp__field">
           <span>Channel</span>
-          <select value={publicationId} onChange={(e) => setPublicationId(e.target.value)}>
+          <select
+            value={publicationId}
+            onChange={(e) => {
+              setPublicationId(e.target.value);
+              setCurrentPage(1);
+            }}
+          >
             <option value="">All Channels</option>
             {channels.map((p) => (
               <option key={p.id} value={p.id}>
@@ -285,7 +332,13 @@ export function ElectronicClientBillsPending() {
 
         <label className="screen-ecbp__field">
           <span>Programme</span>
-          <select value={programmeId} onChange={(e) => setProgrammeId(e.target.value)}>
+          <select
+            value={programmeId}
+            onChange={(e) => {
+              setProgrammeId(e.target.value);
+              setCurrentPage(1);
+            }}
+          >
             <option value="">All Programmes</option>
             {programmes.map((ed) => (
               <option key={ed.id} value={ed.id}>
@@ -301,7 +354,10 @@ export function ElectronicClientBillsPending() {
             type="text"
             placeholder="Search RO No..."
             value={roNumber}
-            onChange={(e) => setRoNumber(e.target.value)}
+            onChange={(e) => {
+              setRoNumber(e.target.value);
+              setCurrentPage(1);
+            }}
           />
         </label>
       </ClientBillReportFilters>

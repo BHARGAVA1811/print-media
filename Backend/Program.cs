@@ -58,6 +58,11 @@ builder.Services.AddScoped<IPrintReleaseOrderService, PrintReleaseOrderService>(
 builder.Services.AddScoped<IElectronicReleaseOrderService, ElectronicReleaseOrderService>();
 builder.Services.AddScoped<IRoDiaryService, RoDiaryService>();
 builder.Services.AddScoped<IRoReportService, RoReportService>();
+builder.Services.AddScoped<IClientBillService, ClientBillService>();
+builder.Services.AddScoped<IClientBillReportService, ClientBillReportService>();
+builder.Services.AddScoped<ISupplierBillService, SupplierBillService>();
+builder.Services.AddScoped<ISupplierBillReportService, SupplierBillReportService>();
+builder.Services.AddScoped<IRecoveryService, RecoveryService>();
 
 // --- Controllers & Consistent ProblemDetails Validation Responses ---
 builder.Services.AddControllers()
@@ -244,6 +249,9 @@ using (var scope = app.Services.CreateScope())
         await DashboardSchemaAndSeeder.EnsureSchemaAsync(db, logger);
         await OrderSchemaAndSeeder.EnsureSchemaAsync(db, logger);
         await ReleaseOrderSchemaAndSeeder.EnsureSchemaAsync(db, logger);
+        await ClientBillSchemaAndSeeder.EnsureSchemaAsync(db, logger);
+        await SupplierBillSchemaAndSeeder.EnsureSchemaAsync(db, logger);
+        await RecoverySchemaAndSeeder.EnsureSchemaAsync(db, logger);
         if (app.Environment.IsDevelopment())
         {
             await DashboardSchemaAndSeeder.SeedSampleDataIfEmptyAsync(db, logger);

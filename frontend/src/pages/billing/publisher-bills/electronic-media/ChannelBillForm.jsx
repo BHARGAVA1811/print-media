@@ -16,14 +16,11 @@ import {
   SupplierBillingDetails,
   SupplierROSelectionModal,
 } from '../../../../components';
-import { channelBillService } from '../../../../services/channelBillService';
-import { supplierBillService } from '../../../../services/supplierBillService';
+import { channelBillGatewayService } from '../../../../services/channelBillGatewayService';
+import { billingMasterService } from '../../../../services/billingMasterService';
 import { supplierBillAttachmentService } from '../../../../services/supplierBillAttachmentService';
 import { supplierBillNumberService } from '../../../../services/supplierBillNumberService';
 import { releaseOrderService } from '../../../../services/releaseOrderService';
-import { accountService } from '../../../../services/accountService';
-import { publicationService } from '../../../../services/publicationService';
-import { editionService } from '../../../../services/editionService';
 import { branchService } from '../../../../services/branchService';
 import { getBranchOperationalKey } from '../../../../models/branchModel';
 import { useCompany } from '../../../../hooks/useCompany';
@@ -103,6 +100,7 @@ export function ChannelBillForm() {
     supplierStatedTaxAmount: '',
     reconciliationReason: '',
     lifecycleStatus: 'Draft',
+    rowVersion: '',
   }));
 
   const [entries, setEntries] = useState([]);
@@ -132,21 +130,23 @@ export function ChannelBillForm() {
       setLoading(true);
       try {
         const [sups, clis, chns, progs, ros] = await Promise.all([
-          accountService.getSupplierAccounts({ companyId, mediaType: 'Electronic Media' }),
-          accountService.getAll({ companyId, accountCategory: 'Client', status: 'Active' }),
-          publicationService.getAll({ companyId, mediaType: 'Electronic Media' }),
-          editionService.getAll({ companyId, mediaType: 'Electronic Media' }),
-          releaseOrderService.getReleaseOrders({ companyId, financialYearId, mediaType: 'Electronic' }),
+          billingMasterService.getPublishers({ companyId, mediaType: 'Electronic Media' }),
+          billingMasterService.getClients({ companyId, status: 'Active' }),
+          billingMasterService.getPublications({ companyId, mediaType: 'Electronic Media' }),
+          billingMasterService.getEditions({ companyId, mediaType: 'Electronic Media' }),
+          releaseOrderService
+            .getReleaseOrders({ companyId, financialYearId, mediaType: 'Electronic' })
+            .catch(() => []),
         ]);
         if (!active) return;
-        setSuppliers(sups);
-        setClients(clis);
-        setChannels(chns);
-        setProgrammes(progs);
-        setAllROs(ros);
+        setSuppliers(Array.isArray(sups) ? sups : []);
+        setClients(Array.isArray(clis) ? clis : []);
+        setChannels(Array.isArray(chns) ? chns : []);
+        setProgrammes(Array.isArray(progs) ? progs : []);
+        setAllROs(Array.isArray(ros) ? ros : []);
 
         if (isEdit) {
-          const existing = await channelBillService.getById(id, companyId);
+          const existing = await channelBillGatewayService.getById(id, companyId);
           if (!active) return;
           if (!existing) {
             addToast({ type: 'error', title: 'Not Found', message: 'Channel Bill not found.' });
@@ -159,10 +159,12 @@ export function ChannelBillForm() {
             return;
           }
           const atts = existing.attachmentIds?.length
-            ? await supplierBillAttachmentService.getAttachmentsByIds(existing.attachmentIds)
+            ? await supplierBillAttachmentService
+                .getAttachmentsByIds(existing.attachmentIds)
+                .catch(() => [])
             : [];
           if (!active) return;
-          setAttachments(atts);
+          setAttachments(Array.isArray(atts) ? atts : []);
           setForm({
             branchId: existing.branchId,
             supplierId: existing.supplierId,
@@ -193,13 +195,14 @@ export function ChannelBillForm() {
             taxType: existing.taxType || 'GST',
             taxPercentage: existing.taxPercentage ?? DEFAULT_CHANNEL_SUPPLIER_TAX_RATE,
             legacyCessEnabled: Boolean(existing.legacyCessEnabled),
-            legacyCessRate: 0,
+            legacyCessRate: existing.legacyCessRate || 0,
             legacyCessAmountInput: existing.legacyCessAmount || '',
             roundOffEnabled: existing.roundOffEnabled !== false,
             supplierInvoiceStatedTotal: existing.supplierInvoiceStatedTotal ?? '',
-            supplierStatedTaxAmount: '',
+            supplierStatedTaxAmount: existing.supplierStatedTaxAmount ?? '',
             reconciliationReason: existing.reconciliationReason || '',
             lifecycleStatus: 'Draft',
+            rowVersion: existing.rowVersion || '',
           });
           setEntries(existing.entries || []);
         } else {
@@ -213,7 +216,7 @@ export function ChannelBillForm() {
                 : activeList[0]
                   ? getBranchOperationalKey(activeList[0])
                   : '';
-          const nextRef = await channelBillService.previewNextRef({
+          const nextRef = await channelBillGatewayService.previewNextRef({
             companyId,
             financialYearId,
             isDraft: false,
@@ -258,10 +261,11 @@ export function ChannelBillForm() {
             supplierStatedTaxAmount: '',
             reconciliationReason: '',
             lifecycleStatus: 'Draft',
+            rowVersion: '',
           };
 
           if (preSupplierId) {
-            const prof = await supplierBillService.getSupplierProfile(preSupplierId, companyId);
+            const prof = await channelBillGatewayService.getSupplierProfile(preSupplierId, companyId);
             if (prof && active) {
               nextForm = {
                 ...nextForm,
@@ -274,7 +278,7 @@ export function ChannelBillForm() {
               };
             }
             if (preEntryIds.length > 0) {
-              const eligible = await channelBillService.getEligibleEntries({
+              const eligible = await channelBillGatewayService.getEligibleEntries({
                 companyId,
                 branchId: initBranch,
                 financialYearId,
@@ -390,7 +394,9 @@ export function ChannelBillForm() {
   };
 
   const handleSupplierChange = async (supplierId) => {
-    const prof = supplierId ? await supplierBillService.getSupplierProfile(supplierId, companyId) : null;
+    const prof = supplierId
+      ? await channelBillGatewayService.getSupplierProfile(supplierId, companyId)
+      : null;
     setForm((prev) => ({
       ...prev,
       supplierId,
@@ -433,7 +439,12 @@ export function ChannelBillForm() {
   const handleSaveDraft = async () => {
     setBusy(true);
     try {
-      const saved = await channelBillService.saveDraft(buildPayload(), id || null);
+      const saved = await channelBillGatewayService.saveDraft(buildPayload(), id || null);
+      setForm((prev) => ({
+        ...prev,
+        internalReferenceNumber: saved.internalReferenceNumber || prev.internalReferenceNumber,
+        rowVersion: saved.rowVersion || '',
+      }));
       addToast({ type: 'success', title: 'Draft Saved', message: `${saved.internalReferenceNumber} saved.` });
       setIsDirty(false);
       navigate(`/billing/publisher-bills/channel/${saved.id}/edit`, { replace: true });
@@ -447,7 +458,7 @@ export function ChannelBillForm() {
   const handleRecord = async (andNew = false) => {
     setBusy(true);
     try {
-      const recorded = await channelBillService.record(buildPayload(), id || null);
+      const recorded = await channelBillGatewayService.record(buildPayload(), id || null);
       addToast({
         type: 'success',
         title: 'Channel Bill Recorded',
@@ -457,7 +468,7 @@ export function ChannelBillForm() {
       if (andNew) {
         setEntries([]);
         setAttachments([]);
-        const nextRef = await channelBillService.previewNextRef({
+        const nextRef = await channelBillGatewayService.previewNextRef({
           companyId,
           financialYearId,
           isDraft: false,
@@ -468,7 +479,9 @@ export function ChannelBillForm() {
           supplierReferenceNumber: '',
           internalReferenceNumber: nextRef,
           supplierInvoiceStatedTotal: '',
+          supplierStatedTaxAmount: '',
           reconciliationReason: '',
+          rowVersion: '',
         }));
         navigate('/billing/publisher-bills/channel/create', { replace: true });
       } else {
@@ -586,7 +599,7 @@ export function ChannelBillForm() {
               setIsDirty(true);
             }}
             onRemove={(attId) => {
-              supplierBillAttachmentService.removeAttachment(attId);
+              supplierBillAttachmentService.removeAttachment(attId).catch(() => {});
               setAttachments((prev) => prev.filter((a) => a.id !== attId));
               setIsDirty(true);
             }}

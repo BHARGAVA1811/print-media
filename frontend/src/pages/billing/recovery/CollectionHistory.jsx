@@ -21,8 +21,7 @@ import {
   RecoverySummaryCards,
   SearchableDropdown,
 } from '../../../components';
-import { collectionHistoryService } from '../../../services/collectionHistoryService';
-import { recoveryService } from '../../../services/recoveryService';
+import { recoveryGatewayService } from '../../../services/recoveryGatewayService';
 import { getBranchOperationalKey } from '../../../models/branchModel';
 import { useCompany } from '../../../hooks/useCompany';
 import { useToast } from '../../../hooks/useToast';
@@ -69,7 +68,7 @@ export function CollectionHistory() {
     if (!companyId) return undefined;
     let active = true;
     Promise.all([
-      collectionHistoryService.getCollectionHistory({
+      recoveryGatewayService.getCollectionHistory({
         companyId,
         branchId,
         clientId,
@@ -80,7 +79,7 @@ export function CollectionHistory() {
         paymentMethod,
         status,
       }),
-      recoveryService.getReferenceLookups(companyId),
+      recoveryGatewayService.getReferenceLookups(companyId),
     ])
       .then(([res, ref]) => {
         if (!active) return;
@@ -209,13 +208,27 @@ export function CollectionHistory() {
             variant="outline"
             size="sm"
             icon={FileSpreadsheet}
-            onClick={() => {
-              collectionHistoryService.exportCollectionHistory(rows);
-              addToast({
-                type: 'success',
-                title: 'CSV Exported',
-                message: `Exported ${rows.length} collection record(s).`,
-              });
+            onClick={async () => {
+              try {
+                await recoveryGatewayService.exportCollectionHistory(rows, {
+                  companyId,
+                  branchId,
+                  clientId,
+                  dateFrom,
+                  dateTo,
+                  receiptNumber,
+                  invoiceNumber,
+                  paymentMethod,
+                  status,
+                });
+                addToast({
+                  type: 'success',
+                  title: 'CSV Exported',
+                  message: `Exported ${rows.length} collection record(s).`,
+                });
+              } catch (err) {
+                addToast({ type: 'error', title: 'Export Failed', message: err.message });
+              }
             }}
           >
             Export CSV

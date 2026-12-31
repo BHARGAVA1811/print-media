@@ -25,6 +25,7 @@ export const orderAdapter = {
       taxAmount: Number(dto.taxAmount ?? dto.gstAmount ?? 0),
       netAmount: Number(dto.netAmount ?? 0),
       status: dto.status || 'Draft',
+      attachmentIds: Array.isArray(dto.attachmentIds) ? dto.attachmentIds : [],
       insertions: Array.isArray(dto.insertions)
         ? dto.insertions.map((item) => ({
             ...item,
@@ -114,6 +115,7 @@ export const orderAdapter = {
       taxAmount: Number(model.taxAmount ?? 0),
       netAmount: Number(model.netAmount ?? 0),
       status: model.status || 'Draft',
+      ...(Array.isArray(model.attachmentIds) ? { attachmentIds: model.attachmentIds } : {}),
       ...(entries ? { entries } : {}),
       insertions: Array.isArray(model.insertions)
         ? model.insertions.map((item) => ({

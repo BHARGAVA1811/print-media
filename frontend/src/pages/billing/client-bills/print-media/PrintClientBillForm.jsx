@@ -13,12 +13,9 @@ import {
   EligibleROSelectionModal,
   SelectedROEntriesTable,
 } from '../../../../components';
-import { printClientBillService } from '../../../../services/printClientBillService';
-import { clientBillService } from '../../../../services/clientBillService';
+import { printClientBillGatewayService } from '../../../../services/printClientBillGatewayService';
+import { billingMasterService } from '../../../../services/billingMasterService';
 import { clientBillNumberService } from '../../../../services/clientBillNumberService';
-import { accountService } from '../../../../services/accountService';
-import { publicationService } from '../../../../services/publicationService';
-import { editionService } from '../../../../services/editionService';
 import { branchService } from '../../../../services/branchService';
 import { getBranchOperationalKey } from '../../../../models/branchModel';
 import { useCompany } from '../../../../hooks/useCompany';
@@ -112,19 +109,19 @@ export function PrintClientBillForm() {
       setLoading(true);
       try {
         const [clis, sups, pubs, eds] = await Promise.all([
-          accountService.getAll({ companyId, accountCategory: 'Client', status: 'Active' }),
-          accountService.getSupplierAccounts({ companyId, mediaType: 'Print Media' }),
-          publicationService.getAll({ companyId, mediaType: 'Print Media' }),
-          editionService.getAll({ companyId }),
+          billingMasterService.getClients({ companyId, status: 'Active' }),
+          billingMasterService.getPublishers({ companyId, mediaType: 'Print Media' }),
+          billingMasterService.getPublications({ companyId, mediaType: 'Print Media' }),
+          billingMasterService.getEditions({ companyId }),
         ]);
         if (!active) return;
-        setClients(clis);
-        setSuppliers(sups);
-        setPublications(pubs);
-        setEditions(eds);
+        setClients(Array.isArray(clis) ? clis : []);
+        setSuppliers(Array.isArray(sups) ? sups : []);
+        setPublications(Array.isArray(pubs) ? pubs : []);
+        setEditions(Array.isArray(eds) ? eds : []);
 
         if (isEdit) {
-          const existing = await printClientBillService.getById(id, companyId);
+          const existing = await printClientBillGatewayService.getById(id, companyId);
           if (!active) return;
           if (!existing) {
             addToast({ type: 'error', title: 'Bill Not Found', message: 'Print Client Bill not found.' });
@@ -176,7 +173,7 @@ export function PrintClientBillForm() {
                 : activeList[0]
                   ? getBranchOperationalKey(activeList[0])
                   : '';
-          const suggestedNo = await printClientBillService.previewNextNumber({
+          const suggestedNo = await printClientBillGatewayService.previewNextNumber({
             companyId,
             branchId: initBranch,
             financialYearId,
@@ -214,7 +211,7 @@ export function PrintClientBillForm() {
           };
 
           if (preClientId) {
-            const prof = await clientBillService.getClientProfile(preClientId, companyId);
+            const prof = await printClientBillGatewayService.getClientProfile(preClientId, companyId);
             if (prof && active) {
               nextForm = {
                 ...nextForm,
@@ -231,7 +228,7 @@ export function PrintClientBillForm() {
               };
             }
             if (preEntryIds.length > 0) {
-              const eligible = await printClientBillService.getEligibleEntries({
+              const eligible = await printClientBillGatewayService.getEligibleEntries({
                 companyId,
                 branchId: initBranch,
                 financialYearId,
@@ -312,7 +309,7 @@ export function PrintClientBillForm() {
   };
 
   const handleBranchChange = async (branchId) => {
-    const suggested = await printClientBillService.previewNextNumber({
+    const suggested = await printClientBillGatewayService.previewNextNumber({
       companyId,
       branchId,
       financialYearId,
@@ -324,7 +321,7 @@ export function PrintClientBillForm() {
   };
 
   const handleClientChange = async (clientId) => {
-    const prof = clientId ? await clientBillService.getClientProfile(clientId, companyId) : null;
+    const prof = clientId ? await printClientBillGatewayService.getClientProfile(clientId, companyId) : null;
     setForm((prev) => ({
       ...prev,
       clientId,
@@ -353,7 +350,7 @@ export function PrintClientBillForm() {
   const handleSaveDraft = async () => {
     setBusy(true);
     try {
-      const saved = await printClientBillService.saveDraft(buildPayload(), id || null);
+      const saved = await printClientBillGatewayService.saveDraft(buildPayload(), id || null);
       addToast({
         type: 'success',
         title: 'Draft Saved',
@@ -371,7 +368,7 @@ export function PrintClientBillForm() {
   const handleIssue = async (andNew = false) => {
     setBusy(true);
     try {
-      const issued = await printClientBillService.issue(buildPayload(), id || null);
+      const issued = await printClientBillGatewayService.issue(buildPayload(), id || null);
       addToast({
         type: 'success',
         title: 'Client Invoice Issued',
@@ -380,7 +377,7 @@ export function PrintClientBillForm() {
       setIsDirty(false);
       if (andNew) {
         setEntries([]);
-        const nextNo = await printClientBillService.previewNextNumber({
+        const nextNo = await printClientBillGatewayService.previewNextNumber({
           companyId,
           branchId: form.branchId,
           financialYearId,

@@ -10,13 +10,12 @@ import {
   Pagination,
   SearchableDropdown,
 } from '../../../../components';
-import { clientBillReportService, triggerCsvDownload } from '../../../../services/clientBillReportService';
+import { clientBillReportGatewayService } from '../../../../services/clientBillReportGatewayService';
+import { billingMasterService } from '../../../../services/billingMasterService';
 import { invoiceDocumentService } from '../../../../services/invoiceDocumentService';
-import { accountService } from '../../../../services/accountService';
 import { getBranchOperationalKey } from '../../../../models/branchModel';
 import { useCompany } from '../../../../hooks/useCompany';
 import { useToast } from '../../../../hooks/useToast';
-import { usePagination } from '../../../../hooks/usePagination';
 import { formatDateDDMMYYYY } from '../../../../utils/dateUtils';
 import { formatCurrencyINR } from '../../../../utils/formatters';
 import './PrintBillsForClient.css';
@@ -50,7 +49,11 @@ export function PrintBillsForClient() {
   const [paymentStatus, setPaymentStatus] = useState('all');
 
   const [clients, setClients] = useState([]);
-  const [rows, setRows] = useState([]);
+  const [pagedItems, setPagedItems] = useState([]);
+  const [allRows, setAllRows] = useState([]);
+  const [totalItems, setTotalItems] = useState(0);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSizeState] = useState(25);
   const [summary, setSummary] = useState({ count: 0, totalBilled: 0, totalOutstanding: 0 });
   const [loading, setLoading] = useState(true);
   const [hasRun, setHasRun] = useState(false);
@@ -58,12 +61,20 @@ export function PrintBillsForClient() {
   const [selectedIds, setSelectedIds] = useState([]);
   const [previewList, setPreviewList] = useState([]);
 
+  const setPageSize = (sz) => {
+    setPageSizeState(sz);
+    setCurrentPage(1);
+  };
+
   useEffect(() => {
     let active = true;
     if (!companyId) return undefined;
-    accountService.getAll({ companyId, accountCategory: 'Client', status: 'all' }).then((c) => {
-      if (active) setClients(c);
-    });
+    billingMasterService
+      .getClients({ companyId, status: 'all' })
+      .then((c) => {
+        if (active) setClients(Array.isArray(c) ? c : []);
+      })
+      .catch(() => {});
     return () => {
       active = false;
     };
@@ -71,13 +82,15 @@ export function PrintBillsForClient() {
 
   const handleRun = useCallback(() => {
     setLoading(true);
+    setCurrentPage(1);
     setRunTick((t) => t + 1);
   }, []);
 
   useEffect(() => {
     if (!companyId) return undefined;
     let active = true;
-    clientBillReportService
+    setLoading(true);
+    clientBillReportGatewayService
       .getBillsForClientReport({
         companyId,
         branchId: branchFilter,
@@ -91,11 +104,15 @@ export function PrintBillsForClient() {
         billNumber,
         lifecycleStatus,
         paymentStatus,
+        page: currentPage,
+        pageSize,
       })
       .then((res) => {
         if (!active) return;
-        setRows(res.rows);
-        setSummary(res.summary);
+        setPagedItems(res.rows || []);
+        setAllRows(res.allRows || res.rows || []);
+        setTotalItems(Number(res.totalCount ?? 0));
+        setSummary(res.summary || { count: 0, totalBilled: 0, totalOutstanding: 0 });
         setSelectedIds([]);
         setHasRun(true);
         setLoading(false);
@@ -121,16 +138,15 @@ export function PrintBillsForClient() {
     billNumber,
     lifecycleStatus,
     paymentStatus,
+    currentPage,
+    pageSize,
     runTick,
     addToast,
   ]);
 
-  const { currentPage, pageSize, totalItems, pagedItems, setCurrentPage, setPageSize } =
-    usePagination(rows, 25);
-
   const selectedBills = useMemo(
-    () => rows.filter((r) => selectedIds.includes(r.id)),
-    [rows, selectedIds]
+    () => pagedItems.filter((r) => selectedIds.includes(r.id)),
+    [pagedItems, selectedIds]
   );
 
   const toggleRow = (id) => {
@@ -170,32 +186,33 @@ export function PrintBillsForClient() {
     });
   };
 
-  const handleExportCsv = () => {
-    const headers = [
-      'Bill Number',
-      'Bill Date',
-      'Client',
-      'Branch',
-      'Media Type',
-      'Due Date',
-      'Total Amount',
-      'Outstanding Amount',
-      'Bill Status',
-      'Payment Status',
-    ];
-    const csvRows = rows.map((r) => [
-      r.billNumber,
-      r.billDate,
-      r.clientName,
-      r.branchId,
-      r.mediaType,
-      r.dueDate,
-      r.grandTotal,
-      r.outstandingAmount,
-      r.lifecycleStatus,
-      r.paymentStatus,
-    ]);
-    triggerCsvDownload(`Print_Bills_For_Client_${companyId}_${financialYearId}.csv`, headers, csvRows);
+  const handleExportCsv = async () => {
+    try {
+      const count = await clientBillReportGatewayService.exportBillsForClientCsv(
+        {
+          companyId,
+          branchId: branchFilter,
+          financialYearId,
+          fy: selectedFY,
+          datePreset,
+          customStart,
+          customEnd,
+          clientId,
+          mediaType,
+          billNumber,
+          lifecycleStatus,
+          paymentStatus,
+        },
+        allRows
+      );
+      addToast({
+        type: 'success',
+        title: 'CSV Exported',
+        message: count >= 0 ? `${count} record(s) downloaded.` : 'Client bills report CSV downloaded.',
+      });
+    } catch (err) {
+      addToast({ type: 'error', title: 'Export Failed', message: err.message });
+    }
   };
 
   return (
@@ -205,7 +222,7 @@ export function PrintBillsForClient() {
         subtitle="Filter issued Print & Electronic Client Bills by branch and date range for individual or multi-page batch printing."
         docPage="Doc p.9–10"
         loading={loading}
-        hasRows={rows.length > 0}
+        hasRows={totalItems > 0}
         onRun={handleRun}
         onReset={() => {
           setBranchOverride('ALL');
@@ -217,6 +234,7 @@ export function PrintBillsForClient() {
           setBillNumber('');
           setLifecycleStatus('Issued');
           setPaymentStatus('all');
+          setCurrentPage(1);
         }}
         onBack={() => navigate('/billing/client-bills')}
         onExportCsv={handleExportCsv}
@@ -249,7 +267,13 @@ export function PrintBillsForClient() {
           <span>
             Branch <em>*</em>
           </span>
-          <select value={branchFilter} onChange={(e) => setBranchOverride(e.target.value)}>
+          <select
+            value={branchFilter}
+            onChange={(e) => {
+              setBranchOverride(e.target.value);
+              setCurrentPage(1);
+            }}
+          >
             <option value="ALL">All Branches</option>
             {companyBranches.map((b) => (
               <option key={b.id} value={getBranchOperationalKey(b)}>
@@ -263,7 +287,13 @@ export function PrintBillsForClient() {
           <span>
             Date Range (Bill Date) <em>*</em>
           </span>
-          <select value={datePreset} onChange={(e) => setDatePreset(e.target.value)}>
+          <select
+            value={datePreset}
+            onChange={(e) => {
+              setDatePreset(e.target.value);
+              setCurrentPage(1);
+            }}
+          >
             {DATE_PRESETS.map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
@@ -276,11 +306,25 @@ export function PrintBillsForClient() {
           <>
             <label className="screen-pbfc__field">
               <span>From Date</span>
-              <input type="date" value={customStart} onChange={(e) => setCustomStart(e.target.value)} />
+              <input
+                type="date"
+                value={customStart}
+                onChange={(e) => {
+                  setCustomStart(e.target.value);
+                  setCurrentPage(1);
+                }}
+              />
             </label>
             <label className="screen-pbfc__field">
               <span>To Date</span>
-              <input type="date" value={customEnd} onChange={(e) => setCustomEnd(e.target.value)} />
+              <input
+                type="date"
+                value={customEnd}
+                onChange={(e) => {
+                  setCustomEnd(e.target.value);
+                  setCurrentPage(1);
+                }}
+              />
             </label>
           </>
         ) : null}
@@ -290,14 +334,23 @@ export function PrintBillsForClient() {
             label="Client"
             options={clients.map((c) => ({ value: c.id, label: c.name, meta: c.code }))}
             value={clientId}
-            onChange={setClientId}
+            onChange={(val) => {
+              setClientId(val);
+              setCurrentPage(1);
+            }}
             placeholder="All Clients..."
           />
         </div>
 
         <label className="screen-pbfc__field">
           <span>Media Type</span>
-          <select value={mediaType} onChange={(e) => setMediaType(e.target.value)}>
+          <select
+            value={mediaType}
+            onChange={(e) => {
+              setMediaType(e.target.value);
+              setCurrentPage(1);
+            }}
+          >
             <option value="All">All Media</option>
             <option value="Print">Print Media</option>
             <option value="Electronic">Electronic Media</option>
@@ -310,13 +363,22 @@ export function PrintBillsForClient() {
             type="text"
             placeholder="e.g. GST/BHM..."
             value={billNumber}
-            onChange={(e) => setBillNumber(e.target.value)}
+            onChange={(e) => {
+              setBillNumber(e.target.value);
+              setCurrentPage(1);
+            }}
           />
         </label>
 
         <label className="screen-pbfc__field">
           <span>Bill Status</span>
-          <select value={lifecycleStatus} onChange={(e) => setLifecycleStatus(e.target.value)}>
+          <select
+            value={lifecycleStatus}
+            onChange={(e) => {
+              setLifecycleStatus(e.target.value);
+              setCurrentPage(1);
+            }}
+          >
             <option value="Issued">Issued Only</option>
             <option value="all">All Statuses</option>
             <option value="Draft">Draft</option>
@@ -326,7 +388,13 @@ export function PrintBillsForClient() {
 
         <label className="screen-pbfc__field">
           <span>Payment Status</span>
-          <select value={paymentStatus} onChange={(e) => setPaymentStatus(e.target.value)}>
+          <select
+            value={paymentStatus}
+            onChange={(e) => {
+              setPaymentStatus(e.target.value);
+              setCurrentPage(1);
+            }}
+          >
             <option value="all">All Payments</option>
             <option value="Unpaid">Unpaid</option>
             <option value="Partially Paid">Partially Paid</option>

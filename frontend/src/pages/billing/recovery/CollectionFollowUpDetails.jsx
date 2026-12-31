@@ -19,8 +19,7 @@ import {
   PaymentReminderModal,
   RecoveryStatusBadge,
 } from '../../../components';
-import { collectionFollowUpService } from '../../../services/collectionFollowUpService';
-import { recoveryService } from '../../../services/recoveryService';
+import { recoveryGatewayService } from '../../../services/recoveryGatewayService';
 import { useCompany } from '../../../hooks/useCompany';
 import { useToast } from '../../../hooks/useToast';
 import { formatDateDDMMYYYY } from '../../../utils/dateUtils';
@@ -54,8 +53,8 @@ export function CollectionFollowUpDetails() {
     if (!companyId || !id) return undefined;
     let active = true;
     Promise.all([
-      collectionFollowUpService.getCollectionFollowUpById(id, companyId),
-      recoveryService.getReferenceLookups(companyId),
+      recoveryGatewayService.getCollectionFollowUpById(id, companyId),
+      recoveryGatewayService.getReferenceLookups(companyId),
     ])
       .then(([res, ref]) => {
         if (!active) return;
@@ -172,7 +171,7 @@ export function CollectionFollowUpDetails() {
                 onClick={() =>
                   runAction(
                     () =>
-                      collectionFollowUpService.addFollowUpActivity(followUp.id, {
+                      recoveryGatewayService.addFollowUpActivity(followUp.id, {
                         activityType: 'Client Contacted',
                         notes: 'Client contacted by recovery coordinator.',
                       }),
@@ -189,7 +188,7 @@ export function CollectionFollowUpDetails() {
                 loading={busy}
                 onClick={() =>
                   runAction(
-                    () => collectionFollowUpService.completeCollectionFollowUp(followUp.id),
+                    () => recoveryGatewayService.completeCollectionFollowUp(followUp.id),
                     'Follow-up Completed'
                   )
                 }
@@ -426,7 +425,7 @@ export function CollectionFollowUpDetails() {
               onClick={async () => {
                 await runAction(
                   () =>
-                    collectionFollowUpService.rescheduleCollectionFollowUp(followUp.id, {
+                    recoveryGatewayService.rescheduleCollectionFollowUp(followUp.id, {
                       nextFollowUpDate: rescheduleState.date,
                       nextFollowUpTime: rescheduleState.time,
                       notes: rescheduleState.notes,
@@ -467,7 +466,7 @@ export function CollectionFollowUpDetails() {
               onClick={async () => {
                 await runAction(
                   () =>
-                    collectionFollowUpService.addFollowUpActivity(followUp.id, {
+                    recoveryGatewayService.addFollowUpActivity(followUp.id, {
                       activityType: 'Note Added',
                       notes: noteState.notes,
                     }),
@@ -507,7 +506,7 @@ export function CollectionFollowUpDetails() {
               onClick={async () => {
                 await runAction(
                   () =>
-                    collectionFollowUpService.cancelCollectionFollowUp(
+                    recoveryGatewayService.cancelCollectionFollowUp(
                       followUp.id,
                       cancelState.reason
                     ),

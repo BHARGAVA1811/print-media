@@ -19,9 +19,7 @@ import {
   RecoveryFilters,
   RecoverySummaryCards,
 } from '../../../components';
-import { clientOutstandingService } from '../../../services/clientOutstandingService';
-import { outstandingStatementService } from '../../../services/outstandingStatementService';
-import { recoveryService } from '../../../services/recoveryService';
+import { recoveryGatewayService } from '../../../services/recoveryGatewayService';
 import { getBranchOperationalKey } from '../../../models/branchModel';
 import { useCompany } from '../../../hooks/useCompany';
 import { useToast } from '../../../hooks/useToast';
@@ -65,7 +63,7 @@ export function ClientOutstandingList() {
     if (!companyId) return undefined;
     let active = true;
     Promise.all([
-      clientOutstandingService.getClientOutstandingList({
+      recoveryGatewayService.getClientOutstandingList({
         companyId,
         branchId,
         financialYearId,
@@ -76,7 +74,7 @@ export function ClientOutstandingList() {
         paymentStatus,
         search,
       }),
-      recoveryService.getReferenceLookups(companyId),
+      recoveryGatewayService.getReferenceLookups(companyId),
     ])
       .then(([list, ref]) => {
         if (!active) return;
@@ -187,17 +185,28 @@ export function ClientOutstandingList() {
             variant="outline"
             size="sm"
             icon={FileSpreadsheet}
-            onClick={() => {
-              outstandingStatementService.exportOutstandingStatement({
-                reportMode: 'client',
-                asOnDate,
-                clientRows: sortedRows,
-              });
-              addToast({
-                type: 'success',
-                title: 'CSV Exported',
-                message: `Exported ${sortedRows.length} client outstanding record(s).`,
-              });
+            onClick={async () => {
+              try {
+                await recoveryGatewayService.exportOutstandingStatement({
+                  companyId,
+                  branchId,
+                  financialYearId,
+                  asOnDate,
+                  stateId,
+                  minOutstanding,
+                  ageingRange,
+                  paymentStatus,
+                  reportMode: 'client',
+                  clientRows: sortedRows,
+                });
+                addToast({
+                  type: 'success',
+                  title: 'CSV Exported',
+                  message: `Exported ${sortedRows.length} client outstanding record(s).`,
+                });
+              } catch (err) {
+                addToast({ type: 'error', title: 'Export Failed', message: err.message });
+              }
             }}
           >
             Export CSV

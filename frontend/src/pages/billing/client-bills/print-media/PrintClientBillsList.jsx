@@ -26,18 +26,14 @@ import {
   Pagination,
   SearchableDropdown,
 } from '../../../../components';
-import { printClientBillService } from '../../../../services/printClientBillService';
-import { accountService } from '../../../../services/accountService';
-import { clientBillService } from '../../../../services/clientBillService';
-import { triggerCsvDownload } from '../../../../services/clientBillReportService';
+import { printClientBillGatewayService } from '../../../../services/printClientBillGatewayService';
+import { billingMasterService } from '../../../../services/billingMasterService';
 import { invoiceDocumentService } from '../../../../services/invoiceDocumentService';
 import { getBranchOperationalKey } from '../../../../models/branchModel';
 import { useCompany } from '../../../../hooks/useCompany';
 import { useToast } from '../../../../hooks/useToast';
-import { usePagination } from '../../../../hooks/usePagination';
 import { formatDateDDMMYYYY } from '../../../../utils/dateUtils';
 import { formatCurrencyINR } from '../../../../utils/formatters';
-import { roundCurrency } from '../../../../utils/clientBillCalculationUtils';
 import './PrintClientBillsList.css';
 
 export function PrintClientBillsList() {
@@ -66,7 +62,18 @@ export function PrintClientBillsList() {
   const [sortDir, setSortDir] = useState('desc');
 
   const [clients, setClients] = useState([]);
-  const [bills, setBills] = useState([]);
+  const [pagedItems, setPagedItems] = useState([]);
+  const [allFiltered, setAllFiltered] = useState([]);
+  const [totalItems, setTotalItems] = useState(0);
+  const [summary, setSummary] = useState({
+    totalBilled: 0,
+    totalCollected: 0,
+    totalOutstanding: 0,
+    totalOverdue: 0,
+    issuedCount: 0,
+  });
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSizeState] = useState(10);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
   const [reloadTick, setReloadTick] = useState(0);
@@ -77,6 +84,11 @@ export function PrintClientBillsList() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [busy, setBusy] = useState(false);
 
+  const setPageSize = (sz) => {
+    setPageSizeState(sz);
+    setCurrentPage(1);
+  };
+
   const loadBills = useCallback(() => {
     setLoading(true);
     setReloadTick((t) => t + 1);
@@ -85,11 +97,27 @@ export function PrintClientBillsList() {
   useEffect(() => {
     if (!companyId) return undefined;
     let active = true;
-    Promise.all([
-      printClientBillService.list({
+    billingMasterService
+      .getClients({ companyId, status: 'all' })
+      .then((clis) => {
+        if (active) setClients(Array.isArray(clis) ? clis : []);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [companyId]);
+
+  useEffect(() => {
+    if (!companyId) return undefined;
+    let active = true;
+    setLoading(true);
+    printClientBillGatewayService
+      .listPaged({
         companyId,
         branchId: branchFilter,
         financialYearId,
+        search: searchQuery,
         clientId: clientFilter,
         lifecycleStatus: lifecycleFilter,
         paymentStatus: paymentFilter,
@@ -99,13 +127,25 @@ export function PrintClientBillsList() {
         dueEndDate,
         roNumber: roFilter,
         billDoneBy: billDoneByFilter,
-      }),
-      accountService.getAll({ companyId, accountCategory: 'Client', status: 'all' }),
-    ])
-      .then(([list, clis]) => {
+        sortBy,
+        sortDir,
+        page: currentPage,
+        pageSize,
+      })
+      .then((res) => {
         if (!active) return;
-        setBills(list);
-        setClients(clis);
+        setPagedItems(res.items || []);
+        setAllFiltered(res.allFiltered || res.items || []);
+        setTotalItems(Number(res.totalCount ?? 0));
+        setSummary(
+          res.summary || {
+            totalBilled: 0,
+            totalCollected: 0,
+            totalOutstanding: 0,
+            totalOverdue: 0,
+            issuedCount: 0,
+          }
+        );
         setErrorMsg('');
         setLoading(false);
       })
@@ -121,6 +161,7 @@ export function PrintClientBillsList() {
     companyId,
     branchFilter,
     financialYearId,
+    searchQuery,
     clientFilter,
     lifecycleFilter,
     paymentFilter,
@@ -130,6 +171,10 @@ export function PrintClientBillsList() {
     dueEndDate,
     roFilter,
     billDoneByFilter,
+    sortBy,
+    sortDir,
+    currentPage,
+    pageSize,
     reloadTick,
   ]);
 
@@ -139,48 +184,7 @@ export function PrintClientBillsList() {
     return () => window.removeEventListener('click', closeMenu);
   }, []);
 
-  const filteredAndSorted = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    const list = bills.filter((b) => {
-      if (!q) return true;
-      return (
-        String(b.billNumber || '').toLowerCase().includes(q) ||
-        String(b.clientName || '').toLowerCase().includes(q) ||
-        String(b.roNumbersLabel || '').toLowerCase().includes(q)
-      );
-    });
-
-    const mult = sortDir === 'asc' ? 1 : -1;
-    return [...list].sort((a, b) => {
-      if (sortBy === 'grandTotal' || sortBy === 'outstandingAmount') {
-        return (Number(a[sortBy] || 0) - Number(b[sortBy] || 0)) * mult;
-      }
-      return String(a[sortBy] || '').localeCompare(String(b[sortBy] || '')) * mult;
-    });
-  }, [bills, searchQuery, sortBy, sortDir]);
-
-  // Financial KPIs strictly derived from active Issued invoices (excludes Draft & Cancelled)
-  const summary = useMemo(() => {
-    const issued = filteredAndSorted.filter((b) => b.lifecycleStatus === 'Issued');
-    return {
-      totalBilled: roundCurrency(issued.reduce((s, b) => s + Number(b.grandTotal || 0), 0)),
-      totalCollected: roundCurrency(issued.reduce((s, b) => s + Number(b.receivedAmount || 0), 0)),
-      totalOutstanding: roundCurrency(issued.reduce((s, b) => s + Number(b.outstandingAmount || 0), 0)),
-      totalOverdue: roundCurrency(
-        issued.filter((b) => b.isOverdue).reduce((s, b) => s + Number(b.outstandingAmount || 0), 0)
-      ),
-      issuedCount: issued.length,
-    };
-  }, [filteredAndSorted]);
-
-  const {
-    currentPage,
-    pageSize,
-    totalItems,
-    pagedItems,
-    setCurrentPage,
-    setPageSize,
-  } = usePagination(filteredAndSorted, 10);
+  const filteredAndSorted = allFiltered;
 
   const toggleSort = (col) => {
     if (sortBy === col) {
@@ -189,13 +193,14 @@ export function PrintClientBillsList() {
       setSortBy(col);
       setSortDir('asc');
     }
+    setCurrentPage(1);
   };
 
   const handleCancelConfirm = async (reason) => {
     if (!cancelTarget) return;
     setBusy(true);
     try {
-      await clientBillService.cancelClientBill(cancelTarget.id, reason);
+      await printClientBillGatewayService.cancel(cancelTarget.id, reason);
       addToast({
         type: 'info',
         title: 'Client Bill Cancelled',
@@ -214,7 +219,7 @@ export function PrintClientBillsList() {
     if (!deleteTarget) return;
     setBusy(true);
     try {
-      await printClientBillService.deleteDraft(deleteTarget.id);
+      await printClientBillGatewayService.deleteDraft(deleteTarget.id);
       addToast({
         type: 'success',
         title: 'Draft Deleted',
@@ -229,39 +234,34 @@ export function PrintClientBillsList() {
     }
   };
 
-  const handleExportCsv = () => {
-    const headers = [
-      'Bill Number',
-      'Bill Date',
-      'Client',
-      'Branch',
-      'RO Entries',
-      'Due Date',
-      'Taxable Value',
-      'Tax Amount',
-      'Total Amount',
-      'Received Amount',
-      'Outstanding Amount',
-      'Bill Status',
-      'Payment Status',
-    ];
-    const rows = filteredAndSorted.map((b) => [
-      b.billNumber,
-      b.billDate,
-      b.clientName,
-      b.branchId,
-      b.entryCount,
-      b.dueDate,
-      b.taxableValue,
-      b.taxAmount,
-      b.grandTotal,
-      b.receivedAmount,
-      b.outstandingAmount,
-      b.lifecycleStatus,
-      b.isOverdue ? `${b.paymentStatus} (Overdue)` : b.paymentStatus,
-    ]);
-    triggerCsvDownload(`Print_Client_Bills_${companyId}_${financialYearId}.csv`, headers, rows);
-    addToast({ type: 'success', title: 'CSV Exported', message: `${rows.length} record(s) downloaded.` });
+  const handleExportCsv = async () => {
+    try {
+      const count = await printClientBillGatewayService.exportCsv(
+        {
+          companyId,
+          branchId: branchFilter,
+          financialYearId,
+          search: searchQuery,
+          clientId: clientFilter,
+          lifecycleStatus: lifecycleFilter,
+          paymentStatus: paymentFilter,
+          billStartDate,
+          billEndDate,
+          dueStartDate,
+          dueEndDate,
+          roNumber: roFilter,
+          billDoneBy: billDoneByFilter,
+        },
+        filteredAndSorted
+      );
+      addToast({
+        type: 'success',
+        title: 'CSV Exported',
+        message: count >= 0 ? `${count} record(s) downloaded.` : 'Client bills CSV downloaded.',
+      });
+    } catch (err) {
+      addToast({ type: 'error', title: 'Export Failed', message: err.message });
+    }
   };
 
   return (
@@ -329,13 +329,22 @@ export function PrintClientBillsList() {
               type="text"
               placeholder="Search Bill Number, Client, or RO Number..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setCurrentPage(1);
+              }}
             />
           </div>
 
           <label className="screen-print-cb-list__fctrl">
             <span>Branch</span>
-            <select value={branchFilter} onChange={(e) => setBranchOverride(e.target.value)}>
+            <select
+              value={branchFilter}
+              onChange={(e) => {
+                setBranchOverride(e.target.value);
+                setCurrentPage(1);
+              }}
+            >
               <option value="ALL">All Branches</option>
               {companyBranches.map((b) => (
                 <option key={b.id} value={getBranchOperationalKey(b)}>
@@ -347,7 +356,13 @@ export function PrintClientBillsList() {
 
           <label className="screen-print-cb-list__fctrl">
             <span>Bill Status</span>
-            <select value={lifecycleFilter} onChange={(e) => setLifecycleFilter(e.target.value)}>
+            <select
+              value={lifecycleFilter}
+              onChange={(e) => {
+                setLifecycleFilter(e.target.value);
+                setCurrentPage(1);
+              }}
+            >
               <option value="all">All Statuses</option>
               <option value="Issued">Issued</option>
               <option value="Draft">Draft</option>
@@ -357,7 +372,13 @@ export function PrintClientBillsList() {
 
           <label className="screen-print-cb-list__fctrl">
             <span>Payment Status</span>
-            <select value={paymentFilter} onChange={(e) => setPaymentFilter(e.target.value)}>
+            <select
+              value={paymentFilter}
+              onChange={(e) => {
+                setPaymentFilter(e.target.value);
+                setCurrentPage(1);
+              }}
+            >
               <option value="all">All Payments</option>
               <option value="Unpaid">Unpaid</option>
               <option value="Partially Paid">Partially Paid</option>

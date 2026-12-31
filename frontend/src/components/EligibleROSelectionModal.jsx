@@ -4,7 +4,7 @@ import Modal from './Modal';
 import Button from './Button';
 import EmptyState from './EmptyState';
 import ROStatusBadge from './ROStatusBadge';
-import { clientBillService } from '../services/clientBillService';
+import { printClientBillGatewayService } from '../services/printClientBillGatewayService';
 import { formatDateDDMMYYYY } from '../utils/dateUtils';
 import { formatCurrencyINR } from '../utils/formatters';
 import { formatTime12Hour } from '../utils/orderCalculationUtils';
@@ -48,8 +48,8 @@ export function EligibleROSelectionModal({
   useEffect(() => {
     if (!isOpen || !companyId || !clientId || !branchId) return undefined;
     let active = true;
-    clientBillService
-      .getEligibleROEntries({
+    printClientBillGatewayService
+      .getEligibleEntries({
         companyId,
         branchId,
         financialYearId,

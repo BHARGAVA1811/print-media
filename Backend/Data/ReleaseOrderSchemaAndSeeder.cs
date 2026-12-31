@@ -40,6 +40,7 @@ public static class ReleaseOrderSchemaAndSeeder
         ("release_orders", "CancellationReason", "ALTER TABLE `release_orders` ADD COLUMN `CancellationReason` varchar(500) NULL;"),
         ("release_orders", "EditReason", "ALTER TABLE `release_orders` ADD COLUMN `EditReason` varchar(500) NULL;"),
         ("release_orders", "RowVersion", "ALTER TABLE `release_orders` ADD COLUMN `RowVersion` varchar(64) NULL;"),
+        ("release_orders", "AttachmentIdsJson", "ALTER TABLE `release_orders` ADD COLUMN `AttachmentIdsJson` json NULL;"),
 
         ("release_order_entries", "SourceOrderEntryId", "ALTER TABLE `release_order_entries` ADD COLUMN `SourceOrderEntryId` varchar(64) NULL;"),
         ("release_order_entries", "PublishDate", "ALTER TABLE `release_order_entries` ADD COLUMN `PublishDate` date NULL;"),

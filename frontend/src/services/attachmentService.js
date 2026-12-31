@@ -1,4 +1,6 @@
-import { mockDelay } from './apiClient';
+import apiClient, { mockDelay } from './apiClient';
+import { API_ENDPOINTS, buildQueryParams } from '../api/apiEndpoints';
+import { dataProvider } from '../providers/dataProvider';
 import { mockDataService } from './mockDataService';
 import { masterService } from './masterService';
 
@@ -101,56 +103,92 @@ export function formatFileSize(bytes = 0) {
 }
 
 export const attachmentService = {
-  async saveAttachment(file, maxSizeBytes = MAX_DESIGN_FILE_BYTES) {
+  async saveAttachment(file, maxSizeBytes = MAX_DESIGN_FILE_BYTES, orderMeta = {}) {
     const err = validateDesignFile(file, maxSizeBytes);
     if (err) throw new Error(err);
 
-    const ext = String(file.name || '').split('.').pop()?.toLowerCase() || '';
-    const id = masterService.generateId('ATT');
-    await putBlobInIndexedDb(id, file);
+    return dataProvider.dispatch({
+      mockHandler: async () => {
+        const ext = String(file.name || '').split('.').pop()?.toLowerCase() || '';
+        const id = masterService.generateId('ATT');
+        await putBlobInIndexedDb(id, file);
 
-    const metadata = {
-      id,
-      name: file.name,
-      size: file.size,
-      mimeType: file.type || (ext === 'pdf' ? 'application/pdf' : `image/${ext}`),
-      extension: ext,
-      storageMode: 'indexeddb',
-      createdAt: new Date().toISOString(),
-    };
+        const metadata = {
+          id,
+          name: file.name,
+          size: file.size,
+          mimeType: file.type || (ext === 'pdf' ? 'application/pdf' : `image/${ext}`),
+          extension: ext,
+          storageMode: 'indexeddb',
+          createdAt: new Date().toISOString(),
+        };
 
-    const db = mockDataService.getDatabase();
-    mockDataService.saveCollection('orderAttachments', [
-      ...(db.orderAttachments || []),
-      metadata,
-    ]);
+        const db = mockDataService.getDatabase();
+        mockDataService.saveCollection('orderAttachments', [
+          ...(db.orderAttachments || []),
+          metadata,
+        ]);
 
-    return mockDelay(metadata, 80);
+        return mockDelay(metadata, 80);
+      },
+      httpHandler: async () => {
+        const formData = attachmentService.buildMultipartPayload(file, orderMeta);
+        return apiClient.post(API_ENDPOINTS.orders.uploadAttachment, formData);
+      },
+    });
   },
 
   async getAttachmentsByIds(ids = []) {
-    const db = mockDataService.getDatabase();
-    const list = db.orderAttachments || [];
-    const matched = ids
-      .map((id) => list.find((a) => a.id === id))
-      .filter(Boolean);
-    return mockDelay(matched, 30);
+    const cleanIds = Array.isArray(ids) ? ids.filter(Boolean) : [];
+    if (cleanIds.length === 0) return [];
+
+    return dataProvider.dispatch({
+      mockHandler: () => {
+        const db = mockDataService.getDatabase();
+        const list = db.orderAttachments || [];
+        const matched = cleanIds
+          .map((id) => list.find((a) => a.id === id))
+          .filter(Boolean);
+        return mockDelay(matched, 30);
+      },
+      httpHandler: () =>
+        apiClient.get(API_ENDPOINTS.orders.uploadAttachment, {
+          params: buildQueryParams({ ids: cleanIds.join(',') }),
+        }),
+    });
   },
 
   async getPreviewUrl(attachmentId) {
-    const blob = await getBlobFromIndexedDb(attachmentId);
-    if (!blob || typeof URL === 'undefined') return null;
-    return URL.createObjectURL(blob);
+    return dataProvider.dispatch({
+      mockHandler: async () => {
+        const blob = await getBlobFromIndexedDb(attachmentId);
+        if (!blob || typeof URL === 'undefined') return null;
+        return URL.createObjectURL(blob);
+      },
+      httpHandler: async () => {
+        const blob = await apiClient.downloadBlob(API_ENDPOINTS.orders.downloadAttachment(attachmentId));
+        if (!blob || typeof URL === 'undefined') return null;
+        return URL.createObjectURL(blob);
+      },
+    });
   },
 
   async removeAttachment(attachmentId) {
-    await deleteBlobFromIndexedDb(attachmentId);
-    const db = mockDataService.getDatabase();
-    mockDataService.saveCollection(
-      'orderAttachments',
-      (db.orderAttachments || []).filter((a) => a.id !== attachmentId)
-    );
-    return mockDelay({ removed: true }, 40);
+    return dataProvider.dispatch({
+      mockHandler: async () => {
+        await deleteBlobFromIndexedDb(attachmentId);
+        const db = mockDataService.getDatabase();
+        mockDataService.saveCollection(
+          'orderAttachments',
+          (db.orderAttachments || []).filter((a) => a.id !== attachmentId)
+        );
+        return mockDelay({ removed: true }, 40);
+      },
+      httpHandler: async () => {
+        await apiClient.delete(API_ENDPOINTS.orders.downloadAttachment(attachmentId));
+        return { removed: true };
+      },
+    });
   },
 
   /**

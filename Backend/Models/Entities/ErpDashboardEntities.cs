@@ -232,6 +232,7 @@ public sealed class ReleaseOrder
     public string? CancellationReason { get; set; }
     public string? EditReason { get; set; }
     public string? RowVersion { get; set; }
+    public string? AttachmentIdsJson { get; set; }
 
     public ICollection<ReleaseOrderEntry> Entries { get; set; } = new List<ReleaseOrderEntry>();
 }
@@ -320,10 +321,102 @@ public sealed class ClientBill
     public DateOnly DueDate { get; set; }
     public decimal TotalAmount { get; set; }
     public string LifecycleStatus { get; set; } = "Issued"; // Draft | Issued | Cancelled
-    public string Status { get; set; } = "Billed"; // Billed | Cancelled
+    public string Status { get; set; } = "Billed"; // Draft | Billed | Cancelled
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 
+    // Extended billing snapshot & financial breakdown (nullable/defaulted for Dashboard compatibility)
+    public string? BillToClient { get; set; }
+    public string? BillingAddressSnapshot { get; set; }
+    public string? City { get; set; }
+    public string? BillingState { get; set; }
+    public string? StateCode { get; set; }
+    public string? PlaceOfSupply { get; set; }
+    public string? ClientGstinSnapshot { get; set; }
+    public string? ClientMobileSnapshot { get; set; }
+    public string? ClientEmailSnapshot { get; set; }
+
+    public decimal AdvertisementBaseValue { get; set; }
+    public decimal ExtraCharges { get; set; }
+    public decimal BillValue { get; set; }
+    public decimal DesignCharges { get; set; }
+    public decimal OtherCharges { get; set; }
+    public string? OtherChargesDescription { get; set; }
+    public decimal GrossAmount { get; set; }
+    public string DiscountType { get; set; } = "NONE"; // NONE | PERCENTAGE | FIXED
+    public decimal DiscountPercentage { get; set; }
+    public decimal DiscountAmount { get; set; }
+    public bool DiscountPreTax { get; set; } = true;
+    public string? AdjustmentReason { get; set; }
+    public decimal TaxableValue { get; set; }
+    public string TaxType { get; set; } = "GST"; // GST | IGST | EXEMPT
+    public decimal TaxPercentage { get; set; }
+    public decimal CgstRate { get; set; }
+    public decimal SgstRate { get; set; }
+    public decimal IgstRate { get; set; }
+    public decimal CgstAmount { get; set; }
+    public decimal SgstAmount { get; set; }
+    public decimal IgstAmount { get; set; }
+    public decimal TaxAmount { get; set; }
+    public bool RoundOffEnabled { get; set; } = true;
+    public decimal RoundOff { get; set; }
+    public decimal GrandTotal { get; set; }
+    public decimal PreviousDueSnapshot { get; set; }
+
+    public string? BillDoneBy { get; set; }
+    public string? CreatedBy { get; set; }
+    public string? IssuedBy { get; set; }
+    public DateTime? IssuedAtUtc { get; set; }
+    public DateTime? UpdatedAtUtc { get; set; }
+    public DateTime? CancelledAtUtc { get; set; }
+    public string? CancellationReason { get; set; }
+    public string? RowVersion { get; set; }
+
+    public ICollection<ClientBillEntry> Entries { get; set; } = new List<ClientBillEntry>();
     public ICollection<ReceiptAllocation> ReceiptAllocations { get; set; } = new List<ReceiptAllocation>();
+}
+
+public sealed class ClientBillEntry
+{
+    public string Id { get; set; } = string.Empty;
+    public string ClientBillId { get; set; } = string.Empty;
+    public ClientBill ClientBill { get; set; } = null!;
+
+    public string ReleaseOrderEntryId { get; set; } = string.Empty;
+    public string ReleaseOrderId { get; set; } = string.Empty;
+    public string ReleaseOrderNumber { get; set; } = string.Empty;
+    public DateOnly? RoDate { get; set; }
+    public string? SourceOrderId { get; set; }
+    public string? SourceOrderNumber { get; set; }
+    public string? SupplierAccountId { get; set; }
+    public string? SupplierName { get; set; }
+    public string MediaType { get; set; } = "Print";
+    public string? PublicationOrChannelSnapshot { get; set; }
+    public string? EditionOrProgrammeSnapshot { get; set; }
+    public string? PositionOrSpotSnapshot { get; set; }
+    public string? AdvertisementDescription { get; set; }
+    public DateOnly? ExecutionDate { get; set; }
+    public string? TimeFrom { get; set; }
+    public string? TimeTo { get; set; }
+    public bool IsNextDay { get; set; }
+    public string? Category { get; set; }
+    public string? AdvertisementDimensions { get; set; }
+    public decimal Duration { get; set; }
+    public string? RateBasis { get; set; }
+    public decimal Rate { get; set; }
+    public decimal AdvertisementBaseValue { get; set; }
+    public decimal ExtraCharges { get; set; }
+    public decimal DesignCharges { get; set; }
+    public decimal LineValue { get; set; }
+    public string ExecutionStatus { get; set; } = "Published";
+    public decimal? TaxRate { get; set; }
+    public string? TaxTreatment { get; set; }
+}
+
+public sealed class ClientBillNumberCounter
+{
+    public string CounterKey { get; set; } = string.Empty;
+    public int LastSequence { get; set; }
+    public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
 }
 
 public sealed class ReceiptAllocation
@@ -335,6 +428,10 @@ public sealed class ReceiptAllocation
 
     public DateOnly AllocationDate { get; set; }
     public decimal Amount { get; set; }
+
+    // Extended Recovery reversal tracking
+    public bool IsReversed { get; set; }
+    public DateTime? ReversedAtUtc { get; set; }
 }
 
 public sealed class SupplierBill
@@ -354,7 +451,134 @@ public sealed class SupplierBill
     public string Status { get; set; } = "Approved"; // Approved | Recorded | Cancelled
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 
+    // Extended Supplier Bill metadata & financial breakdown (nullable/defaulted for Dashboard compatibility)
+    public string? SupplierInvoiceFinancialYear { get; set; }
+    public string? SupplierType { get; set; } // Publisher | Media Company
+    public string? PublisherId { get; set; }
+    public string? MediaCompanyId { get; set; }
+    public string? ClientId { get; set; }
+    public string? SupplierBillNumber { get; set; }
+    public string? SupplierReferenceNumber { get; set; }
+    public string? InternalReferenceNumber { get; set; }
+    public DateOnly? BillReceivedDate { get; set; }
+    public string? SupplierNameSnapshot { get; set; }
+    public string? SupplierAddressSnapshot { get; set; }
+    public string? SupplierGstinSnapshot { get; set; }
+    public string? SupplierState { get; set; }
+    public string? StateCode { get; set; }
+    public string? PlaceOfSupply { get; set; }
+
+    public decimal ExpectedCost { get; set; }
+    public decimal ActualGrossAmount { get; set; }
+    public decimal CostVariance { get; set; }
+    public string TradeDiscountType { get; set; } = "NONE"; // NONE | PERCENTAGE | FIXED
+    public decimal TradeDiscountPercentage { get; set; }
+    public decimal TradeDiscountAmount { get; set; }
+    public string AdditionalDiscountType { get; set; } = "NONE"; // NONE | PERCENTAGE | FIXED
+    public decimal AdditionalDiscountPercentage { get; set; }
+    public decimal AdditionalDiscountAmount { get; set; }
+    public string AddlDiscountBase { get; set; } = "AFTER_TRADE"; // AFTER_TRADE | GROSS
+    public decimal DiscountAmount { get; set; }
+    public decimal BoxAndPostage { get; set; }
+    public decimal MiscellaneousCharges { get; set; }
+    public decimal OtherCharges { get; set; }
+    public string? BoldTickFlag { get; set; }
+
+    public decimal TaxableAmount { get; set; }
+    public string TaxType { get; set; } = "GST"; // GST | IGST | EXEMPT
+    public decimal TaxPercentage { get; set; }
+    public decimal CgstRate { get; set; }
+    public decimal SgstRate { get; set; }
+    public decimal IgstRate { get; set; }
+    public decimal CgstAmount { get; set; }
+    public decimal SgstAmount { get; set; }
+    public decimal IgstAmount { get; set; }
+    public decimal TaxAmount { get; set; }
+    public bool LegacyCessEnabled { get; set; }
+    public decimal LegacyCessRate { get; set; }
+    public decimal LegacyCessAmount { get; set; }
+    public bool RoundOffEnabled { get; set; } = true;
+    public decimal RoundOff { get; set; }
+
+    public decimal? SupplierInvoiceStatedTotal { get; set; }
+    public decimal? SupplierStatedTaxAmount { get; set; }
+    public decimal ReconciliationDifference { get; set; }
+    public string ReconciliationStatus { get; set; } = "NOT_ENTERED"; // NOT_ENTERED | MATCHED | WITHIN_TOLERANCE | MATERIAL_MISMATCH
+    public string? ReconciliationReason { get; set; }
+
+    public string? AttachmentIdsJson { get; set; }
+    public string? Remarks { get; set; }
+    public string? CreatedBy { get; set; }
+    public string? RecordedBy { get; set; }
+    public DateTime? RecordedAtUtc { get; set; }
+    public DateTime? UpdatedAtUtc { get; set; }
+    public DateTime? CancelledAtUtc { get; set; }
+    public string? CancellationReason { get; set; }
+    public string? RowVersion { get; set; }
+
+    public ICollection<SupplierBillEntry> Entries { get; set; } = new List<SupplierBillEntry>();
     public ICollection<PaymentAllocation> PaymentAllocations { get; set; } = new List<PaymentAllocation>();
+}
+
+public sealed class SupplierBillEntry
+{
+    public string Id { get; set; } = string.Empty;
+    public string SupplierBillId { get; set; } = string.Empty;
+    public SupplierBill SupplierBill { get; set; } = null!;
+
+    public string ReleaseOrderEntryId { get; set; } = string.Empty;
+    public string ReleaseOrderId { get; set; } = string.Empty;
+    public string ReleaseOrderNumber { get; set; } = string.Empty;
+    public DateOnly? RoDate { get; set; }
+    public string? SourceOrderId { get; set; }
+    public string? SourceOrderNumber { get; set; }
+    public string? ClientId { get; set; }
+    public string? ClientName { get; set; }
+    public string MediaType { get; set; } = "Print";
+    public string? PublisherId { get; set; }
+    public string? MediaCompanyId { get; set; }
+    public string? PublicationId { get; set; }
+    public string? ChannelId { get; set; }
+    public string? PublicationSnapshot { get; set; }
+    public string? EditionSnapshot { get; set; }
+    public string? ChannelSnapshot { get; set; }
+    public string? ProgrammeSnapshot { get; set; }
+    public string? PositionSnapshot { get; set; }
+    public DateOnly? ExecutionDate { get; set; }
+    public string? TimeFrom { get; set; }
+    public string? TimeTo { get; set; }
+    public bool IsNextDay { get; set; }
+    public string? AdvertisementSize { get; set; }
+    public decimal Duration { get; set; }
+    public string? RateBasis { get; set; }
+    public decimal ExpectedSupplierRate { get; set; }
+    public decimal ExpectedSupplierCost { get; set; }
+    public decimal ActualSupplierCost { get; set; }
+    public decimal CostVariance { get; set; }
+    public string? VarianceReason { get; set; }
+    public string ExecutionStatus { get; set; } = "Published";
+    public decimal? TaxRate { get; set; }
+    public string? TaxTreatment { get; set; }
+}
+
+public sealed class SupplierBillNumberCounter
+{
+    public string CounterKey { get; set; } = string.Empty;
+    public int LastSequence { get; set; }
+    public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
+}
+
+public sealed class SupplierBillAttachment
+{
+    public string Id { get; set; } = string.Empty;
+    public string? CompanyId { get; set; }
+    public string FileName { get; set; } = string.Empty;
+    public string StoredFileName { get; set; } = string.Empty;
+    public string ContentType { get; set; } = string.Empty;
+    public string Extension { get; set; } = string.Empty;
+    public long SizeBytes { get; set; }
+    public string? UploadedBy { get; set; }
+    public DateTime UploadedAtUtc { get; set; } = DateTime.UtcNow;
 }
 
 public sealed class PaymentAllocation
@@ -382,6 +606,11 @@ public sealed class CashReceipt
     public decimal Amount { get; set; }
     public string Status { get; set; } = "Posted"; // Draft | Posted | Cancelled | Reversed
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+
+    // Extended Collection History metadata (nullable for Dashboard compatibility)
+    public string? PaymentMethod { get; set; }
+    public string? TransactionReference { get; set; }
+    public DateTime? ReversedAtUtc { get; set; }
 }
 
 public sealed class CollectionFollowUp
@@ -395,8 +624,48 @@ public sealed class CollectionFollowUp
     public DateOnly FollowUpDate { get; set; }
     public string? NextFollowUpDateRaw { get; set; }
     public string Priority { get; set; } = "Medium"; // High | Medium | Low
-    public string Status { get; set; } = "Scheduled"; // Scheduled | Contacted | Payment Promised | Completed | Cancelled
+    public string Status { get; set; } = "Scheduled"; // Scheduled | Contacted | Payment Promised | Rescheduled | Completed | Cancelled
     public decimal PromisedPaymentAmount { get; set; }
+
+    // Extended Collection Follow-up fields (nullable for Dashboard compatibility)
+    public string? InvoiceIdsJson { get; set; }
+    public string? AssignedUserId { get; set; }
+    public string? AssignedUserName { get; set; }
+    public string? FollowUpTime { get; set; }
+    public string? FollowUpMethod { get; set; }
+    public string? ContactPersonSnapshot { get; set; }
+    public string? ContactNumberSnapshot { get; set; }
+    public string? DiscussionNotes { get; set; }
+    public DateOnly? PromisedPaymentDate { get; set; }
+    public DateOnly? NextFollowUpDate { get; set; }
+    public string? PreviousScheduledDatesJson { get; set; }
+    public string? Remarks { get; set; }
+    public string? CreatedBy { get; set; }
+    public DateTime? CreatedAtUtc { get; set; }
+    public string? UpdatedBy { get; set; }
+    public DateTime? UpdatedAtUtc { get; set; }
+    public string? CompletedBy { get; set; }
+    public DateTime? CompletedAtUtc { get; set; }
+    public DateTime? CancelledAtUtc { get; set; }
+    public string? CancellationReason { get; set; }
+
+    public ICollection<FollowUpActivity> Activities { get; set; } = new List<FollowUpActivity>();
+}
+
+public sealed class FollowUpActivity
+{
+    public string Id { get; set; } = string.Empty;
+    public string FollowUpId { get; set; } = string.Empty;
+    public CollectionFollowUp FollowUp { get; set; } = null!;
+
+    public string ActivityType { get; set; } = "Note Added";
+    public string? PreviousStatus { get; set; }
+    public string? NewStatus { get; set; }
+    public DateOnly? PreviousFollowUpDate { get; set; }
+    public DateOnly? NewFollowUpDate { get; set; }
+    public string? Notes { get; set; }
+    public string? PerformedBy { get; set; }
+    public DateTime PerformedAtUtc { get; set; } = DateTime.UtcNow;
 }
 
 public sealed class LeaveApplication

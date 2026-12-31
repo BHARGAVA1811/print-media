@@ -7,9 +7,8 @@ import {
   FOLLOWUP_METHODS,
   FOLLOWUP_PRIORITIES,
   FOLLOWUP_STATUSES,
-  collectionFollowUpService,
-} from '../services/collectionFollowUpService';
-import { clientOutstandingService } from '../services/clientOutstandingService';
+  recoveryGatewayService,
+} from '../services/recoveryGatewayService';
 import { useCompany } from '../hooks/useCompany';
 import { getBranchOperationalKey } from '../models/branchModel';
 import { formatCurrencyINR } from '../utils/formatters';
@@ -63,7 +62,7 @@ export function CollectionFollowUpForm({
   useEffect(() => {
     if (!isOpen || !companyId) return undefined;
     let active = true;
-    collectionFollowUpService.getAuthorizedExecutors(companyId).then((list) => {
+    recoveryGatewayService.getAuthorizedExecutors(companyId).then((list) => {
       if (!active) return;
       setExecutors(list);
       setForm({
@@ -107,7 +106,7 @@ export function CollectionFollowUpForm({
   useEffect(() => {
     if (!isOpen || !companyId || !form.clientId) return undefined;
     let active = true;
-    clientOutstandingService
+    recoveryGatewayService
       .getOutstandingInvoices({
         companyId,
         clientId: form.clientId,
@@ -188,8 +187,8 @@ export function CollectionFollowUpForm({
         promisedPaymentAmount: promisedNum || 0,
       };
       const saved = isEdit
-        ? await collectionFollowUpService.updateCollectionFollowUp(initialFollowUp.id, payload)
-        : await collectionFollowUpService.createCollectionFollowUp(payload);
+        ? await recoveryGatewayService.updateCollectionFollowUp(initialFollowUp.id, payload)
+        : await recoveryGatewayService.createCollectionFollowUp(payload);
       onSaved?.(saved);
       onClose?.();
     } catch (err) {

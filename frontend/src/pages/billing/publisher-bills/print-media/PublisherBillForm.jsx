@@ -16,14 +16,11 @@ import {
   SupplierBillingDetails,
   SupplierROSelectionModal,
 } from '../../../../components';
-import { publisherBillService } from '../../../../services/publisherBillService';
-import { supplierBillService } from '../../../../services/supplierBillService';
+import { publisherBillGatewayService } from '../../../../services/publisherBillGatewayService';
+import { billingMasterService } from '../../../../services/billingMasterService';
 import { supplierBillAttachmentService } from '../../../../services/supplierBillAttachmentService';
 import { supplierBillNumberService } from '../../../../services/supplierBillNumberService';
 import { releaseOrderService } from '../../../../services/releaseOrderService';
-import { accountService } from '../../../../services/accountService';
-import { publicationService } from '../../../../services/publicationService';
-import { editionService } from '../../../../services/editionService';
 import { branchService } from '../../../../services/branchService';
 import { getBranchOperationalKey } from '../../../../models/branchModel';
 import { useCompany } from '../../../../hooks/useCompany';
@@ -100,6 +97,7 @@ export function PublisherBillForm() {
     supplierStatedTaxAmount: '',
     reconciliationReason: '',
     lifecycleStatus: 'Draft',
+    rowVersion: '',
   }));
 
   const [entries, setEntries] = useState([]);
@@ -129,21 +127,23 @@ export function PublisherBillForm() {
       setLoading(true);
       try {
         const [sups, clis, pubs, eds, ros] = await Promise.all([
-          accountService.getSupplierAccounts({ companyId, mediaType: 'Print Media' }),
-          accountService.getAll({ companyId, accountCategory: 'Client', status: 'Active' }),
-          publicationService.getAll({ companyId, mediaType: 'Print Media' }),
-          editionService.getAll({ companyId, mediaType: 'Print Media' }),
-          releaseOrderService.getReleaseOrders({ companyId, financialYearId, mediaType: 'Print' }),
+          billingMasterService.getPublishers({ companyId, mediaType: 'Print Media' }),
+          billingMasterService.getClients({ companyId, status: 'Active' }),
+          billingMasterService.getPublications({ companyId, mediaType: 'Print Media' }),
+          billingMasterService.getEditions({ companyId, mediaType: 'Print Media' }),
+          releaseOrderService
+            .getReleaseOrders({ companyId, financialYearId, mediaType: 'Print' })
+            .catch(() => []),
         ]);
         if (!active) return;
-        setSuppliers(sups);
-        setClients(clis);
-        setPublications(pubs);
-        setEditions(eds);
-        setAllROs(ros);
+        setSuppliers(Array.isArray(sups) ? sups : []);
+        setClients(Array.isArray(clis) ? clis : []);
+        setPublications(Array.isArray(pubs) ? pubs : []);
+        setEditions(Array.isArray(eds) ? eds : []);
+        setAllROs(Array.isArray(ros) ? ros : []);
 
         if (isEdit) {
-          const existing = await publisherBillService.getById(id, companyId);
+          const existing = await publisherBillGatewayService.getById(id, companyId);
           if (!active) return;
           if (!existing) {
             addToast({ type: 'error', title: 'Not Found', message: 'Publisher Bill not found.' });
@@ -156,10 +156,10 @@ export function PublisherBillForm() {
             return;
           }
           const atts = existing.attachmentIds?.length
-            ? await supplierBillAttachmentService.getAttachmentsByIds(existing.attachmentIds)
+            ? await supplierBillAttachmentService.getAttachmentsByIds(existing.attachmentIds).catch(() => [])
             : [];
           if (!active) return;
-          setAttachments(atts);
+          setAttachments(Array.isArray(atts) ? atts : []);
           setForm({
             branchId: existing.branchId,
             supplierId: existing.supplierId,
@@ -190,9 +190,10 @@ export function PublisherBillForm() {
             taxPercentage: existing.taxPercentage ?? DEFAULT_PRINT_SUPPLIER_TAX_RATE,
             roundOffEnabled: existing.roundOffEnabled !== false,
             supplierInvoiceStatedTotal: existing.supplierInvoiceStatedTotal ?? '',
-            supplierStatedTaxAmount: '',
+            supplierStatedTaxAmount: existing.supplierStatedTaxAmount ?? '',
             reconciliationReason: existing.reconciliationReason || '',
             lifecycleStatus: 'Draft',
+            rowVersion: existing.rowVersion || '',
           });
           setEntries(existing.entries || []);
         } else {
@@ -206,7 +207,7 @@ export function PublisherBillForm() {
                 : activeList[0]
                   ? getBranchOperationalKey(activeList[0])
                   : '';
-          const nextRef = await publisherBillService.previewNextRef({
+          const nextRef = await publisherBillGatewayService.previewNextRef({
             companyId,
             financialYearId,
             isDraft: false,
@@ -247,10 +248,11 @@ export function PublisherBillForm() {
             supplierStatedTaxAmount: '',
             reconciliationReason: '',
             lifecycleStatus: 'Draft',
+            rowVersion: '',
           };
 
           if (preSupplierId) {
-            const prof = await supplierBillService.getSupplierProfile(preSupplierId, companyId);
+            const prof = await publisherBillGatewayService.getSupplierProfile(preSupplierId, companyId);
             if (prof && active) {
               nextForm = {
                 ...nextForm,
@@ -263,7 +265,7 @@ export function PublisherBillForm() {
               };
             }
             if (preEntryIds.length > 0) {
-              const eligible = await publisherBillService.getEligibleEntries({
+              const eligible = await publisherBillGatewayService.getEligibleEntries({
                 companyId,
                 branchId: initBranch,
                 financialYearId,
@@ -382,7 +384,9 @@ export function PublisherBillForm() {
   };
 
   const handleSupplierChange = async (supplierId) => {
-    const prof = supplierId ? await supplierBillService.getSupplierProfile(supplierId, companyId) : null;
+    const prof = supplierId
+      ? await publisherBillGatewayService.getSupplierProfile(supplierId, companyId)
+      : null;
     setForm((prev) => ({
       ...prev,
       supplierId,
@@ -425,7 +429,12 @@ export function PublisherBillForm() {
   const handleSaveDraft = async () => {
     setBusy(true);
     try {
-      const saved = await publisherBillService.saveDraft(buildPayload(), id || null);
+      const saved = await publisherBillGatewayService.saveDraft(buildPayload(), id || null);
+      setForm((prev) => ({
+        ...prev,
+        internalReferenceNumber: saved.internalReferenceNumber || prev.internalReferenceNumber,
+        rowVersion: saved.rowVersion || '',
+      }));
       addToast({
         type: 'success',
         title: 'Draft Saved',
@@ -443,7 +452,7 @@ export function PublisherBillForm() {
   const handleRecord = async (andNew = false) => {
     setBusy(true);
     try {
-      const recorded = await publisherBillService.record(buildPayload(), id || null);
+      const recorded = await publisherBillGatewayService.record(buildPayload(), id || null);
       addToast({
         type: 'success',
         title: 'Publisher Bill Recorded',
@@ -453,7 +462,7 @@ export function PublisherBillForm() {
       if (andNew) {
         setEntries([]);
         setAttachments([]);
-        const nextRef = await publisherBillService.previewNextRef({
+        const nextRef = await publisherBillGatewayService.previewNextRef({
           companyId,
           financialYearId,
           isDraft: false,
@@ -464,7 +473,9 @@ export function PublisherBillForm() {
           supplierReferenceNumber: '',
           internalReferenceNumber: nextRef,
           supplierInvoiceStatedTotal: '',
+          supplierStatedTaxAmount: '',
           reconciliationReason: '',
+          rowVersion: '',
         }));
         navigate('/billing/publisher-bills/print/create', { replace: true });
       } else {
@@ -585,7 +596,7 @@ export function PublisherBillForm() {
               setIsDirty(true);
             }}
             onRemove={(attId) => {
-              supplierBillAttachmentService.removeAttachment(attId);
+              supplierBillAttachmentService.removeAttachment(attId).catch(() => {});
               setAttachments((prev) => prev.filter((a) => a.id !== attId));
               setIsDirty(true);
             }}

@@ -172,6 +172,21 @@ public static class OrderSchemaAndSeeder
             PRIMARY KEY (`OrderFormId`, `ReleaseOrderId`),
             CONSTRAINT `FK_order_release_links_order_forms_OrderFormId` FOREIGN KEY (`OrderFormId`) REFERENCES `order_forms` (`Id`) ON DELETE CASCADE
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS `order_attachments` (
+            `Id` varchar(64) NOT NULL,
+            `CompanyId` varchar(32) NULL,
+            `FileName` varchar(255) NOT NULL,
+            `StoredFileName` varchar(128) NOT NULL,
+            `ContentType` varchar(100) NOT NULL,
+            `Extension` varchar(16) NOT NULL,
+            `SizeBytes` bigint NOT NULL DEFAULT 0,
+            `UploadedBy` varchar(100) NOT NULL,
+            `UploadedAtUtc` datetime(6) NOT NULL,
+            PRIMARY KEY (`Id`),
+            UNIQUE KEY `IX_order_attachments_StoredFileName` (`StoredFileName`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
         """
     ];
 
@@ -192,6 +207,7 @@ public static class OrderSchemaAndSeeder
     [
         ("order_forms", "ProgrammeId", "ALTER TABLE `order_forms` ADD COLUMN `ProgrammeId` varchar(64) NULL AFTER `PublicationNameSnapshot`;"),
         ("order_forms", "ProgrammeNameSnapshot", "ALTER TABLE `order_forms` ADD COLUMN `ProgrammeNameSnapshot` varchar(200) NULL AFTER `ProgrammeId`;"),
+        ("order_forms", "AttachmentIdsJson", "ALTER TABLE `order_forms` ADD COLUMN `AttachmentIdsJson` json NULL AFTER `CancellationReason`;"),
         ("order_form_entries", "Material", "ALTER TABLE `order_form_entries` ADD COLUMN `Material` varchar(200) NULL AFTER `LanguageName`;"),
         ("order_form_entries", "TelecastTime", "ALTER TABLE `order_form_entries` ADD COLUMN `TelecastTime` varchar(16) NULL;"),
         ("order_form_entries", "Category", "ALTER TABLE `order_form_entries` ADD COLUMN `Category` varchar(120) NULL;"),

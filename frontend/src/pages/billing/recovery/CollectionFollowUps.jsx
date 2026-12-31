@@ -34,9 +34,8 @@ import {
 import {
   FOLLOWUP_PRIORITIES,
   FOLLOWUP_STATUSES,
-  collectionFollowUpService,
-} from '../../../services/collectionFollowUpService';
-import { recoveryService } from '../../../services/recoveryService';
+  recoveryGatewayService,
+} from '../../../services/recoveryGatewayService';
 import { getBranchOperationalKey } from '../../../models/branchModel';
 import { useCompany } from '../../../hooks/useCompany';
 import { useToast } from '../../../hooks/useToast';
@@ -93,7 +92,7 @@ export function CollectionFollowUps() {
     if (!companyId) return undefined;
     let active = true;
     Promise.all([
-      collectionFollowUpService.getCollectionFollowUps({
+      recoveryGatewayService.getCollectionFollowUps({
         companyId,
         branchId,
         financialYearId,
@@ -105,8 +104,8 @@ export function CollectionFollowUps() {
         dateTo,
         search,
       }),
-      recoveryService.getReferenceLookups(companyId),
-      collectionFollowUpService.getAuthorizedExecutors(companyId),
+      recoveryGatewayService.getReferenceLookups(companyId),
+      recoveryGatewayService.getAuthorizedExecutors(companyId),
     ])
       .then(([res, ref, execs]) => {
         if (!active) return;
@@ -558,7 +557,7 @@ export function CollectionFollowUps() {
                                       setOpenMenuId(null);
                                       handleQuickAction(
                                         () =>
-                                          collectionFollowUpService.addFollowUpActivity(fu.id, {
+                                          recoveryGatewayService.addFollowUpActivity(fu.id, {
                                             activityType: 'Client Contacted',
                                             notes: 'Client contacted by recovery desk.',
                                           }),
@@ -574,7 +573,7 @@ export function CollectionFollowUps() {
                                       setOpenMenuId(null);
                                       handleQuickAction(
                                         () =>
-                                          collectionFollowUpService.completeCollectionFollowUp(fu.id),
+                                          recoveryGatewayService.completeCollectionFollowUp(fu.id),
                                         'Follow-up Completed'
                                       );
                                     }}
@@ -711,7 +710,7 @@ export function CollectionFollowUps() {
               onClick={async () => {
                 await handleQuickAction(
                   () =>
-                    collectionFollowUpService.rescheduleCollectionFollowUp(
+                    recoveryGatewayService.rescheduleCollectionFollowUp(
                       rescheduleModal.row.id,
                       {
                         nextFollowUpDate: rescheduleModal.nextDate,
@@ -757,7 +756,7 @@ export function CollectionFollowUps() {
               onClick={async () => {
                 await handleQuickAction(
                   () =>
-                    collectionFollowUpService.addFollowUpActivity(noteModal.row.id, {
+                    recoveryGatewayService.addFollowUpActivity(noteModal.row.id, {
                       activityType: 'Note Added',
                       notes: noteModal.notes,
                     }),
@@ -799,7 +798,7 @@ export function CollectionFollowUps() {
               onClick={async () => {
                 await handleQuickAction(
                   () =>
-                    collectionFollowUpService.cancelCollectionFollowUp(
+                    recoveryGatewayService.cancelCollectionFollowUp(
                       cancelModal.row.id,
                       cancelModal.reason
                     ),
