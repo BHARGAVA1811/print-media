@@ -32,6 +32,23 @@ public interface IAccountsService
     Task<CashBookResponseDto> GetCashBookAsync(CashBookQueryDto query, CancellationToken ct = default);
     Task<DayBookResponseDto> GetDayBookAsync(DayBookQueryDto query, CancellationToken ct = default);
     Task<TrialBalanceResponseDto> GetTrialBalanceAsync(TrialBalanceQueryDto query, CancellationToken ct = default);
+
+    Task<AccountsLedgerResponseDto> GetAccountsLedgerAsync(AccountsLedgerQueryDto query, CancellationToken ct = default);
+    Task<GroupLedgerResponseDto> GetGroupAccountsLedgerAsync(GroupLedgerQueryDto query, CancellationToken ct = default);
+    Task<GstRegisterResponseDto> GetGstRegisterAsync(string mediaType, GstRegisterQueryDto query, CancellationToken ct = default);
+
+    Task<AccountGroupDto> CreateAccountGroupAsync(UpsertAccountGroupRequestDto request, CancellationToken ct = default);
+    Task<AccountGroupDto> UpdateAccountGroupAsync(string id, UpsertAccountGroupRequestDto request, CancellationToken ct = default);
+    Task<AccountGroupDto> UpdateAccountGroupStatusAsync(string id, string status, CancellationToken ct = default);
+    Task DeleteAccountGroupAsync(string id, CancellationToken ct = default);
+
+    Task<AccountMasterDto> CreateAccountAsync(UpsertAccountMasterRequestDto request, CancellationToken ct = default);
+    Task<AccountMasterDto> UpdateAccountAsync(string id, UpsertAccountMasterRequestDto request, CancellationToken ct = default);
+    Task<AccountMasterDto> UpdateAccountStatusAsync(string id, string status, CancellationToken ct = default);
+    Task DeleteAccountAsync(string id, CancellationToken ct = default);
+
+    Task<GstinUpdateResultDto> UpdateAccountGstinAsync(string userId, UpdateAccountGstinRequestDto request, CancellationToken ct = default);
+    Task<IReadOnlyList<GstinUpdateHistoryDto>> GetGstinUpdateHistoryAsync(string? companyId, string? branchId, string? entityType, string? fromDate, string? toDate, string? search, CancellationToken ct = default);
 }
 
 public sealed partial class AccountsService : IAccountsService
@@ -277,8 +294,17 @@ public sealed partial class AccountsService : IAccountsService
         var list = await _db.AccountGroups
             .AsNoTracking()
             .Where(g => g.CompanyId == compId)
-            .OrderBy(g => g.Code)
+            .OrderBy(g => g.AccountOrder)
+            .ThenBy(g => g.Code)
             .ToListAsync(ct);
+
+        var nameMap = list.ToDictionary(g => g.Id, g => g.Name);
+        var counts = await _db.AccountMasters
+            .AsNoTracking()
+            .Where(a => a.CompanyId == compId)
+            .GroupBy(a => a.AccountGroupId)
+            .Select(g => new { GroupId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.GroupId, x => x.Count, ct);
 
         return list.Select(g => new AccountGroupDto
         {
@@ -287,9 +313,13 @@ public sealed partial class AccountsService : IAccountsService
             Code = g.Code,
             Name = g.Name,
             ParentGroupId = g.ParentGroupId ?? string.Empty,
+            ParentName = !string.IsNullOrWhiteSpace(g.ParentGroupId) && nameMap.TryGetValue(g.ParentGroupId, out var pn) ? pn : "Primary (Root)",
             Nature = g.Nature,
+            AccountOrder = g.AccountOrder,
+            AccountCount = counts.GetValueOrDefault(g.Id, 0),
             IsSystem = g.IsSystem,
-            Status = g.IsActive ? "Active" : "Inactive"
+            Status = g.IsActive ? "Active" : "Inactive",
+            IsActive = g.IsActive
         }).ToList();
     }
 
@@ -1462,6 +1492,666 @@ public sealed partial class AccountsService : IAccountsService
         };
     }
 
+    // ---------------- LEDGERS (Accounts Ledger & Group Accounts Ledger) ----------------
+
+    public async Task<AccountsLedgerResponseDto> GetAccountsLedgerAsync(
+        AccountsLedgerQueryDto query,
+        CancellationToken ct = default)
+    {
+        var (companyId, branchId, fyId, fromDate, toDate) = await ResolveScopeAsync(new AccountsScopeQueryDto
+        {
+            CompanyId = query.CompanyId,
+            BranchId = query.BranchId,
+            FinancialYearId = query.FinancialYearId,
+            FromDate = query.FromDate,
+            ToDate = query.ToDate
+        }, ct);
+
+        var groups = await GetAccountGroupsAsync(companyId, ct);
+        var groupNames = groups.ToDictionary(g => g.Id, g => g.Name);
+
+        var accountsQuery = _db.AccountMasters
+            .AsNoTracking()
+            .Where(a => a.CompanyId == companyId && a.IsActive);
+
+        if (!string.IsNullOrWhiteSpace(query.AccountGroupId))
+            accountsQuery = accountsQuery.Where(a => a.AccountGroupId == query.AccountGroupId.Trim());
+
+        var targetIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (!string.IsNullOrWhiteSpace(query.AccountId) && !string.Equals(query.AccountId, "all", StringComparison.OrdinalIgnoreCase))
+            targetIds.Add(query.AccountId.Trim());
+        if (!string.IsNullOrWhiteSpace(query.AccountIds))
+        {
+            foreach (var part in query.AccountIds.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                if (!string.Equals(part, "ALL", StringComparison.OrdinalIgnoreCase)) targetIds.Add(part);
+            }
+        }
+
+        var accounts = await accountsQuery.OrderBy(a => a.Code).ToListAsync(ct);
+        if (targetIds.Count > 0)
+            accounts = accounts.Where(a => targetIds.Contains(a.Id)).ToList();
+
+        var obQuery = _db.AccountOpeningBalances
+            .AsNoTracking()
+            .Where(ob => ob.CompanyId == companyId && ob.FinancialYearId == fyId);
+        if (!IsAllBranches(branchId)) obQuery = obQuery.Where(ob => ob.BranchId == branchId);
+        var openings = await obQuery.ToListAsync(ct);
+
+        var jeQuery = _db.JournalEntries
+            .AsNoTracking()
+            .Where(je =>
+                je.CompanyId == companyId &&
+                je.FinancialYearId == fyId &&
+                je.PostingStatus == "Posted" &&
+                je.TransactionDate <= toDate);
+        if (!IsAllBranches(branchId)) jeQuery = jeQuery.Where(je => je.BranchId == branchId);
+        var allEntries = await jeQuery.OrderBy(je => je.TransactionDate).ThenBy(je => je.CreatedAtUtc).ToListAsync(ct);
+
+        var vouchers = await _db.AccountingVouchers
+            .AsNoTracking()
+            .Where(v => v.CompanyId == companyId && v.FinancialYearId == fyId)
+            .ToDictionaryAsync(v => v.Id, ct);
+
+        var sections = new List<AccountLedgerSectionDto>();
+
+        foreach (var acc in accounts)
+        {
+            var baseOpening = openings
+                .Where(ob => ob.AccountId == acc.Id)
+                .Sum(x => string.Equals(x.DrCr, "Cr", StringComparison.OrdinalIgnoreCase) ? -x.OpeningBalance : x.OpeningBalance);
+
+            var accEntries = allEntries.Where(e => e.AccountId == acc.Id).ToList();
+            var priorDelta = accEntries
+                .Where(e => e.TransactionDate < fromDate)
+                .Sum(e => string.Equals(e.DrCr, "DR", StringComparison.OrdinalIgnoreCase) ? e.Amount : -e.Amount);
+
+            var opening = baseOpening + priorDelta;
+            var running = opening;
+            decimal totalDr = 0m, totalCr = 0m;
+            var rows = new List<LedgerTransactionRowDto>();
+
+            foreach (var e in accEntries.Where(e => e.TransactionDate >= fromDate && e.TransactionDate <= toDate))
+            {
+                vouchers.TryGetValue(e.VoucherId ?? string.Empty, out var v);
+                var txType = v?.VoucherType ?? e.SourceDocumentType;
+                var mod = e.SourceDocumentType == "Voucher" ? "Accounts" : "Billing";
+
+                if (!string.IsNullOrWhiteSpace(query.VoucherType) &&
+                    !string.Equals(query.VoucherType, "all", StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(txType, query.VoucherType.Trim(), StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (!string.IsNullOrWhiteSpace(query.SourceModule) &&
+                    !string.Equals(query.SourceModule, "all", StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(mod, query.SourceModule.Trim(), StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                var isDr = string.Equals(e.DrCr, "DR", StringComparison.OrdinalIgnoreCase);
+                var drAmt = isDr ? e.Amount : 0m;
+                var crAmt = isDr ? 0m : e.Amount;
+                totalDr += drAmt;
+                totalCr += crAmt;
+                running += drAmt - crAmt;
+
+                rows.Add(new LedgerTransactionRowDto
+                {
+                    Id = e.Id,
+                    VoucherId = e.VoucherId ?? string.Empty,
+                    SourceDocumentId = e.SourceDocumentId,
+                    SourceModule = mod,
+                    PostingDate = e.TransactionDate.ToString("yyyy-MM-dd"),
+                    VoucherNumber = e.SourceDocumentNumber,
+                    VoucherType = txType,
+                    Particulars = e.Narration ?? "—",
+                    Reference = v?.ReferenceNumber ?? "—",
+                    DebitAmount = drAmt,
+                    CreditAmount = crAmt,
+                    RunningBalance = Math.Abs(running),
+                    RunningDrCr = running >= 0 ? "Dr" : "Cr"
+                });
+            }
+
+            sections.Add(new AccountLedgerSectionDto
+            {
+                AccountId = acc.Id,
+                AccountCode = acc.Code,
+                AccountName = acc.Name,
+                AccountGroupName = groupNames.GetValueOrDefault(acc.AccountGroupId, "—"),
+                OpeningBalance = Math.Abs(opening),
+                OpeningDrCr = opening >= 0 ? "Dr" : "Cr",
+                TotalDebit = totalDr,
+                TotalCredit = totalCr,
+                ClosingBalance = Math.Abs(running),
+                ClosingDrCr = running >= 0 ? "Dr" : "Cr",
+                Rows = rows
+            });
+        }
+
+        return new AccountsLedgerResponseDto
+        {
+            FromDate = fromDate.ToString("yyyy-MM-dd"),
+            ToDate = toDate.ToString("yyyy-MM-dd"),
+            Sections = sections,
+            Groups = groups
+        };
+    }
+
+    public async Task<GroupLedgerResponseDto> GetGroupAccountsLedgerAsync(
+        GroupLedgerQueryDto query,
+        CancellationToken ct = default)
+    {
+        var (companyId, branchId, fyId, fromDate, toDate) = await ResolveScopeAsync(new AccountsScopeQueryDto
+        {
+            CompanyId = query.CompanyId,
+            BranchId = query.BranchId,
+            FinancialYearId = query.FinancialYearId,
+            FromDate = query.FromDate,
+            ToDate = query.ToDate
+        }, ct);
+
+        var allGroups = await _db.AccountGroups
+            .AsNoTracking()
+            .Where(g => g.CompanyId == companyId)
+            .ToListAsync(ct);
+
+        var groupIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (!string.IsNullOrWhiteSpace(query.AccountGroupId) &&
+            !string.Equals(query.AccountGroupId, "all", StringComparison.OrdinalIgnoreCase))
+        {
+            var root = query.AccountGroupId.Trim();
+            groupIds.Add(root);
+            if (query.IncludeSubgroups)
+            {
+                var changed = true;
+                while (changed)
+                {
+                    changed = false;
+                    foreach (var g in allGroups)
+                    {
+                        if (!string.IsNullOrWhiteSpace(g.ParentGroupId) &&
+                            groupIds.Contains(g.ParentGroupId) &&
+                            groupIds.Add(g.Id))
+                        {
+                            changed = true;
+                        }
+                    }
+                }
+            }
+        }
+        else
+        {
+            foreach (var g in allGroups) groupIds.Add(g.Id);
+        }
+
+        var matchingAccountIds = await _db.AccountMasters
+            .AsNoTracking()
+            .Where(a => a.CompanyId == companyId && a.IsActive && groupIds.Contains(a.AccountGroupId))
+            .Select(a => a.Id)
+            .Distinct()
+            .ToListAsync(ct);
+
+        var ledger = await GetAccountsLedgerAsync(new AccountsLedgerQueryDto
+        {
+            CompanyId = companyId,
+            BranchId = branchId,
+            FinancialYearId = fyId,
+            AccountIds = matchingAccountIds.Count > 0 ? string.Join(",", matchingAccountIds) : "__NONE__",
+            FromDate = fromDate.ToString("yyyy-MM-dd"),
+            ToDate = toDate.ToString("yyyy-MM-dd")
+        }, ct);
+
+        var sections = query.IncludeZeroBalances
+            ? ledger.Sections.ToList()
+            : ledger.Sections.Where(s => s.OpeningBalance > 0 || s.TotalDebit > 0 || s.TotalCredit > 0 || s.ClosingBalance > 0).ToList();
+
+        var signedOpen = sections.Sum(s => s.OpeningDrCr == "Cr" ? -s.OpeningBalance : s.OpeningBalance);
+        var totalDr = sections.Sum(s => s.TotalDebit);
+        var totalCr = sections.Sum(s => s.TotalCredit);
+        var signedClose = signedOpen + totalDr - totalCr;
+
+        return new GroupLedgerResponseDto
+        {
+            FromDate = ledger.FromDate,
+            ToDate = ledger.ToDate,
+            AccountsMatched = sections.Count,
+            GroupOpening = Math.Abs(signedOpen),
+            GroupOpeningDrCr = signedOpen >= 0 ? "Dr" : "Cr",
+            TotalDebit = totalDr,
+            TotalCredit = totalCr,
+            GroupClosing = Math.Abs(signedClose),
+            GroupClosingDrCr = signedClose >= 0 ? "Dr" : "Cr",
+            Sections = sections
+        };
+    }
+
+    // ---------------- GST REGISTERS (Print Media & Electronic Media) ----------------
+
+    public async Task<GstRegisterResponseDto> GetGstRegisterAsync(
+        string mediaType,
+        GstRegisterQueryDto query,
+        CancellationToken ct = default)
+    {
+        var (companyId, branchId, fyId, fromDate, toDate) = await ResolveScopeAsync(new AccountsScopeQueryDto
+        {
+            CompanyId = query.CompanyId,
+            BranchId = query.BranchId,
+            FinancialYearId = query.FinancialYearId,
+            FromDate = query.FromDate,
+            ToDate = query.ToDate
+        }, ct);
+
+        var normalizedMedia = string.Equals(mediaType, "Electronic", StringComparison.OrdinalIgnoreCase)
+            ? "Electronic"
+            : "Print";
+
+        var company = await _db.Companies.AsNoTracking().FirstOrDefaultAsync(c => c.Id == companyId, ct);
+        var companyStateCode = company?.StateCode ?? "37";
+
+        var clients = await _db.Clients.AsNoTracking().Where(c => c.CompanyId == companyId).ToDictionaryAsync(c => c.Id, ct);
+        var states = await _db.States.AsNoTracking().ToDictionaryAsync(s => s.Id, ct);
+
+        var billsQuery = _db.ClientBills
+            .AsNoTracking()
+            .Where(b =>
+                b.CompanyId == companyId &&
+                b.FinancialYearId == fyId &&
+                b.MediaType == normalizedMedia &&
+                b.LifecycleStatus == "Issued" &&
+                b.Status != "Cancelled" &&
+                b.TransactionDate >= fromDate &&
+                b.TransactionDate <= toDate);
+
+        if (!IsAllBranches(branchId)) billsQuery = billsQuery.Where(b => b.BranchId == branchId);
+        if (!string.IsNullOrWhiteSpace(query.ClientId)) billsQuery = billsQuery.Where(b => b.ClientId == query.ClientId.Trim());
+
+        var bills = await billsQuery.OrderBy(b => b.TransactionDate).ThenBy(b => b.BillNumber).ToListAsync(ct);
+
+        var hsnSac = normalizedMedia == "Electronic" ? "998366" : "998363";
+        var gstRate = normalizedMedia == "Electronic" ? 18m : 5m;
+
+        var rows = new List<GstRegisterRowDto>();
+        foreach (var b in bills)
+        {
+            clients.TryGetValue(b.ClientId, out var client);
+            var gstin = client?.Gstin ?? string.Empty;
+            var isRegistered = !string.IsNullOrWhiteSpace(gstin);
+
+            if (!string.IsNullOrWhiteSpace(query.RegistrationType) &&
+                !string.Equals(query.RegistrationType, "all", StringComparison.OrdinalIgnoreCase))
+            {
+                if (string.Equals(query.RegistrationType, "Registered", StringComparison.OrdinalIgnoreCase) && !isRegistered) continue;
+                if (string.Equals(query.RegistrationType, "Unregistered", StringComparison.OrdinalIgnoreCase) && isRegistered) continue;
+            }
+
+            if (!string.IsNullOrWhiteSpace(query.GstinQuery) &&
+                !ContainsIgnoreCase(gstin, query.GstinQuery.Trim()))
+                continue;
+
+            var clientStateCode = isRegistered && gstin.Length >= 2 ? gstin[..2] : companyStateCode;
+            if (!string.IsNullOrWhiteSpace(query.StateId) &&
+                !string.Equals(query.StateId, "all", StringComparison.OrdinalIgnoreCase))
+            {
+                if (states.TryGetValue(query.StateId.Trim(), out var st) &&
+                    !string.Equals(st.GstStateCode, clientStateCode, StringComparison.OrdinalIgnoreCase))
+                    continue;
+            }
+
+            var taxable = Math.Round(b.TotalAmount / (1m + gstRate / 100m), 2, MidpointRounding.AwayFromZero);
+            var totalGst = b.TotalAmount - taxable;
+            var isInterState = !string.Equals(clientStateCode, companyStateCode, StringComparison.OrdinalIgnoreCase);
+            var cgst = isInterState ? 0m : Math.Round(totalGst / 2m, 2, MidpointRounding.AwayFromZero);
+            var sgst = isInterState ? 0m : totalGst - cgst;
+            var igst = isInterState ? totalGst : 0m;
+
+            var stateName = states.Values.FirstOrDefault(s => s.GstStateCode == clientStateCode)?.Name ?? client?.City ?? "Andhra Pradesh";
+
+            rows.Add(new GstRegisterRowDto
+            {
+                Id = b.Id,
+                BillNumber = b.BillNumber,
+                BillDate = b.TransactionDate.ToString("yyyy-MM-dd"),
+                DocumentType = "Invoice",
+                ClientId = b.ClientId,
+                ClientName = b.ClientName,
+                Gstin = gstin,
+                PlaceOfSupply = $"{clientStateCode}-{stateName}",
+                BranchId = b.BranchId,
+                MediaReference = b.ReleaseOrderId ?? "—",
+                HsnSac = hsnSac,
+                TaxableValue = taxable,
+                GstRate = gstRate,
+                Cgst = cgst,
+                Sgst = sgst,
+                Igst = igst,
+                Cess = 0m,
+                TotalGst = totalGst,
+                InvoiceTotal = b.TotalAmount,
+                Status = b.Status
+            });
+        }
+
+        return new GstRegisterResponseDto
+        {
+            MediaType = normalizedMedia,
+            FromDate = fromDate.ToString("yyyy-MM-dd"),
+            ToDate = toDate.ToString("yyyy-MM-dd"),
+            Rows = rows,
+            Summary = new GstRegisterSummaryDto
+            {
+                DocumentCount = rows.Count,
+                TaxableValue = rows.Sum(r => r.TaxableValue),
+                Cgst = rows.Sum(r => r.Cgst),
+                Sgst = rows.Sum(r => r.Sgst),
+                Igst = rows.Sum(r => r.Igst),
+                TotalGst = rows.Sum(r => r.TotalGst),
+                InvoiceTotal = rows.Sum(r => r.InvoiceTotal)
+            }
+        };
+    }
+
+    // ---------------- ACCOUNT GROUPS & ACCOUNTS MASTER CRUD + GSTIN UPDATION ----------------
+
+    public async Task<AccountGroupDto> CreateAccountGroupAsync(UpsertAccountGroupRequestDto request, CancellationToken ct = default)
+    {
+        var compId = await ResolveCompanyIdAsync(request.CompanyId, ct);
+        var name = request.Name.Trim();
+        var parentId = NullIfEmpty(request.ParentGroupId ?? request.ParentId);
+
+        if (await _db.AccountGroups.AnyAsync(g => g.CompanyId == compId && g.ParentGroupId == parentId && g.Name.ToLower() == name.ToLower(), ct))
+            throw new AppException(StatusCodes.Status409Conflict, "DUPLICATE_GROUP", $"Account group '{name}' already exists under this parent.");
+
+        var code = string.IsNullOrWhiteSpace(request.Code)
+            ? $"GRP-{(await _db.AccountGroups.CountAsync(g => g.CompanyId == compId, ct) + 1):D2}"
+            : request.Code.Trim().ToUpperInvariant();
+
+        if (await _db.AccountGroups.AnyAsync(g => g.CompanyId == compId && g.Code == code, ct))
+            throw new AppException(StatusCodes.Status409Conflict, "DUPLICATE_GROUP_CODE", $"Account group code '{code}' already exists.");
+
+        var entity = new AccountGroup
+        {
+            Id = $"{compId}-GRP-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}",
+            CompanyId = compId,
+            Code = code,
+            Name = name,
+            ParentGroupId = parentId,
+            Nature = NullIfEmpty(request.Nature ?? request.Category) ?? "Asset",
+            AccountOrder = request.AccountOrder,
+            IsSystem = false,
+            IsActive = !string.Equals((request.Status ?? "Active").Trim(), "Inactive", StringComparison.OrdinalIgnoreCase)
+        };
+        _db.AccountGroups.Add(entity);
+        await _db.SaveChangesAsync(ct);
+
+        var list = await GetAccountGroupsAsync(compId, ct);
+        return list.First(g => g.Id == entity.Id);
+    }
+
+    public async Task<AccountGroupDto> UpdateAccountGroupAsync(string id, UpsertAccountGroupRequestDto request, CancellationToken ct = default)
+    {
+        var entity = await _db.AccountGroups.FirstOrDefaultAsync(g => g.Id == id.Trim(), ct)
+            ?? throw new AppException(StatusCodes.Status404NotFound, "GROUP_NOT_FOUND", $"Account group '{id}' not found.");
+
+        var parentId = NullIfEmpty(request.ParentGroupId ?? request.ParentId);
+        if (string.Equals(parentId, entity.Id, StringComparison.OrdinalIgnoreCase))
+            throw new AppException(StatusCodes.Status400BadRequest, "GROUP_CYCLE", "An account group cannot be its own parent.");
+
+        var name = request.Name.Trim();
+        var code = string.IsNullOrWhiteSpace(request.Code) ? entity.Code : request.Code.Trim().ToUpperInvariant();
+
+        if (await _db.AccountGroups.AnyAsync(g => g.CompanyId == entity.CompanyId && g.Id != entity.Id && g.Code == code, ct))
+            throw new AppException(StatusCodes.Status409Conflict, "DUPLICATE_GROUP_CODE", $"Account group code '{code}' already exists.");
+
+        entity.Name = name;
+        entity.Code = code;
+        entity.ParentGroupId = parentId;
+        entity.Nature = NullIfEmpty(request.Nature ?? request.Category) ?? entity.Nature;
+        entity.AccountOrder = request.AccountOrder;
+        if (!string.IsNullOrWhiteSpace(request.Status))
+            entity.IsActive = !string.Equals(request.Status.Trim(), "Inactive", StringComparison.OrdinalIgnoreCase);
+
+        await _db.SaveChangesAsync(ct);
+        var list = await GetAccountGroupsAsync(entity.CompanyId, ct);
+        return list.First(g => g.Id == entity.Id);
+    }
+
+    public async Task<AccountGroupDto> UpdateAccountGroupStatusAsync(string id, string status, CancellationToken ct = default)
+    {
+        var entity = await _db.AccountGroups.FirstOrDefaultAsync(g => g.Id == id.Trim(), ct)
+            ?? throw new AppException(StatusCodes.Status404NotFound, "GROUP_NOT_FOUND", $"Account group '{id}' not found.");
+
+        entity.IsActive = !string.Equals(status.Trim(), "Inactive", StringComparison.OrdinalIgnoreCase);
+        await _db.SaveChangesAsync(ct);
+        var list = await GetAccountGroupsAsync(entity.CompanyId, ct);
+        return list.First(g => g.Id == entity.Id);
+    }
+
+    public async Task DeleteAccountGroupAsync(string id, CancellationToken ct = default)
+    {
+        var entity = await _db.AccountGroups.FirstOrDefaultAsync(g => g.Id == id.Trim(), ct)
+            ?? throw new AppException(StatusCodes.Status404NotFound, "GROUP_NOT_FOUND", $"Account group '{id}' not found.");
+
+        if (entity.IsSystem)
+            throw new AppException(StatusCodes.Status409Conflict, "SYSTEM_GROUP_LOCKED", "System account groups cannot be deleted.");
+
+        var childCount = await _db.AccountGroups.CountAsync(g => g.ParentGroupId == entity.Id, ct);
+        var accCount = await _db.AccountMasters.CountAsync(a => a.AccountGroupId == entity.Id, ct);
+        if (childCount > 0 || accCount > 0)
+            throw new AppException(StatusCodes.Status409Conflict, "GROUP_IN_USE",
+                $"Cannot delete account group: referenced by {childCount} subgroup(s) and {accCount} account(s).");
+
+        _db.AccountGroups.Remove(entity);
+        await _db.SaveChangesAsync(ct);
+    }
+
+    public async Task<AccountMasterDto> CreateAccountAsync(UpsertAccountMasterRequestDto request, CancellationToken ct = default)
+    {
+        var compId = await ResolveCompanyIdAsync(request.CompanyId, ct);
+        var group = await _db.AccountGroups.AsNoTracking().FirstOrDefaultAsync(g => g.Id == request.AccountGroupId.Trim() && g.CompanyId == compId, ct)
+            ?? throw new AppException(StatusCodes.Status400BadRequest, "INVALID_GROUP", $"Account group '{request.AccountGroupId}' not found.");
+
+        var code = string.IsNullOrWhiteSpace(request.Code)
+            ? $"ACC-{(await _db.AccountMasters.CountAsync(a => a.CompanyId == compId, ct) + 1):D3}"
+            : request.Code.Trim().ToUpperInvariant();
+
+        if (await _db.AccountMasters.AnyAsync(a => a.CompanyId == compId && a.Code == code, ct))
+            throw new AppException(StatusCodes.Status409Conflict, "DUPLICATE_ACCOUNT_CODE", $"Account code '{code}' already exists.");
+
+        var entity = new AccountMaster
+        {
+            Id = $"ACC-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}",
+            CompanyId = compId,
+            Code = code,
+            Name = request.Name.Trim(),
+            AccountGroupId = group.Id,
+            AccountCategory = request.AccountCategory.Trim(),
+            MediaType = NullIfEmpty(request.MediaType?.Trim()),
+            TaxType = NullIfEmpty(request.TaxType?.Trim()) ?? "Exempt",
+            PermissionMode = NullIfEmpty(request.PermissionMode?.Trim()) ?? "All",
+            Gstin = NullIfEmpty(request.Gstin?.Trim().ToUpperInvariant()),
+            Pan = NullIfEmpty(request.Pan?.Trim().ToUpperInvariant()),
+            HsnSac = NullIfEmpty(request.HsnSac?.Trim()),
+            MaskedAccountRef = NullIfEmpty(request.MaskedAccountRef?.Trim()),
+            CityName = NullIfEmpty(request.City?.Trim()),
+            StateName = NullIfEmpty(request.State?.Trim()),
+            IsActive = !string.Equals((request.Status ?? "Active").Trim(), "Inactive", StringComparison.OrdinalIgnoreCase),
+            CreatedAtUtc = DateTime.UtcNow
+        };
+        _db.AccountMasters.Add(entity);
+        await _db.SaveChangesAsync(ct);
+
+        return MapAccountDto(entity, group.Name);
+    }
+
+    public async Task<AccountMasterDto> UpdateAccountAsync(string id, UpsertAccountMasterRequestDto request, CancellationToken ct = default)
+    {
+        var entity = await _db.AccountMasters.FirstOrDefaultAsync(a => a.Id == id.Trim(), ct)
+            ?? throw new AppException(StatusCodes.Status404NotFound, "ACCOUNT_NOT_FOUND", $"Account '{id}' not found.");
+
+        var group = await _db.AccountGroups.AsNoTracking().FirstOrDefaultAsync(g => g.Id == request.AccountGroupId.Trim() && g.CompanyId == entity.CompanyId, ct)
+            ?? throw new AppException(StatusCodes.Status400BadRequest, "INVALID_GROUP", $"Account group '{request.AccountGroupId}' not found.");
+
+        var code = string.IsNullOrWhiteSpace(request.Code) ? entity.Code : request.Code.Trim().ToUpperInvariant();
+        if (await _db.AccountMasters.AnyAsync(a => a.CompanyId == entity.CompanyId && a.Id != entity.Id && a.Code == code, ct))
+            throw new AppException(StatusCodes.Status409Conflict, "DUPLICATE_ACCOUNT_CODE", $"Account code '{code}' already exists.");
+
+        entity.Code = code;
+        entity.Name = request.Name.Trim();
+        entity.AccountGroupId = group.Id;
+        entity.AccountCategory = request.AccountCategory.Trim();
+        entity.MediaType = NullIfEmpty(request.MediaType?.Trim());
+        entity.TaxType = NullIfEmpty(request.TaxType?.Trim()) ?? entity.TaxType;
+        entity.PermissionMode = NullIfEmpty(request.PermissionMode?.Trim()) ?? entity.PermissionMode;
+        entity.Gstin = NullIfEmpty(request.Gstin?.Trim().ToUpperInvariant());
+        entity.Pan = NullIfEmpty(request.Pan?.Trim().ToUpperInvariant());
+        entity.HsnSac = NullIfEmpty(request.HsnSac?.Trim());
+        entity.MaskedAccountRef = NullIfEmpty(request.MaskedAccountRef?.Trim());
+        entity.CityName = NullIfEmpty(request.City?.Trim());
+        entity.StateName = NullIfEmpty(request.State?.Trim());
+        if (!string.IsNullOrWhiteSpace(request.Status))
+            entity.IsActive = !string.Equals(request.Status.Trim(), "Inactive", StringComparison.OrdinalIgnoreCase);
+
+        await _db.SaveChangesAsync(ct);
+        return MapAccountDto(entity, group.Name);
+    }
+
+    public async Task<AccountMasterDto> UpdateAccountStatusAsync(string id, string status, CancellationToken ct = default)
+    {
+        var entity = await _db.AccountMasters.FirstOrDefaultAsync(a => a.Id == id.Trim(), ct)
+            ?? throw new AppException(StatusCodes.Status404NotFound, "ACCOUNT_NOT_FOUND", $"Account '{id}' not found.");
+
+        entity.IsActive = !string.Equals(status.Trim(), "Inactive", StringComparison.OrdinalIgnoreCase);
+        await _db.SaveChangesAsync(ct);
+        return await GetAccountByIdAsync(entity.Id, ct);
+    }
+
+    public async Task DeleteAccountAsync(string id, CancellationToken ct = default)
+    {
+        var entity = await _db.AccountMasters.FirstOrDefaultAsync(a => a.Id == id.Trim(), ct)
+            ?? throw new AppException(StatusCodes.Status404NotFound, "ACCOUNT_NOT_FOUND", $"Account '{id}' not found.");
+
+        var jeCount = await _db.JournalEntries.CountAsync(j => j.AccountId == entity.Id, ct);
+        if (jeCount > 0)
+            throw new AppException(StatusCodes.Status409Conflict, "ACCOUNT_IN_USE",
+                $"Cannot delete account: referenced by {jeCount} journal entry line(s).");
+
+        _db.AccountMasters.Remove(entity);
+        await _db.SaveChangesAsync(ct);
+    }
+
+    public async Task<GstinUpdateResultDto> UpdateAccountGstinAsync(
+        string userId,
+        UpdateAccountGstinRequestDto request,
+        CancellationToken ct = default)
+    {
+        var entity = await _db.AccountMasters.FirstOrDefaultAsync(a => a.Id == request.AccountId.Trim(), ct)
+            ?? throw new AppException(StatusCodes.Status404NotFound, "ACCOUNT_NOT_FOUND", $"Account '{request.AccountId}' not found.");
+
+        var newGstin = request.Gstin.Trim().ToUpperInvariant();
+        if (!GstinRegex().IsMatch(newGstin))
+            throw new AppException(StatusCodes.Status400BadRequest, "INVALID_GSTIN", "GSTIN must be a valid 15-character Indian GST number.");
+
+        var effDate = DateOnly.TryParseExact(request.EffectiveDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed)
+            ? parsed
+            : DateOnly.FromDateTime(DateTime.UtcNow);
+
+        var prevGstin = string.IsNullOrWhiteSpace(entity.Gstin) ? "—" : entity.Gstin;
+        entity.Gstin = newGstin;
+        entity.Pan = newGstin.Substring(2, 10);
+        if (!string.IsNullOrWhiteSpace(request.HsnSac))
+            entity.HsnSac = request.HsnSac.Trim();
+
+        var now = DateTime.UtcNow;
+        var hist = new GstinUpdateHistory
+        {
+            Id = $"GSTH-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}",
+            CompanyId = entity.CompanyId,
+            AccountId = entity.Id,
+            EntityName = entity.Name,
+            EntityType = entity.AccountCategory,
+            BranchId = "ALL",
+            PreviousGstin = prevGstin,
+            UpdatedGstin = newGstin,
+            HsnSac = entity.HsnSac,
+            EffectiveDate = effDate,
+            Remarks = NullIfEmpty(request.Remarks?.Trim()) ?? "Updated via GSTIN Updation",
+            UpdatedBy = userId,
+            UpdatedAtUtc = now
+        };
+        _db.GstinUpdateHistories.Add(hist);
+        await _db.SaveChangesAsync(ct);
+
+        var updatedDto = await GetAccountByIdAsync(entity.Id, ct);
+        return new GstinUpdateResultDto
+        {
+            Updated = updatedDto,
+            HistoryRecord = new GstinUpdateHistoryDto
+            {
+                Id = hist.Id,
+                CompanyId = hist.CompanyId,
+                AccountId = hist.AccountId,
+                EntityName = hist.EntityName,
+                EntityType = hist.EntityType,
+                BranchId = hist.BranchId,
+                PreviousGstin = hist.PreviousGstin,
+                UpdatedGstin = hist.UpdatedGstin,
+                HsnSac = hist.HsnSac ?? string.Empty,
+                EffectiveDate = hist.EffectiveDate.ToString("yyyy-MM-dd"),
+                Remarks = hist.Remarks ?? string.Empty,
+                UpdatedBy = hist.UpdatedBy,
+                UpdatedAt = hist.UpdatedAtUtc.ToString("O")
+            }
+        };
+    }
+
+    public async Task<IReadOnlyList<GstinUpdateHistoryDto>> GetGstinUpdateHistoryAsync(
+        string? companyId,
+        string? branchId,
+        string? entityType,
+        string? fromDate,
+        string? toDate,
+        string? search,
+        CancellationToken ct = default)
+    {
+        var compId = await ResolveCompanyIdAsync(companyId, ct);
+        var q = _db.GstinUpdateHistories.AsNoTracking().Where(h => h.CompanyId == compId);
+
+        if (!string.IsNullOrWhiteSpace(branchId) && !IsAllBranches(branchId))
+            q = q.Where(h => h.BranchId == "ALL" || h.BranchId == branchId.Trim());
+        if (!string.IsNullOrWhiteSpace(entityType))
+            q = q.Where(h => h.EntityType == entityType.Trim());
+        if (DateOnly.TryParseExact(fromDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var fd))
+            q = q.Where(h => h.EffectiveDate >= fd);
+        if (DateOnly.TryParseExact(toDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var td))
+            q = q.Where(h => h.EffectiveDate <= td);
+
+        var rows = await q.OrderByDescending(h => h.UpdatedAtUtc).ToListAsync(ct);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var s = search.Trim();
+            rows = rows.Where(h =>
+                ContainsIgnoreCase(h.EntityName, s) ||
+                ContainsIgnoreCase(h.PreviousGstin, s) ||
+                ContainsIgnoreCase(h.UpdatedGstin, s)).ToList();
+        }
+
+        return rows.Select(h => new GstinUpdateHistoryDto
+        {
+            Id = h.Id,
+            CompanyId = h.CompanyId,
+            AccountId = h.AccountId,
+            EntityName = h.EntityName,
+            EntityType = h.EntityType,
+            BranchId = h.BranchId,
+            PreviousGstin = h.PreviousGstin,
+            UpdatedGstin = h.UpdatedGstin,
+            HsnSac = h.HsnSac ?? string.Empty,
+            EffectiveDate = h.EffectiveDate.ToString("yyyy-MM-dd"),
+            Remarks = h.Remarks ?? string.Empty,
+            UpdatedBy = h.UpdatedBy,
+            UpdatedAt = h.UpdatedAtUtc.ToString("O")
+        }).ToList();
+    }
+
     // ---------------- HELPERS ----------------
 
     private async Task EnsureSufficientCashForPaymentAsync(AccountingVoucher voucher, CancellationToken ct)
@@ -1961,4 +2651,7 @@ public sealed partial class AccountsService : IAccountsService
         string PartyName,
         decimal GrandTotal,
         List<ValidatedVoucherRow> Rows);
+
+    [GeneratedRegex(@"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$", RegexOptions.None, 200)]
+    private static partial Regex GstinRegex();
 }

@@ -56,7 +56,10 @@ public sealed class AuthService : IAuthService
         var normalized = username.ToUpperInvariant();
         var now = DateTime.UtcNow;
 
-        var user = await LoadUserWithRolesAsync(u => u.NormalizedUsername == normalized, asNoTracking: false, ct);
+        var user = await LoadUserWithRolesAsync(
+            u => u.NormalizedUsername == normalized || u.NormalizedEmail == normalized,
+            asNoTracking: false,
+            ct);
 
         if (user is null)
         {

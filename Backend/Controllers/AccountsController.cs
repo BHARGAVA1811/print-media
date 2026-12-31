@@ -107,6 +107,107 @@ public sealed class AccountsController : ControllerBase
         CancellationToken ct = default) =>
         Ok(await _accountsService.GetAccountByIdAsync(id, ct));
 
+    [HttpPost("masters/account-groups")]
+    [ProducesResponseType(typeof(AccountGroupDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<AccountGroupDto>> CreateAccountGroup(
+        [FromBody] UpsertAccountGroupRequestDto request,
+        CancellationToken ct = default)
+    {
+        request.CompanyId ??= Request.Headers["X-Company-Id"].FirstOrDefault();
+        var created = await _accountsService.CreateAccountGroupAsync(request, ct);
+        return StatusCode(StatusCodes.Status201Created, created);
+    }
+
+    [HttpPut("masters/account-groups/{id}")]
+    [ProducesResponseType(typeof(AccountGroupDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<AccountGroupDto>> UpdateAccountGroup(
+        string id,
+        [FromBody] UpsertAccountGroupRequestDto request,
+        CancellationToken ct = default) =>
+        Ok(await _accountsService.UpdateAccountGroupAsync(id, request, ct));
+
+    [HttpPatch("masters/account-groups/{id}/status")]
+    [ProducesResponseType(typeof(AccountGroupDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<AccountGroupDto>> UpdateAccountGroupStatus(
+        string id,
+        [FromBody] UpdateAccountGroupStatusRequestDto request,
+        CancellationToken ct = default) =>
+        Ok(await _accountsService.UpdateAccountGroupStatusAsync(id, request.Status, ct));
+
+    [HttpDelete("masters/account-groups/{id}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<ActionResult<object>> DeleteAccountGroup(string id, CancellationToken ct = default)
+    {
+        await _accountsService.DeleteAccountGroupAsync(id, ct);
+        return Ok(new { deleted = true });
+    }
+
+    [HttpPost("masters/accounts")]
+    [ProducesResponseType(typeof(AccountMasterDto), StatusCodes.Status201Created)]
+    public async Task<ActionResult<AccountMasterDto>> CreateAccount(
+        [FromBody] UpsertAccountMasterRequestDto request,
+        CancellationToken ct = default)
+    {
+        request.CompanyId ??= Request.Headers["X-Company-Id"].FirstOrDefault();
+        var created = await _accountsService.CreateAccountAsync(request, ct);
+        return CreatedAtAction(nameof(GetAccountById), new { id = created.Id }, created);
+    }
+
+    [HttpPut("masters/accounts/{id}")]
+    [ProducesResponseType(typeof(AccountMasterDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<AccountMasterDto>> UpdateAccount(
+        string id,
+        [FromBody] UpsertAccountMasterRequestDto request,
+        CancellationToken ct = default) =>
+        Ok(await _accountsService.UpdateAccountAsync(id, request, ct));
+
+    [HttpPatch("masters/accounts/{id}/status")]
+    [ProducesResponseType(typeof(AccountMasterDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<AccountMasterDto>> UpdateAccountStatus(
+        string id,
+        [FromBody] UpdateAccountMasterStatusRequestDto request,
+        CancellationToken ct = default) =>
+        Ok(await _accountsService.UpdateAccountStatusAsync(id, request.Status, ct));
+
+    [HttpDelete("masters/accounts/{id}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<ActionResult<object>> DeleteAccount(string id, CancellationToken ct = default)
+    {
+        await _accountsService.DeleteAccountAsync(id, ct);
+        return Ok(new { deleted = true });
+    }
+
+    [HttpPost("masters/gstin")]
+    [HttpPost("/api/v1/account-masters/gstin")]
+    [ProducesResponseType(typeof(GstinUpdateResultDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<GstinUpdateResultDto>> UpdateAccountGstin(
+        [FromBody] UpdateAccountGstinRequestDto request,
+        CancellationToken ct = default)
+    {
+        var userId = RequireCurrentUserId();
+        return Ok(await _accountsService.UpdateAccountGstinAsync(userId, request, ct));
+    }
+
+    [HttpGet("masters/gstin/history")]
+    [HttpGet("/api/v1/account-masters/gstin/history")]
+    [ProducesResponseType(typeof(IReadOnlyList<GstinUpdateHistoryDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<GstinUpdateHistoryDto>>> GetGstinUpdateHistory(
+        [FromQuery] string? companyId = null,
+        [FromQuery] string? branchId = null,
+        [FromQuery] string? entityType = null,
+        [FromQuery] string? fromDate = null,
+        [FromQuery] string? toDate = null,
+        [FromQuery] string? search = null,
+        CancellationToken ct = default) =>
+        Ok(await _accountsService.GetGstinUpdateHistoryAsync(
+            ResolveHeader(companyId, "X-Company-Id"),
+            ResolveHeader(branchId, "X-Branch-Id", "ALL"),
+            entityType, fromDate, toDate, search, ct));
+
     // ---------------- VOUCHERS ----------------
 
     [HttpGet("vouchers")]
@@ -291,6 +392,84 @@ public sealed class AccountsController : ControllerBase
         query.BranchId = ResolveHeader(query.BranchId, "X-Branch-Id", "ALL");
         query.FinancialYearId = ResolveHeader(query.FinancialYearId, "X-Financial-Year-Id", "2026-2027");
         return Ok(await _accountsService.GetTrialBalanceAsync(query, ct));
+    }
+
+    // ---------------- LEDGERS & GST REGISTERS ----------------
+
+    [HttpGet("ledgers/accounts")]
+    [ProducesResponseType(typeof(AccountsLedgerResponseDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<AccountsLedgerResponseDto>> GetAccountsLedger(
+        [FromQuery] AccountsLedgerQueryDto query,
+        CancellationToken ct = default)
+    {
+        query.CompanyId = ResolveHeader(query.CompanyId, "X-Company-Id");
+        query.BranchId = ResolveHeader(query.BranchId, "X-Branch-Id", "ALL");
+        query.FinancialYearId = ResolveHeader(query.FinancialYearId, "X-Financial-Year-Id", "2026-2027");
+        return Ok(await _accountsService.GetAccountsLedgerAsync(query, ct));
+    }
+
+    [HttpGet("ledgers/{accountId}")]
+    [ProducesResponseType(typeof(AccountsLedgerResponseDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<AccountsLedgerResponseDto>> GetLedgerByAccountId(
+        string accountId,
+        [FromQuery] AccountsLedgerQueryDto query,
+        CancellationToken ct = default)
+    {
+        query.CompanyId = ResolveHeader(query.CompanyId, "X-Company-Id");
+        query.BranchId = ResolveHeader(query.BranchId, "X-Branch-Id", "ALL");
+        query.FinancialYearId = ResolveHeader(query.FinancialYearId, "X-Financial-Year-Id", "2026-2027");
+        query.AccountId = accountId;
+        return Ok(await _accountsService.GetAccountsLedgerAsync(query, ct));
+    }
+
+    [HttpGet("ledgers/group")]
+    [ProducesResponseType(typeof(GroupLedgerResponseDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<GroupLedgerResponseDto>> GetGroupAccountsLedger(
+        [FromQuery] GroupLedgerQueryDto query,
+        CancellationToken ct = default)
+    {
+        query.CompanyId = ResolveHeader(query.CompanyId, "X-Company-Id");
+        query.BranchId = ResolveHeader(query.BranchId, "X-Branch-Id", "ALL");
+        query.FinancialYearId = ResolveHeader(query.FinancialYearId, "X-Financial-Year-Id", "2026-2027");
+        return Ok(await _accountsService.GetGroupAccountsLedgerAsync(query, ct));
+    }
+
+    [HttpGet("group-ledgers/{groupId}")]
+    [ProducesResponseType(typeof(GroupLedgerResponseDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<GroupLedgerResponseDto>> GetGroupLedgerById(
+        string groupId,
+        [FromQuery] GroupLedgerQueryDto query,
+        CancellationToken ct = default)
+    {
+        query.CompanyId = ResolveHeader(query.CompanyId, "X-Company-Id");
+        query.BranchId = ResolveHeader(query.BranchId, "X-Branch-Id", "ALL");
+        query.FinancialYearId = ResolveHeader(query.FinancialYearId, "X-Financial-Year-Id", "2026-2027");
+        query.AccountGroupId = groupId;
+        return Ok(await _accountsService.GetGroupAccountsLedgerAsync(query, ct));
+    }
+
+    [HttpGet("registers/gst-print")]
+    [ProducesResponseType(typeof(GstRegisterResponseDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<GstRegisterResponseDto>> GetPrintMediaGstRegister(
+        [FromQuery] GstRegisterQueryDto query,
+        CancellationToken ct = default)
+    {
+        query.CompanyId = ResolveHeader(query.CompanyId, "X-Company-Id");
+        query.BranchId = ResolveHeader(query.BranchId, "X-Branch-Id", "ALL");
+        query.FinancialYearId = ResolveHeader(query.FinancialYearId, "X-Financial-Year-Id", "2026-2027");
+        return Ok(await _accountsService.GetGstRegisterAsync("Print", query, ct));
+    }
+
+    [HttpGet("registers/gst-electronic")]
+    [ProducesResponseType(typeof(GstRegisterResponseDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<GstRegisterResponseDto>> GetElectronicMediaGstRegister(
+        [FromQuery] GstRegisterQueryDto query,
+        CancellationToken ct = default)
+    {
+        query.CompanyId = ResolveHeader(query.CompanyId, "X-Company-Id");
+        query.BranchId = ResolveHeader(query.BranchId, "X-Branch-Id", "ALL");
+        query.FinancialYearId = ResolveHeader(query.FinancialYearId, "X-Financial-Year-Id", "2026-2027");
+        return Ok(await _accountsService.GetGstRegisterAsync("Electronic", query, ct));
     }
 
     private AccountsScopeQueryDto ApplyHeaderDefaults(AccountsScopeQueryDto q) =>

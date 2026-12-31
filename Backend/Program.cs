@@ -50,6 +50,7 @@ builder.Services.AddScoped<ICompanyService, CompanyService>();
 builder.Services.AddScoped<IBranchService, BranchService>();
 builder.Services.AddScoped<IPlacesService, PlacesService>();
 builder.Services.AddScoped<IAccountsService, AccountsService>();
+builder.Services.AddScoped<IPayrollLeaveService, PayrollLeaveService>();
 builder.Services.AddScoped<IDashboardService, DashboardService>();
 builder.Services.AddScoped<IBillingMasterService, BillingMasterService>();
 builder.Services.AddScoped<IPrintMediaOrderService, PrintMediaOrderService>();
@@ -57,12 +58,18 @@ builder.Services.AddScoped<IElectronicMediaOrderService, ElectronicMediaOrderSer
 builder.Services.AddScoped<IPrintReleaseOrderService, PrintReleaseOrderService>();
 builder.Services.AddScoped<IElectronicReleaseOrderService, ElectronicReleaseOrderService>();
 builder.Services.AddScoped<IRoDiaryService, RoDiaryService>();
+builder.Services.AddScoped<IPayrollService, PayrollService>();
 builder.Services.AddScoped<IRoReportService, RoReportService>();
+<<<<<<< HEAD
 builder.Services.AddScoped<IClientBillService, ClientBillService>();
 builder.Services.AddScoped<IClientBillReportService, ClientBillReportService>();
 builder.Services.AddScoped<ISupplierBillService, SupplierBillService>();
 builder.Services.AddScoped<ISupplierBillReportService, SupplierBillReportService>();
 builder.Services.AddScoped<IRecoveryService, RecoveryService>();
+=======
+builder.Services.AddScoped<IAttendanceService, AttendanceService>();
+builder.Services.AddScoped<IAdminUserService, AdminUserService>();
+>>>>>>> 43a5f0a4bc3ff714799c94fb660434a453bd8491
 
 // --- Controllers & Consistent ProblemDetails Validation Responses ---
 builder.Services.AddControllers()
@@ -213,7 +220,7 @@ builder.Services.AddSwaggerGen(options =>
     var securityScheme = new OpenApiSecurityScheme
     {
         Name = "Authorization",
-        Description = "Enter JWT Bearer token: Bearer {token}",
+        Description = "Paste ONLY the JWT accessToken (do NOT include the 'Bearer ' prefix — Swagger adds it automatically).",
         In = ParameterLocation.Header,
         Type = SecuritySchemeType.Http,
         Scheme = "bearer",
@@ -249,15 +256,20 @@ using (var scope = app.Services.CreateScope())
         await DashboardSchemaAndSeeder.EnsureSchemaAsync(db, logger);
         await OrderSchemaAndSeeder.EnsureSchemaAsync(db, logger);
         await ReleaseOrderSchemaAndSeeder.EnsureSchemaAsync(db, logger);
+<<<<<<< HEAD
         await ClientBillSchemaAndSeeder.EnsureSchemaAsync(db, logger);
         await SupplierBillSchemaAndSeeder.EnsureSchemaAsync(db, logger);
         await RecoverySchemaAndSeeder.EnsureSchemaAsync(db, logger);
+=======
+        await PayrollSchemaAndSeeder.EnsureSchemaAsync(db, logger);
+>>>>>>> 43a5f0a4bc3ff714799c94fb660434a453bd8491
         if (app.Environment.IsDevelopment())
         {
             await DashboardSchemaAndSeeder.SeedSampleDataIfEmptyAsync(db, logger);
             await OrderSchemaAndSeeder.SeedSampleDataIfEmptyAsync(db, logger);
             await ReleaseOrderSchemaAndSeeder.SeedSamplePrintRosIfEmptyAsync(db, logger);
             await ReleaseOrderSchemaAndSeeder.SeedSampleElectronicRosIfEmptyAsync(db, logger);
+            await PayrollSchemaAndSeeder.SeedSampleDataIfEmptyAsync(db, logger);
         }
     }
     catch (Exception ex)
@@ -278,6 +290,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI(options =>
     {
         options.SwaggerEndpoint("/swagger/v1/swagger.json", "Print Media Billing ERP API v1");
+        options.EnablePersistAuthorization();
     });
 }
 else
