@@ -8,8 +8,7 @@ import {
   SearchableDropdown,
   StatusBadge,
 } from '../../../../components';
-import { editionService } from '../../../../services/editionService';
-import { publicationService } from '../../../../services/publicationService';
+import { billingMasterGatewayService } from '../../../../services/billingMasterGatewayService';
 import { useCompany } from '../../../../hooks/useCompany';
 import { useToast } from '../../../../hooks/useToast';
 import { exportRowsToCsv } from '../../../../utils/exportCsv';
@@ -36,8 +35,8 @@ export function EditionsList() {
   useEffect(() => {
     let active = true;
     Promise.all([
-      editionService.getAll({ companyId }),
-      publicationService.getAll({ companyId }),
+      billingMasterGatewayService.editions.getAll({ companyId }),
+      billingMasterGatewayService.publications.getAll({ companyId }),
     ])
       .then(([editionList, pubList]) => {
         if (!active) return;
@@ -87,7 +86,7 @@ export function EditionsList() {
   ];
 
   const handleToggleStatus = async (row) => {
-    const updated = await editionService.toggleStatus(row.id);
+    const updated = await billingMasterGatewayService.editions.toggleStatus(row.id);
     if (updated) {
       addToast({ type: 'info', title: `Record ${updated.status}`, message: updated.name });
       setReloadTick((t) => t + 1);
@@ -97,7 +96,7 @@ export function EditionsList() {
   const handleDelete = async () => {
     if (!deleteTarget) return;
     try {
-      await editionService.remove(deleteTarget.id);
+      await billingMasterGatewayService.editions.remove(deleteTarget.id);
       addToast({ type: 'success', title: 'Deleted', message: `${deleteTarget.name} removed.` });
       setDeleteTarget(null);
       setReloadTick((t) => t + 1);

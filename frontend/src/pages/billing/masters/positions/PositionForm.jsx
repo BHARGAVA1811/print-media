@@ -7,9 +7,7 @@ import {
   InputField,
   SearchableDropdown,
 } from '../../../../components';
-import { positionService } from '../../../../services/positionService';
-import { publicationService } from '../../../../services/publicationService';
-import { accountService } from '../../../../services/accountService';
+import { billingMasterGatewayService } from '../../../../services/billingMasterGatewayService';
 import { useCompany } from '../../../../hooks/useCompany';
 import { useToast } from '../../../../hooks/useToast';
 import './PositionForm.css';
@@ -44,8 +42,8 @@ export function PositionForm({ mode = 'create' }) {
   useEffect(() => {
     let active = true;
     Promise.all([
-      accountService.getSupplierAccounts({ companyId, includeInactive: isView }),
-      publicationService.getAll({ companyId, status: isView ? 'all' : 'Active' }),
+      billingMasterGatewayService.getSupplierAccounts({ companyId, includeInactive: isView }),
+      billingMasterGatewayService.publications.getAll({ companyId, status: isView ? 'all' : 'Active' }),
     ]).then(([sups, pubs]) => {
       if (!active) return;
       setSuppliers(sups);
@@ -53,7 +51,7 @@ export function PositionForm({ mode = 'create' }) {
     });
 
     if (id) {
-      positionService.getById(id, companyId).then((rec) => {
+      billingMasterGatewayService.positions.getById(id, companyId).then((rec) => {
         if (!active || !rec) return;
         setForm({
           code: rec.code || '',
@@ -66,7 +64,7 @@ export function PositionForm({ mode = 'create' }) {
         });
       });
     } else {
-      positionService.getNextCode(companyId, 'Print Media').then((code) => {
+      billingMasterGatewayService.positions.getNextCode(companyId, 'Print Media').then((code) => {
         if (active) setForm((prev) => ({ ...prev, code }));
       });
     }
@@ -91,7 +89,7 @@ export function PositionForm({ mode = 'create' }) {
   }, [publications, form.mediaType, form.supplierId]);
 
   const handleMediaChange = async (nextType) => {
-    const nextCode = !isEdit && !isView ? await positionService.getNextCode(companyId, nextType) : form.code;
+    const nextCode = !isEdit && !isView ? await billingMasterGatewayService.positions.getNextCode(companyId, nextType) : form.code;
     setForm((prev) => ({
       ...prev,
       mediaType: nextType,
@@ -128,14 +126,14 @@ export function PositionForm({ mode = 'create' }) {
     setSaving(true);
     try {
       if (isEdit && id) {
-        await positionService.update(id, { ...form, companyId });
+        await billingMasterGatewayService.positions.update(id, { ...form, companyId });
         addToast({ type: 'success', title: 'Updated', message: `${form.name} updated.` });
         navigate('/billing/masters/positions');
       } else {
-        await positionService.create({ ...form, companyId });
+        await billingMasterGatewayService.positions.create({ ...form, companyId });
         addToast({ type: 'success', title: 'Saved', message: `${form.name} created.` });
         if (stayAndReset) {
-          const nextCode = await positionService.getNextCode(companyId, form.mediaType);
+          const nextCode = await billingMasterGatewayService.positions.getNextCode(companyId, form.mediaType);
           setForm((prev) => ({
             ...prev,
             code: nextCode,

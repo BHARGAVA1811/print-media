@@ -60,16 +60,13 @@ builder.Services.AddScoped<IElectronicReleaseOrderService, ElectronicReleaseOrde
 builder.Services.AddScoped<IRoDiaryService, RoDiaryService>();
 builder.Services.AddScoped<IPayrollService, PayrollService>();
 builder.Services.AddScoped<IRoReportService, RoReportService>();
-<<<<<<< HEAD
 builder.Services.AddScoped<IClientBillService, ClientBillService>();
 builder.Services.AddScoped<IClientBillReportService, ClientBillReportService>();
 builder.Services.AddScoped<ISupplierBillService, SupplierBillService>();
 builder.Services.AddScoped<ISupplierBillReportService, SupplierBillReportService>();
 builder.Services.AddScoped<IRecoveryService, RecoveryService>();
-=======
 builder.Services.AddScoped<IAttendanceService, AttendanceService>();
 builder.Services.AddScoped<IAdminUserService, AdminUserService>();
->>>>>>> 43a5f0a4bc3ff714799c94fb660434a453bd8491
 
 // --- Controllers & Consistent ProblemDetails Validation Responses ---
 builder.Services.AddControllers()
@@ -256,13 +253,11 @@ using (var scope = app.Services.CreateScope())
         await DashboardSchemaAndSeeder.EnsureSchemaAsync(db, logger);
         await OrderSchemaAndSeeder.EnsureSchemaAsync(db, logger);
         await ReleaseOrderSchemaAndSeeder.EnsureSchemaAsync(db, logger);
-<<<<<<< HEAD
         await ClientBillSchemaAndSeeder.EnsureSchemaAsync(db, logger);
         await SupplierBillSchemaAndSeeder.EnsureSchemaAsync(db, logger);
         await RecoverySchemaAndSeeder.EnsureSchemaAsync(db, logger);
-=======
+        await BillingMasterSchemaAndSeeder.EnsureSchemaAsync(db, logger);
         await PayrollSchemaAndSeeder.EnsureSchemaAsync(db, logger);
->>>>>>> 43a5f0a4bc3ff714799c94fb660434a453bd8491
         if (app.Environment.IsDevelopment())
         {
             await DashboardSchemaAndSeeder.SeedSampleDataIfEmptyAsync(db, logger);

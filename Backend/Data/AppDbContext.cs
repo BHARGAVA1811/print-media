@@ -980,6 +980,9 @@ public sealed class AppDbContext : DbContext
             entity.Property(x => x.Code).HasMaxLength(32).IsRequired();
             entity.Property(x => x.Name).HasMaxLength(200).IsRequired();
             entity.Property(x => x.MediaType).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Description).HasMaxLength(1000);
+            entity.Property(x => x.CreatedAtUtc).HasColumnType("datetime(6)");
+            entity.Property(x => x.UpdatedAtUtc).HasColumnType("datetime(6)");
             entity.HasIndex(x => new { x.CompanyId, x.SupplierId, x.MediaType });
         });
 
@@ -1001,10 +1004,14 @@ public sealed class AppDbContext : DbContext
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Id).HasMaxLength(64);
             entity.Property(x => x.CompanyId).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.SupplierId).HasMaxLength(64);
             entity.Property(x => x.PublicationId).HasMaxLength(64).IsRequired();
             entity.Property(x => x.Code).HasMaxLength(32).IsRequired();
             entity.Property(x => x.Name).HasMaxLength(160).IsRequired();
             entity.Property(x => x.MediaType).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Description).HasMaxLength(1000);
+            entity.Property(x => x.CreatedAtUtc).HasColumnType("datetime(6)");
+            entity.Property(x => x.UpdatedAtUtc).HasColumnType("datetime(6)");
             entity.HasIndex(x => new { x.CompanyId, x.PublicationId, x.MediaType });
         });
 
@@ -1014,10 +1021,14 @@ public sealed class AppDbContext : DbContext
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Id).HasMaxLength(64);
             entity.Property(x => x.CompanyId).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.SupplierId).HasMaxLength(64);
             entity.Property(x => x.PublicationId).HasMaxLength(64).IsRequired();
             entity.Property(x => x.Code).HasMaxLength(32).IsRequired();
             entity.Property(x => x.Name).HasMaxLength(160).IsRequired();
             entity.Property(x => x.MediaType).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Description).HasMaxLength(1000);
+            entity.Property(x => x.CreatedAtUtc).HasColumnType("datetime(6)");
+            entity.Property(x => x.UpdatedAtUtc).HasColumnType("datetime(6)");
             entity.HasIndex(x => new { x.CompanyId, x.PublicationId, x.MediaType });
         });
 
@@ -1028,6 +1039,8 @@ public sealed class AppDbContext : DbContext
             entity.Property(x => x.Id).HasMaxLength(64);
             entity.Property(x => x.Code).HasMaxLength(32).IsRequired();
             entity.Property(x => x.Name).HasMaxLength(80).IsRequired();
+            entity.Property(x => x.CreatedAtUtc).HasColumnType("datetime(6)");
+            entity.Property(x => x.UpdatedAtUtc).HasColumnType("datetime(6)");
         });
 
         modelBuilder.Entity<OrderForm>(entity =>

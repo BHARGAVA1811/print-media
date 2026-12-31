@@ -7,7 +7,7 @@ import {
   MasterPageHeader,
   StatusBadge,
 } from '../../../../components';
-import { languageService } from '../../../../services/languageService';
+import { billingMasterGatewayService } from '../../../../services/billingMasterGatewayService';
 import { useToast } from '../../../../hooks/useToast';
 import { exportRowsToCsv } from '../../../../utils/exportCsv';
 import './LanguagesList.css';
@@ -27,7 +27,7 @@ export function LanguagesList() {
 
   useEffect(() => {
     let active = true;
-    languageService
+    billingMasterGatewayService.languages
       .getAll()
       .then((list) => {
         if (!active) return;
@@ -66,7 +66,7 @@ export function LanguagesList() {
   ];
 
   const handleToggleStatus = async (row) => {
-    const updated = await languageService.toggleStatus(row.id);
+    const updated = await billingMasterGatewayService.languages.toggleStatus(row.id);
     if (updated) {
       addToast({ type: 'info', title: `Record ${updated.status}`, message: updated.name });
       setReloadTick((t) => t + 1);
@@ -76,7 +76,7 @@ export function LanguagesList() {
   const handleDelete = async () => {
     if (!deleteTarget) return;
     try {
-      await languageService.remove(deleteTarget.id);
+      await billingMasterGatewayService.languages.remove(deleteTarget.id);
       addToast({ type: 'success', title: 'Deleted', message: `${deleteTarget.name} removed.` });
       setDeleteTarget(null);
       setReloadTick((t) => t + 1);

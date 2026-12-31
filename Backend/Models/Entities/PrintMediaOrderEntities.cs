@@ -19,7 +19,10 @@ public sealed class PublicationMaster
     public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public string MediaType { get; set; } = "Print Media"; // Print Media | Electronic Media
+    public string? Description { get; set; }
     public bool IsActive { get; set; } = true;
+    public DateTime? CreatedAtUtc { get; set; }
+    public DateTime? UpdatedAtUtc { get; set; }
 }
 
 public sealed class ExecutiveMaster
@@ -36,22 +39,30 @@ public sealed class EditionMaster
 {
     public string Id { get; set; } = string.Empty;
     public string CompanyId { get; set; } = string.Empty;
+    public string? SupplierId { get; set; }
     public string PublicationId { get; set; } = string.Empty;
     public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public string MediaType { get; set; } = "Print Media";
+    public string? Description { get; set; }
     public bool IsActive { get; set; } = true;
+    public DateTime? CreatedAtUtc { get; set; }
+    public DateTime? UpdatedAtUtc { get; set; }
 }
 
 public sealed class PositionMaster
 {
     public string Id { get; set; } = string.Empty;
     public string CompanyId { get; set; } = string.Empty;
+    public string? SupplierId { get; set; }
     public string PublicationId { get; set; } = string.Empty;
     public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public string MediaType { get; set; } = "Print Media";
+    public string? Description { get; set; }
     public bool IsActive { get; set; } = true;
+    public DateTime? CreatedAtUtc { get; set; }
+    public DateTime? UpdatedAtUtc { get; set; }
 }
 
 public sealed class LanguageMaster
@@ -60,6 +71,8 @@ public sealed class LanguageMaster
     public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public bool IsActive { get; set; } = true;
+    public DateTime? CreatedAtUtc { get; set; }
+    public DateTime? UpdatedAtUtc { get; set; }
 }
 
 public sealed class OrderForm
