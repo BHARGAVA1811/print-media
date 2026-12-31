@@ -35,6 +35,7 @@ const { clientBillService } = await import('../src/services/clientBillService.js
 const { accountService } = await import('../src/services/accountService.js');
 const { employeeService } = await import('../src/services/employeeService.js');
 const { dashboardService } = await import('../src/services/dashboardService.js');
+const { default: apiClient } = await import('../src/api/apiClient.js');
 const { dataProvider } = await import('../src/providers/dataProvider.js');
 
 const VALID_PNG_DATA_URL =
@@ -78,9 +79,13 @@ function buildValidCompanyPayload(overrides = {}) {
   };
 }
 
+const { setRegisteredFinancialYears } = await import('../src/models/financialYearModel.js');
+const { TEST_FINANCIAL_YEARS } = await import('./helpers/financialYearFixtures.js');
+
 describe('Dynamic Company Creation, Persistence, Validation & Isolation', () => {
   beforeEach(() => {
     memoryStorage.clear();
+    setRegisteredFinancialYears(TEST_FINANCIAL_YEARS);
   });
 
   it('preserves the 4 seed companies without duplication and enforces admin permissions', async () => {
@@ -312,19 +317,54 @@ describe('Dynamic Company Creation, Persistence, Validation & Isolation', () => 
       })
     );
 
-    const [orders, ros, bills, accounts, employees, dash] = await Promise.all([
-      orderService.getOrderForms({ companyId: active.id, financialYearId: '2026-2027' }),
-      releaseOrderService.getReleaseOrders({ companyId: active.id, financialYearId: '2026-2027' }),
-      clientBillService.getClientBills({ companyId: active.id, financialYearId: '2026-2027' }),
-      accountService.getAll({ companyId: active.id }),
-      employeeService.getEmployees({ companyId: active.id }),
-      dashboardService.getDashboardData({
-        companyId: active.id,
-        branchId: 'ALL',
-        financialYearId: '2026-2027',
-        datePreset: 'this_fy',
-      }),
-    ]);
+    const originalAdapter = apiClient.raw.defaults.adapter;
+    apiClient.raw.defaults.adapter = async (config) => ({
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+      config,
+      data: {
+        range: { preset: 'this_fy', startDate: '2026-04-01', endDate: '2027-03-31', spanDays: 365 },
+        lastUpdated: new Date().toISOString(),
+        kpis: [
+          {
+            id: 'total-client-billing',
+            title: 'Total Client Billing',
+            value: 0,
+            isCurrency: true,
+            description: '0 client invoice(s) in period',
+            statusTone: 'info',
+            icon: 'Receipt',
+            to: '/billing/client-bills',
+          },
+        ],
+        billingVsCollections: [],
+        mediaDistribution: { total: 0, items: [] },
+        outstandingAging: { totalOutstanding: 0, cutoffDate: '2027-03-31', buckets: [] },
+        publisherExpenses: { printTotal: 0, electronicTotal: 0, combinedTotal: 0, series: [] },
+        recentReleaseOrders: [],
+        recentClientBills: [],
+        upcomingSchedule: [],
+        pendingTasks: [],
+      },
+    });
+    let orders, ros, bills, accounts, employees, dash;
+    try {
+      [orders, ros, bills, accounts, employees, dash] = await Promise.all([
+        orderService.getOrderForms({ companyId: active.id, financialYearId: '2026-2027' }),
+        releaseOrderService.getReleaseOrders({ companyId: active.id, financialYearId: '2026-2027' }),
+        clientBillService.getClientBills({ companyId: active.id, financialYearId: '2026-2027' }),
+        accountService.getAll({ companyId: active.id }),
+        employeeService.getEmployees({ companyId: active.id }),
+        dashboardService.getDashboardData({
+          companyId: active.id,
+          branchId: 'ALL',
+          financialYearId: '2026-2027',
+          datePreset: 'this_fy',
+        }),
+      ]);
+    } finally {
+      apiClient.raw.defaults.adapter = originalAdapter;
+    }
 
     assert.equal(orders.length, 0);
     assert.equal(ros.length, 0);

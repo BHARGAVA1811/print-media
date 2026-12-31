@@ -115,6 +115,48 @@
   gap: var(--space-2);
 }
 
+.screen-print-details__state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.screen-print-details__warn-banner {
+  padding: var(--space-3) var(--space-4);
+  background-color: var(--color-warning-bg, #fff7ed);
+  border: 1px solid var(--color-warning-border, #fed7aa);
+  border-radius: var(--radius-sm);
+  color: var(--color-warning-text, #9a3412);
+  font-size: var(--text-sm);
+}
+
+.screen-print-details__deps-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--space-3);
+}
+
+.screen-print-details__dep-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-bg-subtle, var(--color-bg-surface));
+  text-align: left;
+  cursor: pointer;
+}
+
+.screen-print-details__dep-item:hover {
+  border-color: var(--color-primary, #4f46e5);
+}
+
+.screen-print-details__dep-meta {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
 @media (max-width: 900px) {
   .screen-print-details__cards,
   .screen-print-details__dl {

@@ -118,6 +118,7 @@ export function CompanyDeleteModal({
   onClose,
   onConfirmDelete,
   onDeactivateInstead,
+  onRetryDependencies,
 }) {
   const [confirmCode, setConfirmCode] = useState('');
   const [trackedSessionKey, setTrackedSessionKey] = useState('');
@@ -188,6 +189,17 @@ export function CompanyDeleteModal({
                   Permanent deletion is disabled until dependency checks complete safely. Please
                   retry or deactivate the company instead.
                 </p>
+                {onRetryDependencies && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => onRetryDependencies(company)}
+                    style={{ marginTop: '8px' }}
+                  >
+                    Retry Dependency Check
+                  </Button>
+                )}
               </div>
             </div>
           ) : !canDelete ? (
@@ -227,7 +239,10 @@ export function CompanyDeleteModal({
                       <strong>Ambiguous Ownership Detected</strong>
                       <p>
                         Unlinked records without verifiable company ownership exist in:{' '}
-                        {dependencyReport.ambiguousCollections.map((c) => c.label).join(', ')}.
+                        {dependencyReport.ambiguousCollections
+                          .map((c) => (typeof c === 'string' ? c : c?.label || c?.key || String(c)))
+                          .join(', ')}
+                        .
                       </p>
                     </div>
                   </div>

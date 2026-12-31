@@ -1,0 +1,55 @@
+.pm-user-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-full);
+  background: linear-gradient(135deg, #EDE4FC 0%, #D5C5E8 100%);
+  border: 1px solid var(--color-border-strong);
+  color: var(--color-primary-active);
+  font-weight: var(--font-bold);
+  overflow: hidden;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.pm-user-avatar__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.pm-user-avatar__initials {
+  line-height: 1;
+  letter-spacing: 0.02em;
+}
+
+.pm-user-avatar--xs {
+  width: 26px;
+  height: 26px;
+  font-size: 11px;
+}
+
+.pm-user-avatar--sm {
+  width: 32px;
+  height: 32px;
+  font-size: var(--text-xs);
+}
+
+.pm-user-avatar--md {
+  width: 40px;
+  height: 40px;
+  font-size: var(--text-sm);
+}
+
+.pm-user-avatar--lg {
+  width: 64px;
+  height: 64px;
+  font-size: var(--text-lg);
+}
+
+.pm-user-avatar--xl {
+  width: 88px;
+  height: 88px;
+  font-size: var(--text-2xl);
+}

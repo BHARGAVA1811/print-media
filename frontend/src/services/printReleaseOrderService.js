@@ -2,6 +2,7 @@ import apiClient, { withConcurrencyConfig, withIdempotencyConfig } from './apiCl
 import { API_ENDPOINTS, buildQueryParams } from '../api/apiEndpoints';
 import { dataProvider } from '../providers/dataProvider';
 import { releaseOrderAdapter } from '../adapters/releaseOrderAdapter';
+import { orderAdapter } from '../adapters/orderAdapter';
 import { printROService } from './printROService';
 import { releaseOrderService } from './releaseOrderService';
 import { orderService } from './orderService';
@@ -273,10 +274,14 @@ export const printReleaseOrderService = {
           financialYearId,
           mediaType: 'Print',
         }),
-      httpHandler: () =>
-        apiClient.get(API_ENDPOINTS.orders.printEligibleForRelease, {
+      httpHandler: async () => {
+        const res = await apiClient.get(API_ENDPOINTS.orders.printEligibleForRelease, {
           params: buildQueryParams({ companyId, branchId, financialYearId }),
-        }),
+        });
+        return Array.isArray(res)
+          ? res.map((item) => orderAdapter.fromEligiblePrintOrderDto(item)).filter(Boolean)
+          : [];
+      },
     });
   },
 

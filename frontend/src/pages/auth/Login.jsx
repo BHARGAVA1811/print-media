@@ -1,20 +1,17 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, Info, Lock, LogIn, Newspaper, ShieldCheck, User } from 'lucide-react';
+import { Eye, EyeOff, KeyRound, Lock, LogIn, Newspaper, ShieldCheck, User } from 'lucide-react';
 import brandLogo from '../../assets/brand-logo.svg';
 import mediaIllustration from '../../assets/media-illustration.svg';
 import { Button, Checkbox, InputField, Modal } from '../../components';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
-import { isMockApiMode } from '../../api/apiConfig';
 import './Login.css';
-
-const IS_MOCK_MODE = isMockApiMode();
 
 const CURRENT_YEAR = new Date().getFullYear();
 
 export function Login() {
-  const { login, rememberedUsername } = useAuth();
+  const { login, forgotPassword, rememberedUsername, authError: sessionBootstrapError } = useAuth();
   const { addToast } = useToast();
   const navigate = useNavigate();
 
@@ -25,13 +22,20 @@ export function Login() {
   const [loading, setLoading] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
   const [authError, setAuthError] = useState('');
+
   const [forgotModalOpen, setForgotModalOpen] = useState(false);
   const [forgotUsername, setForgotUsername] = useState('');
+  const [forgotError, setForgotError] = useState('');
+  const [forgotMessage, setForgotMessage] = useState('');
+  const [forgotLoading, setForgotLoading] = useState(false);
 
   const validate = () => {
     const errors = {};
-    if (!username.trim()) {
+    const cleanUser = username.trim();
+    if (!cleanUser) {
       errors.username = 'Username is required.';
+    } else if (cleanUser.length < 2) {
+      errors.username = 'Username must be at least 2 characters.';
     }
     if (!password) {
       errors.password = 'Password is required.';
@@ -42,24 +46,38 @@ export function Login() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (loading) return;
     setAuthError('');
     if (!validate()) return;
 
     setLoading(true);
     try {
-      await login({
+      const res = await login({
         username: username.trim(),
         password,
         rememberUsername: rememberMe,
       });
+      setPassword('');
+      if (res?.mustChangePassword || res?.user?.mustChangePassword) {
+        addToast({
+          type: 'warning',
+          title: 'Password Change Required',
+          message: 'Please set a new password before accessing your workspace.',
+        });
+        navigate('/force-password-change', { replace: true });
+        return;
+      }
       addToast({
         type: 'success',
         title: 'Sign In Successful',
         message: 'Choose your Company and Financial Year to open the workspace.',
       });
-      navigate('/company-selection');
+      navigate('/company-selection', { replace: true });
     } catch (err) {
-      const msg = err.message || 'Invalid credentials.';
+      if (err?.fieldErrors && Object.keys(err.fieldErrors).length > 0) {
+        setFieldErrors((prev) => ({ ...prev, ...err.fieldErrors }));
+      }
+      const msg = err?.message || 'Invalid username or password.';
       setAuthError(msg);
       addToast({
         type: 'error',
@@ -71,26 +89,41 @@ export function Login() {
     }
   };
 
-  const handleFillDemo = () => {
-    if (!IS_MOCK_MODE) return;
-    setUsername('admin');
-    setPassword('Admin@123');
-    setFieldErrors({});
-    setAuthError('');
-  };
-
-  const handleForgotSubmit = (e) => {
-    e.preventDefault();
+  const closeForgotModal = () => {
+    if (forgotLoading) return;
     setForgotModalOpen(false);
     setForgotUsername('');
-    addToast({
-      type: 'info',
-      title: IS_MOCK_MODE ? 'Demonstration Notice' : 'Password Reset Request',
-      message: IS_MOCK_MODE
-        ? 'No real email or OTP was sent. Use demo credentials: admin / Admin@123.'
-        : 'Contact your system administrator or identity portal to reset your password.',
-    });
+    setForgotError('');
+    setForgotMessage('');
   };
+
+  const handleForgotSubmit = async (e) => {
+    e.preventDefault();
+    if (forgotLoading) return;
+
+    const clean = forgotUsername.trim();
+    if (!clean || clean.length < 2) {
+      setForgotError('Please enter your registered username or email (minimum 2 characters).');
+      return;
+    }
+
+    setForgotError('');
+    setForgotMessage('');
+    setForgotLoading(true);
+    try {
+      const res = await forgotPassword({ usernameOrEmail: clean });
+      setForgotMessage(
+        res?.message ||
+          'If an active account matches the provided username or email, password reset instructions have been issued.'
+      );
+    } catch (err) {
+      setForgotError(err?.message || 'Unable to submit password reset request.');
+    } finally {
+      setForgotLoading(false);
+    }
+  };
+
+  const displayedError = authError || sessionBootstrapError;
 
   return (
     <div className="screen-login">
@@ -141,32 +174,6 @@ export function Login() {
             </p>
           </div>
 
-          {IS_MOCK_MODE && (
-            <div className="screen-login__demo-box">
-              <div className="screen-login__demo-header">
-                <span className="screen-login__demo-title">
-                  <Info size={14} />
-                  Demonstration Credentials
-                </span>
-                <button
-                  type="button"
-                  className="screen-login__demo-fill"
-                  onClick={handleFillDemo}
-                >
-                  Autofill
-                </button>
-              </div>
-              <div className="screen-login__demo-creds">
-                <span>
-                  Username: <code>admin</code>
-                </span>
-                <span>
-                  Password: <code>Admin@123</code>
-                </span>
-              </div>
-            </div>
-          )}
-
           <form className="screen-login__form" onSubmit={handleSubmit} noValidate>
             <InputField
               label="Username"
@@ -178,6 +185,7 @@ export function Login() {
                 if (fieldErrors.username) {
                   setFieldErrors((prev) => ({ ...prev, username: '' }));
                 }
+                if (authError) setAuthError('');
               }}
               placeholder="Enter username"
               autoComplete="username"
@@ -196,6 +204,7 @@ export function Login() {
                 if (fieldErrors.password) {
                   setFieldErrors((prev) => ({ ...prev, password: '' }));
                 }
+                if (authError) setAuthError('');
               }}
               placeholder="Enter password"
               autoComplete="current-password"
@@ -223,15 +232,18 @@ export function Login() {
               <button
                 type="button"
                 className="screen-login__forgot-btn"
-                onClick={() => setForgotModalOpen(true)}
+                onClick={() => {
+                  setForgotUsername(username.trim());
+                  setForgotModalOpen(true);
+                }}
               >
                 Forgot Password?
               </button>
             </div>
 
-            {authError && (
+            {displayedError && (
               <div className="screen-login__error" role="alert">
-                {authError}
+                {displayedError}
               </div>
             )}
 
@@ -241,6 +253,7 @@ export function Login() {
               size="lg"
               icon={LogIn}
               loading={loading}
+              disabled={loading}
               fullWidth
             >
               {loading ? 'Signing In...' : 'Sign In'}
@@ -249,53 +262,83 @@ export function Login() {
 
           <footer className="screen-login__footer">
             <span>&copy; {CURRENT_YEAR} Billing Software for Print Media</span>
-            <span>
-              {IS_MOCK_MODE ? 'Frontend Demonstration Build · Mock Auth Only' : 'Enterprise ERP · Connected API Mode'}
-            </span>
+            <span>Enterprise ERP · Secure API Authentication</span>
           </footer>
         </div>
       </main>
 
       <Modal
         isOpen={forgotModalOpen}
-        onClose={() => setForgotModalOpen(false)}
-        title="Forgot Password (Demonstration)"
-        subtitle="Password recovery preview — no real email or OTP is dispatched"
+        onClose={closeForgotModal}
+        title="Forgot Password"
+        subtitle="Request password recovery instructions for your account"
         size="sm"
         footer={
-          <>
-            <Button variant="outline" onClick={() => setForgotModalOpen(false)}>
-              Close
-            </Button>
-            <Button type="submit" form="forgot-demo-form">
-              Acknowledge Demo
-            </Button>
-          </>
+          forgotMessage ? (
+            <>
+              <Button variant="outline" onClick={closeForgotModal}>
+                Close
+              </Button>
+              <Button
+                icon={KeyRound}
+                onClick={() => {
+                  const target = forgotUsername.trim();
+                  closeForgotModal();
+                  navigate(`/reset-password?username=${encodeURIComponent(target)}`);
+                }}
+              >
+                Enter Reset Token
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button variant="outline" onClick={closeForgotModal} disabled={forgotLoading}>
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                form="forgot-password-form"
+                loading={forgotLoading}
+                disabled={forgotLoading}
+              >
+                {forgotLoading ? 'Sending...' : 'Request Reset'}
+              </Button>
+            </>
+          )
         }
       >
         <form
-          id="forgot-demo-form"
+          id="forgot-password-form"
           className="screen-login__modal-form"
           onSubmit={handleForgotSubmit}
+          noValidate
         >
-          <p className="screen-login__modal-note">
-            {IS_MOCK_MODE ? (
-              <>
-                In production, this workflow will connect to your ASP.NET Core Identity endpoint.
-                Because this is a frontend-only demonstration, no email or OTP will be sent. You may
-                sign in using <strong>admin</strong> / <strong>Admin@123</strong>.
-              </>
-            ) : (
-              'Contact your ERP administrator or ASP.NET Core Identity service to recover access to your account.'
-            )}
-          </p>
-          <InputField
-            label="Registered Username"
-            icon={User}
-            value={forgotUsername}
-            onChange={(e) => setForgotUsername(e.target.value)}
-            placeholder="e.g., admin"
-          />
+          {forgotMessage ? (
+            <div className="screen-login__modal-note" role="status">
+              {forgotMessage}
+            </div>
+          ) : (
+            <>
+              <p className="screen-login__modal-note">
+                Enter your registered username or email address. If an active account matches,
+                password reset instructions will be issued.
+              </p>
+              <InputField
+                label="Username or Email"
+                name="usernameOrEmail"
+                icon={User}
+                value={forgotUsername}
+                onChange={(e) => {
+                  setForgotUsername(e.target.value);
+                  if (forgotError) setForgotError('');
+                }}
+                placeholder="Enter username or email"
+                autoComplete="username"
+                error={forgotError}
+                required
+              />
+            </>
+          )}
         </form>
       </Modal>
     </div>

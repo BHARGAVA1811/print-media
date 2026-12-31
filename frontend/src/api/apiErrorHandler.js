@@ -10,11 +10,13 @@ const STATUS_MESSAGES = {
   404: 'The requested record could not be found.',
   409: 'Conflict or duplicate operation detected. Refresh to inspect latest state.',
   422: 'Submitted data failed business validation rules.',
+  423: 'Account is temporarily locked due to repeated failed sign-in attempts. Please try again later.',
   429: 'Too many requests. Wait briefly before retrying.',
   500: 'An unexpected server error occurred. Please try again later.',
   502: 'Upstream service temporarily unavailable (502).',
   503: 'Service temporarily unavailable for maintenance (503).',
   504: 'Server gateway timed out (504). Verify whether the transaction completed before retrying.',
+  530: 'Backend tunnel is temporarily unavailable (530). Confirm the Cloudflare tunnel is running and reachable.',
 };
 
 const STATUS_CODES = {
@@ -24,11 +26,13 @@ const STATUS_CODES = {
   404: 'NOT_FOUND',
   409: 'CONFLICT',
   422: 'UNPROCESSABLE_ENTITY',
+  423: 'ACCOUNT_LOCKED',
   429: 'RATE_LIMITED',
   500: 'SERVER_ERROR',
   502: 'BAD_GATEWAY',
   503: 'SERVICE_UNAVAILABLE',
   504: 'GATEWAY_TIMEOUT',
+  530: 'CLOUDFLARE_TUNNEL_UNAVAILABLE',
 };
 
 function sanitizeFieldErrors(rawErrors) {
@@ -97,15 +101,22 @@ export function normalizeApiError(error) {
   }
 
   const status = Number(response.status || 500);
-  const body = response.data && typeof response.data === 'object' ? response.data : {};
+  const rawBody = response.data;
+  const contentType = String(response.headers?.['content-type'] || response.headers?.get?.('content-type') || '').toLowerCase();
+  const looksLikeHtml =
+    contentType.includes('text/html') ||
+    (typeof rawBody === 'string' && /^\s*(?:<!doctype\s+html|<html[\s>])/i.test(rawBody));
+  const body = rawBody && typeof rawBody === 'object' ? rawBody : {};
 
   // Parse ASP.NET Core ProblemDetails / ValidationProblemDetails OR standard wrapper
-  const problemMessage =
-    body.detail ||
-    body.message ||
-    body.title ||
-    STATUS_MESSAGES[status] ||
-    'Unexpected API error.';
+  const problemMessage = looksLikeHtml
+    ? STATUS_MESSAGES[status] ||
+      'Backend returned an unexpected HTML page instead of JSON. Check tunnel availability and API URL.'
+    : body.detail ||
+      body.message ||
+      body.title ||
+      STATUS_MESSAGES[status] ||
+      'Unexpected API error.';
 
   const fieldErrors = sanitizeFieldErrors(body.errors);
   const firstFieldMsg = Object.values(fieldErrors).flat()[0];
@@ -115,7 +126,7 @@ export function normalizeApiError(error) {
     message: status === 400 && firstFieldMsg && body.title === 'One or more validation errors occurred.'
       ? firstFieldMsg
       : String(problemMessage),
-    code: body.code || STATUS_CODES[status] || `HTTP_${status}`,
+    code: looksLikeHtml && !body.code ? (STATUS_CODES[status] || 'INVALID_RESPONSE') : body.code || STATUS_CODES[status] || `HTTP_${status}`,
     errors: fieldErrors,
     status,
     traceId: body.traceId || '',

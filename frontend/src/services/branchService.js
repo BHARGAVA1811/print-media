@@ -10,7 +10,7 @@ import {
 import { MOCK_BRANCHES } from '../mock/branches';
 import { mockDataService } from './mockDataService';
 import { authService } from './authService';
-import { canPerformAction } from './permissionService';
+import { canPerformAction, isUserAuthorizedForCompanyScope } from './permissionService';
 import {
   isRequired,
   isValidEmail,
@@ -261,6 +261,18 @@ export const branchService = {
       throw new Error(
         `Branch "${match.name}" (${match.code}) is currently Inactive and cannot be used for new transactions.`
       );
+    }
+    const activeUser = authService.getStoredSession();
+    if (activeUser) {
+      if (!isUserAuthorizedForCompanyScope(activeUser, companyId)) {
+        throw new Error('Unauthorized: You do not have access to this company.');
+      }
+      const allowed = authService.filterBranchesForUser(activeUser, companyId, [match]);
+      if (allowed.length === 0) {
+        throw new Error(
+          `Unauthorized: You do not have access to branch "${match.name}" (${match.code}).`
+        );
+      }
     }
     return match;
   },

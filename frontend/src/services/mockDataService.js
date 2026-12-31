@@ -70,6 +70,7 @@ import {
 } from '../mock/accountsData';
 import { MOCK_COMPANIES } from '../mock/companies';
 import { buildInitialCompanyBranches, createSeedBranchRecord } from '../mock/branches';
+import { SEED_ROLES, SEED_USERS } from '../mock/users';
 
 const STORE_KEY = 'agency_mock_db_v1';
 
@@ -177,6 +178,13 @@ const INITIAL_DB = {
 
   // Phase 12 Document Settings & Branding Preferences (non-destructive per company)
   documentSettings: SEED_DOCUMENT_SETTINGS,
+
+  // Phase 16 Dynamic Admin, User Management, RBAC & Audit Logs (seeded once, never re-seeded after edit/delete)
+  userSeedInitialized: true,
+  roles: SEED_ROLES.map((r) => ({ ...r, permissions: [...r.permissions] })),
+  users: SEED_USERS.map((u) => ({ ...u })),
+  deletedUserIds: [],
+  userAuditLogs: [],
 };
 
 function discoverMissingUsedBranches(db) {
@@ -453,6 +461,37 @@ function migrateDbNonDestructively(existing) {
     );
     if (missingDocSets.length > 0) {
       db.documentSettings = [...db.documentSettings, ...missingDocSets];
+      mutated = true;
+    }
+  }
+
+  // Non-destructive Phase 16 migration: seed roles & initial demo users ONLY ONCE
+  if (!existing?.userSeedInitialized) {
+    if (!Array.isArray(db.roles) || db.roles.length === 0) {
+      db.roles = SEED_ROLES.map((r) => ({ ...r, permissions: [...r.permissions] }));
+    }
+    if (!Array.isArray(db.users) || db.users.length === 0) {
+      db.users = SEED_USERS.map((u) => ({ ...u }));
+    }
+    if (!Array.isArray(db.deletedUserIds)) {
+      db.deletedUserIds = [];
+    }
+    if (!Array.isArray(db.userAuditLogs)) {
+      db.userAuditLogs = [];
+    }
+    db.userSeedInitialized = true;
+    mutated = true;
+  } else {
+    if (!Array.isArray(db.roles)) {
+      db.roles = SEED_ROLES.map((r) => ({ ...r, permissions: [...r.permissions] }));
+      mutated = true;
+    }
+    if (!Array.isArray(db.deletedUserIds)) {
+      db.deletedUserIds = [];
+      mutated = true;
+    }
+    if (!Array.isArray(db.userAuditLogs)) {
+      db.userAuditLogs = [];
       mutated = true;
     }
   }

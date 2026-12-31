@@ -5,29 +5,48 @@ import Button from './Button';
 import Card from './Card';
 import DataTable from './DataTable';
 import StatusBadge from './StatusBadge';
+import DashboardErrorState from './DashboardErrorState';
 import { formatDateDDMMYYYY } from '../utils/dateUtils';
 import { formatShortINR } from '../utils/financialUtils';
 import './RecentReleaseOrders.css';
 
-export function RecentReleaseOrders({ orders = [], loading = false }) {
-  const [mediaFilter, setMediaFilter] = useState('All');
+export function RecentReleaseOrders({
+  orders = [],
+  mediaFilter = undefined,
+  onMediaFilterChange = null,
+  loading = false,
+  error = '',
+  onRetry,
+}) {
+  const [internalFilter, setInternalFilter] = useState('All');
   const navigate = useNavigate();
 
+  const activeFilter = mediaFilter !== undefined ? mediaFilter : internalFilter;
+
+  const handleFilterClick = (type) => {
+    if (onMediaFilterChange) {
+      onMediaFilterChange(type);
+    } else {
+      setInternalFilter(type);
+    }
+  };
+
   const filtered = useMemo(() => {
-    if (mediaFilter === 'All') return orders;
-    return orders.filter((ro) => ro.mediaType === mediaFilter);
-  }, [orders, mediaFilter]);
+    const safeOrders = Array.isArray(orders) ? orders : [];
+    if (onMediaFilterChange || activeFilter === 'All') return safeOrders;
+    return safeOrders.filter((ro) => ro.mediaType === activeFilter);
+  }, [orders, activeFilter, onMediaFilterChange]);
 
   const handleViewRo = (ro) => {
-    const target =
+    const basePath =
       ro.mediaType === 'Electronic'
         ? '/billing/release-orders/electronic'
         : '/billing/release-orders/print';
-    navigate(target, {
-      state: {
-        previewNotice: `Detail screen for ${ro.roNumber} will be implemented in a future phase.`,
-      },
-    });
+    if (ro.id) {
+      navigate(`${basePath}/${encodeURIComponent(ro.id)}`);
+    } else {
+      navigate(basePath);
+    }
   };
 
   const columns = [
@@ -36,7 +55,7 @@ export function RecentReleaseOrders({ orders = [], loading = false }) {
       key: 'transactionDate',
       header: 'RO Date',
       sortable: true,
-      render: (v) => formatDateDDMMYYYY(v),
+      render: (v) => (v ? formatDateDDMMYYYY(v) : '—'),
     },
     { key: 'clientName', header: 'Client Name', sortable: true },
     { key: 'mediaType', header: 'Media Type', sortable: true },
@@ -45,8 +64,11 @@ export function RecentReleaseOrders({ orders = [], loading = false }) {
       key: 'scheduleDate',
       header: 'Publication / Telecast Date',
       sortable: true,
-      render: (v, row) =>
-        row.telecastTime ? `${formatDateDDMMYYYY(v)} (${row.telecastTime})` : formatDateDDMMYYYY(v),
+      render: (v, row) => {
+        if (!v) return '—';
+        const formatted = formatDateDDMMYYYY(v);
+        return row.telecastTime ? `${formatted} (${row.telecastTime})` : formatted;
+      },
     },
     {
       key: 'amount',
@@ -60,7 +82,7 @@ export function RecentReleaseOrders({ orders = [], loading = false }) {
       key: 'status',
       header: 'Status',
       sortable: true,
-      render: (v) => <StatusBadge status={v} />,
+      render: (v) => <StatusBadge status={v || 'Pending'} />,
     },
     {
       key: 'actions',
@@ -95,11 +117,11 @@ export function RecentReleaseOrders({ orders = [], loading = false }) {
                 key={type}
                 type="button"
                 role="tab"
-                aria-selected={mediaFilter === type}
+                aria-selected={activeFilter === type}
                 className={`ui-recent-ro__tab ${
-                  mediaFilter === type ? 'ui-recent-ro__tab--active' : ''
+                  activeFilter === type ? 'ui-recent-ro__tab--active' : ''
                 }`}
-                onClick={() => setMediaFilter(type)}
+                onClick={() => handleFilterClick(type)}
               >
                 {type}
               </button>
@@ -116,6 +138,14 @@ export function RecentReleaseOrders({ orders = [], loading = false }) {
     >
       {loading ? (
         <div className="ui-recent-ro__loading">Loading release orders...</div>
+      ) : error ? (
+        <div style={{ padding: 'var(--space-4)' }}>
+          <DashboardErrorState
+            title="Unable to load recent release orders"
+            message={error}
+            onRetry={onRetry}
+          />
+        </div>
       ) : (
         <div className="ui-recent-ro__table-wrap">
           <DataTable

@@ -27,7 +27,7 @@ const ICON_MAP = {
 };
 
 export function KPICard({ kpi, loading = false }) {
-  if (loading) {
+  if (loading || !kpi) {
     return (
       <div className="pm-card ui-kpi-card ui-kpi-card--skeleton" aria-hidden="true">
         <div className="ui-kpi-card__sk-line ui-kpi-card__sk-line--sm" />
@@ -38,12 +38,17 @@ export function KPICard({ kpi, loading = false }) {
   }
 
   const Icon = ICON_MAP[kpi.icon] || Receipt;
-  const formattedValue = kpi.isCurrency
-    ? formatShortINR(kpi.value)
-    : formatNumber(kpi.value);
+  const numericValue = Number(kpi.value);
+  const hasValidValue = kpi.value !== null && kpi.value !== undefined && Number.isFinite(numericValue);
+  const formattedValue = !hasValidValue
+    ? '—'
+    : kpi.isCurrency
+      ? formatShortINR(numericValue)
+      : formatNumber(numericValue);
 
-  const hasDelta = kpi.changePct !== null && kpi.changePct !== undefined;
-  const isPositive = hasDelta && kpi.changePct >= 0;
+  const changeNum = kpi.changePct === null || kpi.changePct === undefined ? NaN : Number(kpi.changePct);
+  const hasDelta = Number.isFinite(changeNum);
+  const isPositive = hasDelta && changeNum >= 0;
 
   return (
     <Link to={kpi.to || '/dashboard'} className="pm-card ui-kpi-card">
@@ -59,7 +64,7 @@ export function KPICard({ kpi, loading = false }) {
           >
             {isPositive ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />}
             <span className="tabular-nums">
-              {isPositive ? `+${kpi.changePct}%` : `${kpi.changePct}%`}
+              {isPositive ? `+${changeNum}%` : `${changeNum}%`}
             </span>
           </span>
         ) : (
@@ -68,9 +73,9 @@ export function KPICard({ kpi, loading = false }) {
       </div>
 
       <div className="ui-kpi-card__body">
-        <span className="ui-kpi-card__title">{kpi.title}</span>
+        <span className="ui-kpi-card__title">{kpi.title || '—'}</span>
         <strong className="ui-kpi-card__value tabular-nums">{formattedValue}</strong>
-        <span className="ui-kpi-card__desc">{kpi.description}</span>
+        <span className="ui-kpi-card__desc">{kpi.description || ''}</span>
       </div>
     </Link>
   );

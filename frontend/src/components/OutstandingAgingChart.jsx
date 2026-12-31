@@ -13,6 +13,7 @@ import { ArrowRight, Clock } from 'lucide-react';
 import Button from './Button';
 import Card from './Card';
 import EmptyState from './EmptyState';
+import DashboardErrorState from './DashboardErrorState';
 import { formatDateDDMMYYYY } from '../utils/dateUtils';
 import { formatShortINR } from '../utils/financialUtils';
 import './OutstandingAgingChart.css';
@@ -25,6 +26,17 @@ const BAR_COLORS = {
   above_90: '#DC2626',
 };
 
+const TONE_FALLBACK_COLORS = {
+  info: '#7C3AED',
+  success: '#047857',
+  warning: '#D97706',
+  danger: '#DC2626',
+};
+
+function resolveBucketColor(bucket) {
+  return BAR_COLORS[bucket?.key] || TONE_FALLBACK_COLORS[bucket?.tone] || '#7C3AED';
+}
+
 function CustomTooltip({ active, payload }) {
   if (!active || !payload?.length) return null;
   const item = payload[0].payload;
@@ -32,23 +44,31 @@ function CustomTooltip({ active, payload }) {
     <div className="ui-aging-chart__tooltip">
       <strong>{item.label}</strong>
       <div className="tabular-nums">
-        {formatShortINR(item.amount)} ({item.percentage}%)
+        {formatShortINR(item.amount)} ({Number.isFinite(Number(item.percentage)) ? item.percentage : 0}%)
       </div>
-      <div>{item.invoiceCount} outstanding invoice(s)</div>
+      <div>{Number(item.invoiceCount || 0)} outstanding invoice(s)</div>
     </div>
   );
 }
 
 export function OutstandingAgingChart({
-  aging = { totalOutstanding: 0, cutoffDate: '', buckets: [] },
+  aging = null,
   loading = false,
+  error = '',
+  onRetry,
 }) {
-  const { totalOutstanding = 0, cutoffDate = '', buckets = [] } = aging || {};
+  const totalOutstanding = Number(aging?.totalOutstanding ?? 0);
+  const cutoffDate = aging?.cutoffDate || '';
+  const buckets = Array.isArray(aging?.buckets) ? aging.buckets : [];
+  const formattedCutoff = cutoffDate ? formatDateDDMMYYYY(cutoffDate) : '';
+  const subtitle = formattedCutoff
+    ? `Invoice balances as of ${formattedCutoff}`
+    : 'Outstanding client invoice aging buckets';
 
   return (
     <Card
       title="Outstanding Receivables Aging"
-      subtitle={`Invoice balances as of ${formatDateDDMMYYYY(cutoffDate)} · Demo aging buckets`}
+      subtitle={subtitle}
       headerActions={
         <Link to="/billing/recovery/outstanding-statement">
           <Button variant="outline" size="sm" icon={ArrowRight} iconPosition="right">
@@ -60,7 +80,13 @@ export function OutstandingAgingChart({
     >
       {loading ? (
         <div className="ui-aging-chart__loading">Calculating aging buckets...</div>
-      ) : totalOutstanding === 0 ? (
+      ) : error ? (
+        <DashboardErrorState
+          title="Unable to load outstanding aging"
+          message={error}
+          onRetry={onRetry}
+        />
+      ) : totalOutstanding === 0 && buckets.every((b) => Number(b.amount || 0) === 0) ? (
         <EmptyState
           icon={Clock}
           title="No outstanding receivables"
@@ -95,7 +121,7 @@ export function OutstandingAgingChart({
                 <Tooltip content={<CustomTooltip />} />
                 <Bar dataKey="amount" radius={[0, 4, 4, 0]} maxBarSize={22}>
                   {buckets.map((b) => (
-                    <Cell key={b.key} fill={BAR_COLORS[b.key] || '#7C3AED'} />
+                    <Cell key={b.key} fill={resolveBucketColor(b)} />
                   ))}
                 </Bar>
               </BarChart>
@@ -108,12 +134,13 @@ export function OutstandingAgingChart({
                 <span className="ui-aging-chart__row-label">
                   <span
                     className="ui-aging-chart__dot"
-                    style={{ backgroundColor: BAR_COLORS[b.key] }}
+                    style={{ backgroundColor: resolveBucketColor(b) }}
                   />
                   <span>{b.label}</span>
                 </span>
                 <span className="ui-aging-chart__row-meta tabular-nums">
-                  {b.invoiceCount} inv &middot; {b.percentage}%
+                  {Number(b.invoiceCount || 0)} inv &middot;{' '}
+                  {Number.isFinite(Number(b.percentage)) ? b.percentage : 0}%
                 </span>
                 <strong className="ui-aging-chart__row-amt tabular-nums">
                   {formatShortINR(b.amount)}

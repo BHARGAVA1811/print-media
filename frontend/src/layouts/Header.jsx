@@ -6,6 +6,7 @@ import {
   CalendarRange,
   CheckCheck,
   ChevronDown,
+  Edit3,
   KeyRound,
   LogOut,
   MapPin,
@@ -17,13 +18,14 @@ import {
   Search,
   User as UserIcon,
 } from 'lucide-react';
-import { MOCK_FINANCIAL_YEARS } from '../mock/companies';
 import { ALL_REGISTERED_SCREENS, findScreenByPath } from '../mock/navigationData';
-import { authService } from '../services/authService';
 import { payrollService } from '../services/payrollService';
 import { accountingMappingService } from '../services/accountingMappingService';
-import { canPerformAction } from '../services/permissionService';
 import { getBranchOperationalKey } from '../models/branchModel';
+import {
+  formatFinancialYearDropdownOption,
+  getFinancialYearStatus,
+} from '../models/financialYearModel';
 import { useAuth } from '../hooks/useAuth';
 import { useCompany } from '../hooks/useCompany';
 import { useApp } from '../hooks/useApp';
@@ -36,15 +38,20 @@ import {
   SearchableDropdown,
   StatusBadge,
 } from '../components';
+import { UserAvatar } from '../components/users/UserAvatar';
+import { ChangePasswordModal } from '../components/users/ChangePasswordModal';
 import './Header.css';
 
 export function Header() {
-  const { user, logout } = useAuth();
+  const { user, logout, hasPermission } = useAuth();
   const {
     selectedCompany,
     selectedFY,
+    financialYears,
+    financialYearsLoading,
+    financialYearsError,
+    refreshFinancialYears,
     activeBranch,
-    activeBranchName,
     activeCompanyBranches,
     branchesLoading,
     setActiveBranch,
@@ -89,14 +96,11 @@ export function Header() {
     };
   }, []);
 
-  const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [passwordModalOpen, setPasswordModalOpen] = useState(false);
   const [fyModalOpen, setFyModalOpen] = useState(false);
   const [suggestionsModalOpen, setSuggestionsModalOpen] = useState(false);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
 
-  const [pwdForm, setPwdForm] = useState({ current: '', next: '', confirm: '' });
-  const [pwdError, setPwdError] = useState('');
   const [fyModalValue, setFyModalValue] = useState(selectedFY?.id || '');
   const [suggestionText, setSuggestionText] = useState('');
 
@@ -132,7 +136,7 @@ export function Header() {
       (s) =>
         (!s.requiresSalaryFlag || salaryEnabled) &&
         (!s.requiresAdvancedAccFlag || advAccEnabled) &&
-        (!s.requiresPermission || canPerformAction(user, s.requiresPermission))
+        (!s.requiresPermission || hasPermission(s.requiresPermission))
     );
     const q = searchQuery.trim().toLowerCase();
     if (!q) return visibleScreens.slice(0, 12);
@@ -142,17 +146,22 @@ export function Header() {
         s.module.toLowerCase().includes(q) ||
         s.path.toLowerCase().includes(q)
     );
-  }, [searchQuery, salaryEnabled, advAccEnabled, user]);
+  }, [searchQuery, salaryEnabled, advAccEnabled, hasPermission]);
 
   const fyOptions = useMemo(
     () =>
-      MOCK_FINANCIAL_YEARS.map((fy) => ({
-        value: fy.id,
-        label: `${fy.yearRange} (${fy.label})`,
-        meta: fy.shortLabel,
-      })),
-    []
+      financialYears
+        .map((fy) => formatFinancialYearDropdownOption(fy))
+        .filter(Boolean),
+    [financialYears]
   );
+
+  const headerFyList = useMemo(() => {
+    if (Array.isArray(financialYears) && financialYears.length > 0) {
+      return financialYears;
+    }
+    return selectedFY?.id ? [selectedFY] : [];
+  }, [financialYears, selectedFY]);
 
   const handleBranchChange = (e) => {
     const branchKey = e.target.value;
@@ -170,12 +179,22 @@ export function Header() {
 
   const handleFYChange = async (e) => {
     const nextFyId = e.target.value;
-    const res = await switchFinancialYear(nextFyId);
-    if (res?.fy) {
+    if (!nextFyId || nextFyId === selectedFY?.id) return;
+    try {
+      const res = await switchFinancialYear(nextFyId);
+      if (res?.fy) {
+        const status = getFinancialYearStatus(res.fy);
+        addToast({
+          type: res.fy.isClosed ? 'warning' : 'success',
+          title: 'Financial Year Updated',
+          message: `${res.fy.shortLabel || res.fy.id} (${res.fy.label})${status === 'Closed' ? ' — Read-only / Closed' : ''}`,
+        });
+      }
+    } catch (err) {
       addToast({
-        type: 'success',
-        title: 'Financial Year Updated',
-        message: `${res.fy.shortLabel} (${res.fy.label})`,
+        type: 'error',
+        title: 'Unable to Switch Financial Year',
+        message: err?.message || 'Failed to update financial year context.',
       });
     }
   };
@@ -183,13 +202,21 @@ export function Header() {
   const handleFYModalSave = async (e) => {
     e.preventDefault();
     if (!fyModalValue) return;
-    const res = await switchFinancialYear(fyModalValue);
-    setFyModalOpen(false);
-    if (res?.fy) {
+    try {
+      const res = await switchFinancialYear(fyModalValue);
+      setFyModalOpen(false);
+      if (res?.fy) {
+        addToast({
+          type: res.fy.isClosed ? 'warning' : 'success',
+          title: 'Financial Year Switched',
+          message: res.fy.label || res.fy.id,
+        });
+      }
+    } catch (err) {
       addToast({
-        type: 'success',
-        title: 'Financial Year Switched',
-        message: res.fy.label,
+        type: 'error',
+        title: 'Unable to Switch Financial Year',
+        message: err?.message || 'Failed to update financial year context.',
       });
     }
   };
@@ -201,34 +228,17 @@ export function Header() {
   };
 
   const handleLogout = async () => {
-    await logout();
+    const result = await logout();
     setLogoutConfirmOpen(false);
     addToast({
-      type: 'info',
+      type: result?.serverRevoked === false ? 'warning' : 'info',
       title: 'Signed Out',
-      message: 'Session cleared successfully.',
+      message:
+        result?.serverRevoked === false
+          ? result.warning || 'Signed out locally. Server-side session revocation could not be confirmed.'
+          : 'Session cleared successfully.',
     });
-    navigate('/login');
-  };
-
-  const handlePasswordSubmit = async (e) => {
-    e.preventDefault();
-    if (!pwdForm.current || !pwdForm.next || pwdForm.next !== pwdForm.confirm) {
-      setPwdError('Enter current password and ensure new passwords match.');
-      return;
-    }
-    setPwdError('');
-    await authService.changePassword({
-      currentPassword: pwdForm.current,
-      newPassword: pwdForm.next,
-    });
-    setPasswordModalOpen(false);
-    setPwdForm({ current: '', next: '', confirm: '' });
-    addToast({
-      type: 'success',
-      title: 'Password Demo Updated',
-      message: 'Password update simulated (will integrate with ASP.NET Identity).',
-    });
+    navigate('/login', { replace: true });
   };
 
   const handleSuggestionSubmit = (e) => {
@@ -322,18 +332,43 @@ export function Header() {
           </select>
         </label>
 
-        <label className="layout-header__select-pill" title="Financial Year">
+        <label
+          className={`layout-header__select-pill${
+            financialYearsError ? ' layout-header__select-pill--warning' : ''
+          }`}
+          title={
+            financialYearsError
+              ? `Financial Years unavailable: ${financialYearsError}`
+              : selectedFY?.label
+                ? `Financial Year: ${selectedFY.label}`
+                : 'Financial Year'
+          }
+        >
           <CalendarRange size={14} className="layout-header__pill-icon" />
           <select
-            value={selectedFY?.id || MOCK_FINANCIAL_YEARS[2].id}
+            value={selectedFY?.id || ''}
             onChange={handleFYChange}
+            disabled={financialYearsLoading || headerFyList.length === 0}
             aria-label="Select Financial Year"
           >
-            {MOCK_FINANCIAL_YEARS.map((fy) => (
-              <option key={fy.id} value={fy.id}>
-                {fy.shortLabel} ({fy.yearRange})
-              </option>
-            ))}
+            {financialYearsLoading ? (
+              <option value="">Loading FY...</option>
+            ) : financialYearsError && headerFyList.length === 0 ? (
+              <option value="">FY Unavailable</option>
+            ) : headerFyList.length === 0 ? (
+              <option value="">No Financial Years Available</option>
+            ) : (
+              headerFyList.map((fy) => {
+                const status = getFinancialYearStatus(fy);
+                const suffix =
+                  status === 'Closed' || status === 'Inactive' ? ` · ${status}` : '';
+                return (
+                  <option key={fy.id} value={fy.id}>
+                    {fy.shortLabel || fy.id} ({fy.yearRange || fy.id}){suffix}
+                  </option>
+                );
+              })
+            )}
           </select>
         </label>
 
@@ -412,15 +447,18 @@ export function Header() {
             aria-expanded={profileOpen}
             aria-haspopup="menu"
           >
-            <span className="layout-header__avatar">
-              {user?.avatarInitials || 'SK'}
-            </span>
+            <UserAvatar
+              src={user?.profilePhoto}
+              initials={user?.avatarInitials}
+              name={user?.fullName || user?.username}
+              size="sm"
+            />
             <span className="layout-header__user-meta">
               <span className="layout-header__user-name">
-                {user?.fullName || user?.username || 'Administrator'}
+                {user?.fullName || user?.username || 'User'}
               </span>
               <span className="layout-header__user-role">
-                {user?.role || 'Billing Administrator'}
+                {user?.role || 'Member'}
               </span>
             </span>
             <ChevronDown size={15} className="layout-header__profile-chevron" />
@@ -434,11 +472,23 @@ export function Header() {
                 className="layout-header__menu-item"
                 onClick={() => {
                   setProfileOpen(false);
-                  setProfileModalOpen(true);
+                  navigate('/profile');
                 }}
               >
                 <UserIcon size={15} />
                 <span>My Profile</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="layout-header__menu-item"
+                onClick={() => {
+                  setProfileOpen(false);
+                  navigate('/profile/edit');
+                }}
+              >
+                <Edit3 size={15} />
+                <span>Edit Profile</span>
               </button>
               <button
                 type="button"
@@ -550,119 +600,62 @@ export function Header() {
         </div>
       </Modal>
 
-      {/* My Profile Modal */}
-      <Modal
-        isOpen={profileModalOpen}
-        onClose={() => setProfileModalOpen(false)}
-        title="My Profile"
-        subtitle="Active operator details and workspace context"
-        size="sm"
-        footer={
-          <Button variant="primary" onClick={() => setProfileModalOpen(false)}>
-            Close
-          </Button>
-        }
-      >
-        <dl className="layout-header__profile-details">
-          <div>
-            <dt>Full Name</dt>
-            <dd>{user?.fullName || 'Swetha Kamatham'}</dd>
-          </div>
-          <div>
-            <dt>Username</dt>
-            <dd>{user?.username || 'admin'}</dd>
-          </div>
-          <div>
-            <dt>Role</dt>
-            <dd>{user?.role || 'Billing Administrator'}</dd>
-          </div>
-          <div>
-            <dt>Email</dt>
-            <dd>{user?.email || 'admin@kalyaniads.demo'}</dd>
-          </div>
-          <div>
-            <dt>Active Company</dt>
-            <dd>{selectedCompany?.name}</dd>
-          </div>
-          <div>
-            <dt>Financial Year</dt>
-            <dd>{selectedFY?.label}</dd>
-          </div>
-          <div>
-            <dt>Branch</dt>
-            <dd>{activeBranchName || activeBranch || 'Not Configured'}</dd>
-          </div>
-        </dl>
-      </Modal>
-
-      {/* Change Password Modal */}
-      <Modal
+      {/* Functional Change Password Modal */}
+      <ChangePasswordModal
         isOpen={passwordModalOpen}
         onClose={() => setPasswordModalOpen(false)}
-        title="Change Password"
-        subtitle="Demonstration workflow (no real backend password is changed)"
-        size="sm"
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setPasswordModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" form="header-pwd-form">
-              Update Password
-            </Button>
-          </>
-        }
-      >
-        <form id="header-pwd-form" className="layout-header__modal-form" onSubmit={handlePasswordSubmit}>
-          <InputField
-            label="Current Password"
-            type="password"
-            value={pwdForm.current}
-            onChange={(e) => setPwdForm((p) => ({ ...p, current: e.target.value }))}
-            required
-          />
-          <InputField
-            label="New Password"
-            type="password"
-            value={pwdForm.next}
-            onChange={(e) => setPwdForm((p) => ({ ...p, next: e.target.value }))}
-            required
-          />
-          <InputField
-            label="Confirm New Password"
-            type="password"
-            value={pwdForm.confirm}
-            onChange={(e) => setPwdForm((p) => ({ ...p, confirm: e.target.value }))}
-            required
-          />
-          {pwdError && <p className="layout-header__modal-error">{pwdError}</p>}
-        </form>
-      </Modal>
+      />
 
       {/* Switch Financial Year Modal */}
       <Modal
         isOpen={fyModalOpen}
         onClose={() => setFyModalOpen(false)}
         title="Switch Financial Year"
-        subtitle="Select an Indian Financial Year (01 April – 31 March)"
+        subtitle="Select an active or historical financial year"
         size="sm"
         footer={
           <>
             <Button variant="outline" onClick={() => setFyModalOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" form="header-fy-form">
+            <Button
+              type="submit"
+              form="header-fy-form"
+              disabled={financialYearsLoading || fyOptions.length === 0 || !fyModalValue}
+            >
               Apply Financial Year
             </Button>
           </>
         }
       >
         <form id="header-fy-form" className="layout-header__modal-form" onSubmit={handleFYModalSave}>
+          {financialYearsError ? (
+            <div role="alert" style={{ marginBottom: '12px', fontSize: '0.85rem', color: 'var(--color-danger, #b91c1c)' }}>
+              <p style={{ margin: '0 0 8px' }}>{financialYearsError}</p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => refreshFinancialYears({ forceRefresh: true })}
+              >
+                Retry Loading Financial Years
+              </Button>
+            </div>
+          ) : null}
           <SearchableDropdown
             label="Financial Year"
             options={fyOptions}
             value={fyModalValue}
             onChange={setFyModalValue}
+            placeholder={
+              financialYearsLoading
+                ? 'Loading financial years...'
+                : fyOptions.length === 0
+                  ? 'No Financial Years Available'
+                  : 'Select financial year...'
+            }
+            emptyMessage="No Financial Years Available"
+            disabled={financialYearsLoading || fyOptions.length === 0}
             clearable={false}
             required
           />

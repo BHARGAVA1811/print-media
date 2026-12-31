@@ -13,6 +13,9 @@ export function OrderPageHeader({
   onExportCsv,
   loading = false,
   exportDisabled = false,
+  exportLoading = false,
+  canCreate = true,
+  canExport = true,
   summary = { total: 0, drafts: 0, confirmed: 0, totalBookingValue: 0 },
 }) {
   return (
@@ -37,18 +40,19 @@ export function OrderPageHeader({
               Refresh
             </Button>
           )}
-          {onExportCsv && (
+          {onExportCsv && canExport && (
             <Button
               variant="outline"
               size="sm"
               icon={Download}
-              disabled={exportDisabled}
+              loading={exportLoading}
+              disabled={exportDisabled || exportLoading}
               onClick={onExportCsv}
             >
               Export CSV
             </Button>
           )}
-          {onCreateNew && (
+          {onCreateNew && canCreate && (
             <Button variant="primary" size="sm" icon={Plus} onClick={onCreateNew}>
               {createLabel}
             </Button>

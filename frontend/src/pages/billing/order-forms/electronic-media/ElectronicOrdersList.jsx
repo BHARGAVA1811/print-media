@@ -30,21 +30,36 @@ const EMPTY_SUMMARY = {
   totalBookingValue: 0,
 };
 
+function isAbortError(err) {
+  return (
+    err?.name === 'AbortError' ||
+    err?.name === 'CanceledError' ||
+    err?.code === 'ERR_CANCELED'
+  );
+}
+
 export function ElectronicOrdersList() {
   const { selectedCompany, selectedFY, activeBranch, companyBranches } = useCompany();
-  const { user } = useAuth();
+  const { user, hasPermission } = useAuth();
   const { addToast } = useToast();
   const navigate = useNavigate();
 
   const companyId = selectedCompany?.id || '';
   const financialYearId = selectedFY?.id || '2026-2027';
 
+  const canCreate = typeof hasPermission === 'function' ? hasPermission('create') : false;
+  const canEdit = typeof hasPermission === 'function' ? hasPermission('edit') : false;
+  const canDelete = typeof hasPermission === 'function' ? hasPermission('delete') : false;
+  const canCancel = typeof hasPermission === 'function' ? hasPermission('cancel') : false;
+  const canExport = typeof hasPermission === 'function' ? hasPermission('export') : false;
+
   const [orders, setOrders] = useState([]);
-  const [allFilteredOrders, setAllFilteredOrders] = useState([]);
   const [summary, setSummary] = useState(EMPTY_SUMMARY);
   const [totalItems, setTotalItems] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  const [sortBy, setSortBy] = useState('');
+  const [sortDir, setSortDir] = useState('asc');
 
   const [clients, setClients] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
@@ -68,6 +83,7 @@ export function ElectronicOrdersList() {
   const [cancelTarget, setCancelTarget] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [actionBusy, setActionBusy] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   // Load filter dropdown master records scoped to company
   useEffect(() => {
@@ -90,7 +106,7 @@ export function ElectronicOrdersList() {
         setExecutives(Array.isArray(execList) ? execList : []);
       })
       .catch((err) => {
-        if (!active) return;
+        if (!active || isAbortError(err)) return;
         addToast({
           type: 'error',
           title: 'Failed to Load Filters',
@@ -103,43 +119,70 @@ export function ElectronicOrdersList() {
     };
   }, [companyId, addToast]);
 
-  // Load filtered orders, summary KPIs, and pagination metadata
+  // Load filtered orders, dedicated summary KPIs, and pagination metadata concurrently
   useEffect(() => {
+    const controller = new AbortController();
     let active = true;
     setLoading(true);
-    electronicMediaOrderService
-      .listPaged({
-        companyId,
-        branchId: branchFilter,
-        financialYearId,
-        search: searchQuery,
-        clientId: clientFilter,
-        supplierAccountId: supplierFilter,
-        channelId: channelFilter,
-        executiveId: executiveFilter,
-        status: statusFilter,
-        startDate,
-        endDate,
-        page: currentPage,
-        pageSize,
-      })
-      .then((res) => {
+
+    const filterParams = {
+      companyId,
+      branchId: branchFilter,
+      financialYearId,
+      search: searchQuery,
+      clientId: clientFilter,
+      supplierAccountId: supplierFilter,
+      channelId: channelFilter,
+      executiveId: executiveFilter,
+      status: statusFilter,
+      startDate,
+      endDate,
+      sortBy: sortBy || undefined,
+      sortDir: sortBy ? sortDir : undefined,
+    };
+
+    Promise.all([
+      electronicMediaOrderService.listPaged(
+        {
+          ...filterParams,
+          page: currentPage,
+          pageSize,
+        },
+        { signal: controller.signal }
+      ),
+      electronicMediaOrderService.getSummary(filterParams, { signal: controller.signal }).catch((err) => {
+        if (isAbortError(err)) throw err;
+        return { __summaryError: err };
+      }),
+    ])
+      .then(([res, sumRes]) => {
         if (!active) return;
         setOrders(res.items || []);
-        setAllFilteredOrders(res.allFiltered || res.items || []);
         setTotalItems(Number(res.totalCount ?? 0));
-        setSummary(res.summary || EMPTY_SUMMARY);
+        if (sumRes && sumRes.__summaryError) {
+          setSummary(res.summary || EMPTY_SUMMARY);
+          addToast({
+            type: 'warning',
+            title: 'Summary Unavailable',
+            message: sumRes.__summaryError?.message || 'Unable to refresh order summary KPIs.',
+          });
+        } else {
+          setSummary(sumRes || res.summary || EMPTY_SUMMARY);
+        }
         setError('');
         setLoading(false);
       })
       .catch((err) => {
-        if (!active) return;
+        if (!active || isAbortError(err)) return;
         setError(err.message || 'Unable to load Electronic Media Orders.');
+        setOrders([]);
+        setTotalItems(0);
         setLoading(false);
       });
 
     return () => {
       active = false;
+      controller.abort();
     };
   }, [
     companyId,
@@ -153,18 +196,29 @@ export function ElectronicOrdersList() {
     statusFilter,
     startDate,
     endDate,
+    sortBy,
+    sortDir,
     currentPage,
     pageSize,
     reloadTick,
+    addToast,
   ]);
 
+  const handleSortChange = (nextKey, nextDir) => {
+    setSortBy(nextKey || '');
+    setSortDir(nextDir || 'asc');
+    setCurrentPage(1);
+  };
+
   const handleDuplicate = async (row) => {
+    if (!canCreate || actionBusy) return;
+    setActionBusy(true);
     try {
       const copy = await electronicMediaOrderService.duplicateOrder(row.id, {
         companyId,
         branchId: row.branchId,
         financialYearId,
-        createdBy: user?.username || 'admin',
+        createdBy: user?.username || user?.email || '',
       });
       addToast({
         type: 'success',
@@ -174,11 +228,13 @@ export function ElectronicOrdersList() {
       navigate(`/billing/order-forms/electronic/${copy.id}/edit`);
     } catch (err) {
       addToast({ type: 'error', title: 'Duplicate Failed', message: err.message });
+    } finally {
+      setActionBusy(false);
     }
   };
 
   const handleCancelOrder = async (reason) => {
-    if (!cancelTarget) return;
+    if (!cancelTarget || !canCancel || actionBusy) return;
     setActionBusy(true);
     try {
       await electronicMediaOrderService.cancelOrder(cancelTarget.id, reason);
@@ -197,7 +253,7 @@ export function ElectronicOrdersList() {
   };
 
   const handleDeleteDraft = async () => {
-    if (!deleteTarget) return;
+    if (!deleteTarget || !canDelete || actionBusy) return;
     setActionBusy(true);
     try {
       await electronicMediaOrderService.deleteDraft(deleteTarget.id);
@@ -206,8 +262,13 @@ export function ElectronicOrdersList() {
         title: 'Draft Deleted',
         message: `${deleteTarget.orderNumber} permanently removed.`,
       });
+      const wasLastOnPage = orders.length === 1 && currentPage > 1;
       setDeleteTarget(null);
-      setReloadTick((t) => t + 1);
+      if (wasLastOnPage) {
+        setCurrentPage((p) => Math.max(1, p - 1));
+      } else {
+        setReloadTick((t) => t + 1);
+      }
     } catch (err) {
       addToast({ type: 'error', title: 'Delete Blocked', message: err.message });
       setDeleteTarget(null);
@@ -257,6 +318,10 @@ export function ElectronicOrdersList() {
       render: (_, row) => (
         <OrderRowActions
           order={row}
+          canEditAction={canEdit}
+          canDuplicateAction={canCreate}
+          canCancelAction={canCancel}
+          canDeleteAction={canDelete}
           onView={(r) => navigate(`/billing/order-forms/electronic/${r.id}`)}
           onEdit={(r) => navigate(`/billing/order-forms/electronic/${r.id}/edit`)}
           onDuplicate={handleDuplicate}
@@ -268,6 +333,8 @@ export function ElectronicOrdersList() {
   ];
 
   const handleExportCsv = async () => {
+    if (!canExport || exporting) return;
+    setExporting(true);
     try {
       await electronicMediaOrderService.exportCsv(
         {
@@ -282,9 +349,11 @@ export function ElectronicOrdersList() {
           status: statusFilter,
           startDate,
           endDate,
+          sortBy: sortBy || undefined,
+          sortDir: sortBy ? sortDir : undefined,
         },
         columns.slice(0, -1),
-        allFilteredOrders
+        []
       );
     } catch (err) {
       addToast({
@@ -292,6 +361,8 @@ export function ElectronicOrdersList() {
         title: 'Export Failed',
         message: err.message || 'Unable to export CSV.',
       });
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -305,6 +376,8 @@ export function ElectronicOrdersList() {
     setStatusFilter('all');
     setStartDate('');
     setEndDate('');
+    setSortBy('');
+    setSortDir('asc');
     setCurrentPage(1);
   };
 
@@ -321,6 +394,9 @@ export function ElectronicOrdersList() {
         }}
         onExportCsv={handleExportCsv}
         exportDisabled={totalItems === 0}
+        exportLoading={exporting}
+        canCreate={canCreate}
+        canExport={canExport}
         loading={loading}
         summary={summary}
       />
@@ -480,6 +556,9 @@ export function ElectronicOrdersList() {
             columns={columns}
             data={loading ? [] : orders}
             rowKey="id"
+            sortBy={sortBy}
+            sortDir={sortDir}
+            onSortChange={handleSortChange}
             onRowClick={(row) => navigate(`/billing/order-forms/electronic/${row.id}`)}
             emptyTitle={
               loading ? 'Loading Electronic Media orders...' : 'No Electronic Media orders found'

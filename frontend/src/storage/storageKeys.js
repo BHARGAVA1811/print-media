@@ -4,7 +4,7 @@
  */
 
 export const STORAGE_PREFIX = 'pm_billing_';
-export const CURRENT_STORAGE_SCHEMA_VERSION = 13;
+export const CURRENT_STORAGE_SCHEMA_VERSION = 14;
 
 export const STORAGE_KEYS = Object.freeze({
   AUTH_USER: 'auth_user',
@@ -18,6 +18,9 @@ export const STORAGE_KEYS = Object.freeze({
   NOTIFICATIONS: 'notifications',
   MOCK_DB: 'agency_mock_db_v1',
   STORAGE_META: 'storage_schema_meta',
+  // Demonstration-only separate credential verifiers & active session registry
+  USER_CREDENTIALS: 'demo_credentials_v1',
+  SESSION_REGISTRY: 'demo_sessions_v1',
 });
 
 export function getUserFavoritesStorageKey(username = 'admin') {

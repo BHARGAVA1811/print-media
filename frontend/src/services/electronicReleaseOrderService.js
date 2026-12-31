@@ -1,6 +1,7 @@
 import apiClient, { withConcurrencyConfig, withIdempotencyConfig } from './apiClient';
 import { API_ENDPOINTS, buildQueryParams } from '../api/apiEndpoints';
 import { dataProvider } from '../providers/dataProvider';
+import { orderAdapter } from '../adapters/orderAdapter';
 import { releaseOrderAdapter } from '../adapters/releaseOrderAdapter';
 import { electronicROService } from './electronicROService';
 import { releaseOrderService } from './releaseOrderService';
@@ -273,10 +274,14 @@ export const electronicReleaseOrderService = {
           financialYearId,
           mediaType: 'Electronic',
         }),
-      httpHandler: () =>
-        apiClient.get(API_ENDPOINTS.orders.electronicEligibleForRelease, {
+      httpHandler: async () => {
+        const res = await apiClient.get(API_ENDPOINTS.orders.electronicEligibleForRelease, {
           params: buildQueryParams({ companyId, branchId, financialYearId }),
-        }),
+        });
+        return Array.isArray(res)
+          ? res.map((item) => orderAdapter.fromEligibleElectronicOrderDto(item)).filter(Boolean)
+          : [];
+      },
     });
   },
 

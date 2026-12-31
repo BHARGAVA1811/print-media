@@ -14,9 +14,27 @@ const resolvedMode = (() => {
   return 'mock';
 })();
 
+/**
+ * Normalizes a configured API base URL so trailing slashes and duplicate `/api/v1`
+ * segments never occur, and appends `/api/v1` if only an origin host is provided.
+ */
+export function normalizeApiBaseUrl(rawUrl = '', fallback = 'http://localhost:5000/api/v1') {
+  const input = String(rawUrl || fallback).trim();
+  if (!input) return fallback;
+  let cleaned = input.replace(/\/+$/, '');
+  // Collapse accidentally duplicated trailing `/api/v1` segments
+  while (/\/api\/v1\/api\/v1$/i.test(cleaned)) {
+    cleaned = cleaned.replace(/\/api\/v1$/i, '');
+  }
+  if (!/\/api\/v\d+$/i.test(cleaned)) {
+    cleaned = `${cleaned}/api/v1`;
+  }
+  return cleaned;
+}
+
 export const API_CONFIG = Object.freeze({
   mode: resolvedMode,
-  baseURL: String(rawEnv.VITE_API_BASE_URL || 'http://localhost:5000/api/v1').replace(/\/+$/, ''),
+  baseURL: normalizeApiBaseUrl(rawEnv.VITE_API_BASE_URL, 'http://localhost:5000/api/v1'),
   timeout: Math.max(5000, Number(rawEnv.VITE_API_TIMEOUT || 30000)),
   appName: rawEnv.VITE_APP_NAME || 'Billing Software for Print Media',
   appEnv: rawEnv.VITE_APP_ENV || (rawEnv.MODE === 'production' ? 'production' : 'development'),

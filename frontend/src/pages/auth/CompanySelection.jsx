@@ -23,7 +23,11 @@ import {
   StatusBadge,
 } from '../../components';
 import { companyService } from '../../services/companyService';
-import { canPerformAction, getRolePermissionSet } from '../../services/permissionService';
+import {
+  formatFinancialYearDropdownOption,
+  getFinancialYearStatus,
+  resolveDefaultFinancialYear,
+} from '../../models/financialYearModel';
 import { useAuth } from '../../hooks/useAuth';
 import { useCompany } from '../../hooks/useCompany';
 import { useToast } from '../../hooks/useToast';
@@ -34,14 +38,13 @@ function isCompanyInactive(company) {
 }
 
 export function CompanySelection() {
-  const { user, logout } = useAuth();
+  const { user, logout, permissions, hasPermission } = useAuth();
   const { selectedCompany, selectedFY, selectCompanyAndFY, clearCompanySelection } = useCompany();
   const { addToast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
 
-  const permissions = useMemo(() => getRolePermissionSet(user), [user]);
-  const canCreateCompany = canPerformAction(user, 'createCompany') || permissions.manageCompanies;
+  const canCreateCompany = hasPermission('createCompany') || Boolean(permissions?.manageCompanies);
   const canManageAnyCompany = Boolean(
     permissions.editCompany ||
       permissions.activateCompany ||
@@ -50,11 +53,14 @@ export function CompanySelection() {
       permissions.manageBranches
   );
   const handledStateRef = useRef(false);
+  const loadAbortRef = useRef(null);
 
   const [companies, setCompanies] = useState([]);
   const [financialYears, setFinancialYears] = useState([]);
   const [loadingList, setLoadingList] = useState(true);
+  const [fyLoading, setFyLoading] = useState(true);
   const [listError, setListError] = useState('');
+  const [fyError, setFyError] = useState('');
 
   const [companyQuery, setCompanyQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('active'); // 'all' | 'active' | 'inactive'
@@ -78,17 +84,48 @@ export function CompanySelection() {
   });
 
   const loadCompaniesAndFY = useCallback(async ({ preselectCompanyId = '', preselectFyId = '' } = {}) => {
+    if (loadAbortRef.current) {
+      loadAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    loadAbortRef.current = controller;
+
     setLoadingList(true);
+    setFyLoading(true);
     setListError('');
+    setFyError('');
     try {
-      const [compList, fyList] = await Promise.all([
-        companyService.getCompanies(),
-        companyService.getFinancialYears(),
+      const [compResult, fyResult] = await Promise.allSettled([
+        companyService.getCompanies({}, { signal: controller.signal }),
+        companyService.getFinancialYears({ signal: controller.signal }),
       ]);
-      const safeCompanies = Array.isArray(compList) ? compList : [];
-      const safeFys = Array.isArray(fyList) ? fyList : [];
-      setCompanies(safeCompanies);
-      setFinancialYears(safeFys);
+      if (controller.signal.aborted) return;
+
+      let safeCompanies = [];
+      let safeFys = [];
+
+      if (compResult.status === 'fulfilled') {
+        safeCompanies = Array.isArray(compResult.value) ? compResult.value : [];
+        setCompanies(safeCompanies);
+      } else {
+        const compErr = compResult.reason;
+        if (!compErr?.isCanceled && compErr?.name !== 'AbortError' && compErr?.code !== 'ERR_CANCELED') {
+          setListError(compErr?.message || 'Unable to load companies.');
+        }
+      }
+
+      if (fyResult.status === 'fulfilled') {
+        safeFys = Array.isArray(fyResult.value) ? fyResult.value : [];
+        setFinancialYears(safeFys);
+      } else {
+        const fyErr = fyResult.reason;
+        if (!fyErr?.isCanceled && fyErr?.name !== 'AbortError' && fyErr?.code !== 'ERR_CANCELED') {
+          setFinancialYears([]);
+          setFyError(fyErr?.message || 'Unable to load financial years.');
+        }
+      }
+
+      const defaultFy = resolveDefaultFinancialYear(safeFys);
 
       if (preselectCompanyId || preselectFyId) {
         const matchedComp = safeCompanies.find(
@@ -99,7 +136,11 @@ export function CompanySelection() {
           setCompanyId(matchedComp.id);
           setContextNotice('');
         }
-        if (matchedFy) setFyId(matchedFy.id);
+        if (matchedFy) {
+          setFyId(matchedFy.id);
+        } else if (defaultFy?.id) {
+          setFyId((prev) => (safeFys.some((f) => f.id === prev) ? prev : defaultFy.id));
+        }
       } else {
         setCompanyId((prevId) => {
           if (!prevId) return '';
@@ -118,11 +159,19 @@ export function CompanySelection() {
           }
           return prevId;
         });
+
+        setFyId((prevFyId) => {
+          if (prevFyId && safeFys.some((f) => f.id === prevFyId)) {
+            return prevFyId;
+          }
+          return defaultFy?.id || '';
+        });
       }
-    } catch (err) {
-      setListError(err.message || 'Unable to load companies.');
     } finally {
-      setLoadingList(false);
+      if (!controller.signal.aborted) {
+        setLoadingList(false);
+        setFyLoading(false);
+      }
     }
   }, []);
 
@@ -151,6 +200,7 @@ export function CompanySelection() {
     });
     return () => {
       active = false;
+      loadAbortRef.current?.abort();
     };
   }, [location.pathname, location.state, navigate, loadCompaniesAndFY]);
 
@@ -199,16 +249,15 @@ export function CompanySelection() {
 
   const fyOptions = useMemo(
     () =>
-      financialYears.map((fy) => ({
-        value: fy.id,
-        label: `${fy.yearRange} (${fy.label})`,
-        meta: fy.shortLabel,
-      })),
+      financialYears
+        .map((fy) => formatFinancialYearDropdownOption(fy))
+        .filter(Boolean),
     [financialYears]
   );
 
   const handleContinue = async (e) => {
     e.preventDefault();
+    if (loading) return;
     if (!companyId || !fyId) {
       setValidationError(
         'Please select both a Company and a Financial Year before continuing.'
@@ -239,13 +288,16 @@ export function CompanySelection() {
   };
 
   const handleLogout = async () => {
-    await logout();
+    const result = await logout();
     addToast({
-      type: 'info',
+      type: result?.serverRevoked === false ? 'warning' : 'info',
       title: 'Signed Out',
-      message: 'Returned to login screen.',
+      message:
+        result?.serverRevoked === false
+          ? result.warning || 'Signed out locally. Server-side session revocation could not be confirmed.'
+          : 'Returned to login screen.',
     });
-    navigate('/login');
+    navigate('/login', { replace: true });
   };
 
   const handleViewCompany = (company) => {
@@ -270,7 +322,7 @@ export function CompanySelection() {
 
   const handleConfirmStatusChange = async ({ confirmLeaveActiveWorkspace = false } = {}) => {
     const { company, action } = statusModal;
-    if (!company) return;
+    if (!company || updatingStatus) return;
     setUpdatingStatus(true);
     try {
       const wasActiveWorkspace = selectedCompany?.id === company.id;
@@ -342,7 +394,7 @@ export function CompanySelection() {
 
   const handleConfirmDelete = async (confirmationCode) => {
     const company = deleteModal.company;
-    if (!company) return;
+    if (!company || deleteModal.deleting) return;
     setDeleteModal((prev) => ({ ...prev, deleting: true }));
     try {
       await companyService.deleteCompany(company.id, { confirmationCode });
@@ -447,7 +499,7 @@ export function CompanySelection() {
         <div className="screen-company-sel__welcome">
           <div>
             <h1 className="screen-company-sel__title">
-              Welcome, {user?.fullName || user?.username || 'Administrator'}
+              Welcome, {user?.fullName || user?.username || 'User'}
             </h1>
             <p className="screen-company-sel__subtitle">
               Choose the operating company and Indian financial year (1 April – 31 March)
@@ -535,7 +587,16 @@ export function CompanySelection() {
                   <p className="screen-company-sel__empty">Loading companies...</p>
                 ) : listError ? (
                   <div className="screen-company-sel__error" role="alert">
-                    {listError}
+                    <span>{listError}</span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => loadCompaniesAndFY()}
+                      style={{ marginLeft: '12px' }}
+                    >
+                      Retry
+                    </Button>
                   </div>
                 ) : filteredCompanies.length === 0 ? (
                   renderEmptyState()
@@ -632,10 +693,26 @@ export function CompanySelection() {
               <div className="pm-card-header">
                 <div>
                   <h2 className="pm-card-title">2. Financial Year</h2>
-                  <p className="pm-card-subtitle">Indian Fiscal Year (01 Apr – 31 Mar)</p>
+                  <p className="pm-card-subtitle">
+                    {activeFY?.label || 'Select an available financial year'}
+                  </p>
                 </div>
               </div>
               <div className="pm-card-body">
+                {fyError ? (
+                  <div className="screen-company-sel__error" role="alert" style={{ marginBottom: '12px' }}>
+                    <span>{fyError}</span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => loadCompaniesAndFY()}
+                      style={{ marginLeft: '12px' }}
+                    >
+                      Retry
+                    </Button>
+                  </div>
+                ) : null}
                 <SearchableDropdown
                   label="Financial Year"
                   options={fyOptions}
@@ -644,10 +721,23 @@ export function CompanySelection() {
                     setFyId(val);
                     setValidationError('');
                   }}
-                  placeholder="Select financial year..."
+                  placeholder={
+                    fyLoading
+                      ? 'Loading financial years...'
+                      : fyOptions.length === 0
+                        ? 'No Financial Years Available'
+                        : 'Select financial year...'
+                  }
+                  emptyMessage="No Financial Years Available"
+                  disabled={fyLoading || fyOptions.length === 0}
                   clearable={false}
                   required
                 />
+                {activeFY && (activeFY.isClosed || activeFY.isActive === false) ? (
+                  <p style={{ marginTop: '8px', fontSize: '0.8rem', color: 'var(--color-warning, #b45309)' }}>
+                    This financial year is {getFinancialYearStatus(activeFY)}. Historical records can be reviewed; new transactions may be restricted by the server.
+                  </p>
+                ) : null}
               </div>
             </div>
 
@@ -753,6 +843,7 @@ export function CompanySelection() {
           })
         }
         onConfirmDelete={handleConfirmDelete}
+        onRetryDependencies={handleOpenDeleteModal}
         onDeactivateInstead={(comp) => {
           setDeleteModal({
             open: false,

@@ -1,5 +1,5 @@
-import { toApiDateOnly } from '../utils/dateUtils.js';
 import { normalizeCompanyCode, normalizeWhitespace } from '../utils/validators.js';
+import { normalizeFinancialYear } from '../models/financialYearModel.js';
 
 export function deriveCompanyInitials(name = '', shortName = '') {
   const source = normalizeWhitespace(shortName || name);
@@ -76,7 +76,7 @@ export const companyAdapter = {
       pan: String(dto.pan || '').trim().toUpperCase(),
       cin: String(dto.cin || '').trim().toUpperCase(),
       stateCode: String(dto.stateCode || '').trim(),
-      defaultFinancialYearId: dto.defaultFinancialYearId || '2026-2027',
+      defaultFinancialYearId: dto.defaultFinancialYearId || '',
       defaultBranch: dto.defaultBranch || '',
       status,
       isActive: status !== 'Inactive',
@@ -101,9 +101,11 @@ export const companyAdapter = {
     const isGstRegistered = gstRegistrationStatus !== 'Unregistered';
     const status = data.status === 'Inactive' ? 'Inactive' : 'Active';
 
-    return {
+    const payload = {
       companyCode,
+      code: companyCode,
       companyName,
+      name: companyName,
       shortName,
       initials,
       companyType: data.companyType || 'Private Limited',
@@ -116,14 +118,18 @@ export const companyAdapter = {
       addressLine1: normalizeWhitespace(data.addressLine1 || ''),
       addressLine2: normalizeWhitespace(data.addressLine2 || ''),
       countryId: data.countryId || '',
+      countryName: normalizeWhitespace(data.countryName || ''),
       stateId: data.stateId || '',
+      stateName: normalizeWhitespace(data.stateName || ''),
       districtId: data.districtId || '',
+      districtName: normalizeWhitespace(data.districtName || ''),
       cityId: data.cityId || '',
+      cityName: normalizeWhitespace(data.cityName || ''),
       pinCode: String(data.pinCode || '').trim(),
       location: normalizeWhitespace(data.location || ''),
       gstRegistrationStatus,
       isGstRegistered,
-      gstin: isGstRegistered ? String(data.gstin || '').trim().toUpperCase() : String(data.gstin || '').trim().toUpperCase(),
+      gstin: String(data.gstin || '').trim().toUpperCase(),
       pan: String(data.pan || '').trim().toUpperCase(),
       cin: String(data.cin || '').trim().toUpperCase(),
       stateCode: String(data.stateCode || '').trim(),
@@ -133,12 +139,32 @@ export const companyAdapter = {
       isActive: status === 'Active',
       remarks: normalizeWhitespace(data.remarks || ''),
     };
+
+    if (typeof data.createInitialHeadOffice === 'boolean') {
+      payload.createInitialHeadOffice = data.createInitialHeadOffice;
+    }
+    if (data.createInitialHeadOffice && data.initialHeadOffice && typeof data.initialHeadOffice === 'object') {
+      payload.initialHeadOffice = {
+        name: normalizeWhitespace(data.initialHeadOffice.name || ''),
+        code: normalizeCompanyCode(data.initialHeadOffice.code || ''),
+        shortName: normalizeWhitespace(data.initialHeadOffice.shortName || ''),
+        branchType: normalizeWhitespace(data.initialHeadOffice.branchType || 'Head Office'),
+        isHeadOffice: data.initialHeadOffice.isHeadOffice !== false,
+        isDefault: data.initialHeadOffice.isDefault !== false,
+        status: data.initialHeadOffice.status === 'Inactive' ? 'Inactive' : 'Active',
+      };
+    }
+
+    return payload;
   },
 
   toUpdateCompanyRequest(companyId, data = {}) {
+    const createPayload = this.toCreateCompanyRequest(data);
+    delete createPayload.createInitialHeadOffice;
+    delete createPayload.initialHeadOffice;
     return {
       companyId: companyId || data.id || '',
-      ...this.toCreateCompanyRequest(data),
+      ...createPayload,
       ...(data.rowVersion ? { rowVersion: data.rowVersion } : {}),
     };
   },
@@ -154,32 +180,47 @@ export const companyAdapter = {
 
   fromCompanyDependenciesDto(dto = {}) {
     if (!dto) return null;
-    const dependencies = Array.isArray(dto.dependencies) ? dto.dependencies : [];
-    const totalBlockingRecords = Number(dto.totalBlockingRecords ?? dependencies.reduce((s, d) => s + Number(d.count || 0), 0));
+    const rawDeps = dto.dependencies ?? dto.Dependencies;
+    const dependencies = Array.isArray(rawDeps)
+      ? rawDeps.map((d) => ({
+          key: String(d?.key ?? d?.Key ?? d?.label ?? ''),
+          label: String(d?.label ?? d?.Label ?? d?.key ?? ''),
+          count: Number(d?.count ?? d?.Count ?? 0),
+          category: String(d?.category ?? d?.Category ?? ''),
+        }))
+      : [];
+    const totalBlockingRecords = Number(
+      dto.totalBlockingRecords ??
+        dto.TotalBlockingRecords ??
+        dependencies.reduce((s, d) => s + Number(d.count || 0), 0)
+    );
+    const isCurrentlySelected = Boolean(dto.isCurrentlySelected ?? dto.IsCurrentlySelected);
+    const hasAmbiguousOwnership = Boolean(dto.hasAmbiguousOwnership ?? dto.HasAmbiguousOwnership);
+    const rawAmbiguous = dto.ambiguousCollections ?? dto.AmbiguousCollections;
+    const rawAutoCleanup = dto.autoCleanupItems ?? dto.AutoCleanupItems;
     return {
-      companyId: dto.companyId || '',
-      canDelete: Boolean(dto.canDelete) && totalBlockingRecords === 0 && !dto.isCurrentlySelected && !dto.hasAmbiguousOwnership,
-      isCurrentlySelected: Boolean(dto.isCurrentlySelected),
-      hasAmbiguousOwnership: Boolean(dto.hasAmbiguousOwnership),
-      ambiguousCollections: Array.isArray(dto.ambiguousCollections) ? dto.ambiguousCollections : [],
-      totalBlockingRecords,
+      companyId: String(dto.companyId ?? dto.CompanyId ?? ''),
+      canDelete:
+        Boolean(dto.canDelete ?? dto.CanDelete) &&
+        totalBlockingRecords === 0 &&
+        !isCurrentlySelected &&
+        !hasAmbiguousOwnership,
+      isCurrentlySelected,
+      hasAmbiguousOwnership,
+      ambiguousCollections: Array.isArray(rawAmbiguous) ? rawAmbiguous : [],
+      totalBlockingRecords: Number.isFinite(totalBlockingRecords) ? totalBlockingRecords : 0,
       dependencies,
-      autoCleanupItems: Array.isArray(dto.autoCleanupItems) ? dto.autoCleanupItems : [],
-      recommendedAction: dto.recommendedAction || (totalBlockingRecords > 0 ? 'deactivate' : 'delete'),
-      reason: dto.reason || '',
+      autoCleanupItems: Array.isArray(rawAutoCleanup) ? rawAutoCleanup : [],
+      recommendedAction:
+        dto.recommendedAction ??
+        dto.RecommendedAction ??
+        (totalBlockingRecords > 0 ? 'deactivate' : 'delete'),
+      reason: String(dto.reason ?? dto.Reason ?? ''),
     };
   },
 
   fromFinancialYearDto(dto = {}) {
-    if (!dto) return null;
-    return {
-      id: dto.id || dto.fyId || '',
-      label: dto.label || dto.yearCode || dto.name || '',
-      startDate: toApiDateOnly(dto.startDate) || dto.startDate || '',
-      endDate: toApiDateOnly(dto.endDate) || dto.endDate || '',
-      isClosed: Boolean(dto.isClosed),
-      isDefault: Boolean(dto.isDefault),
-    };
+    return normalizeFinancialYear(dto);
   },
 
   fromBranchDto(dto = {}) {

@@ -10,15 +10,38 @@ export function getAccountingTodayISO() {
   return `${y}-${m}-${d}`;
 }
 
-export function getFYDateBounds(financialYearId = '2026-2027') {
-  const match = String(financialYearId || '').match(/^(\d{4})-(\d{4})$/);
-  const startYear = match ? Number(match[1]) : 2026;
-  const endYear = match ? Number(match[2]) : startYear + 1;
+import { findFinancialYearRecord } from '../models/financialYearModel.js';
+
+export function getFYDateBounds(financialYearOrId = '') {
+  const fy = findFinancialYearRecord(financialYearOrId);
+  if (fy?.startDate && fy?.endDate) {
+    const startYear = fy.startDate.slice(0, 4);
+    const endYear = fy.endDate.slice(0, 4);
+    return {
+      startDate: fy.startDate,
+      endDate: fy.endDate,
+      shortCode: fy.code || `${startYear.slice(-2)}-${endYear.slice(-2)}`,
+      compactCode: `${startYear}-${endYear.slice(-2)}`,
+    };
+  }
+  const rawId = typeof financialYearOrId === 'object' ? financialYearOrId?.id || '' : String(financialYearOrId || '');
+  const match = rawId.match(/^(\d{4})-(\d{4})$/);
+  if (match) {
+    const startYear = Number(match[1]);
+    const endYear = Number(match[2]);
+    return {
+      startDate: `${startYear}-04-01`,
+      endDate: `${endYear}-03-31`,
+      shortCode: `${String(startYear).slice(-2)}-${String(endYear).slice(-2)}`,
+      compactCode: `${startYear}-${String(endYear).slice(-2)}`,
+    };
+  }
+  const nowYear = new Date().getFullYear();
   return {
-    startDate: `${startYear}-04-01`,
-    endDate: `${endYear}-03-31`,
-    shortCode: `${String(startYear).slice(-2)}-${String(endYear).slice(-2)}`,
-    compactCode: `${startYear}-${String(endYear).slice(-2)}`,
+    startDate: `${nowYear}-01-01`,
+    endDate: `${nowYear}-12-31`,
+    shortCode: `${String(nowYear).slice(-2)}-${String(nowYear + 1).slice(-2)}`,
+    compactCode: `${nowYear}-${String(nowYear + 1).slice(-2)}`,
   };
 }
 

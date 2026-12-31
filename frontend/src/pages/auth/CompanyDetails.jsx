@@ -10,19 +10,22 @@ import {
   MapPin,
   Pencil,
   PowerOff,
+  RotateCw,
   Star,
+  Trash2,
 } from 'lucide-react';
 import brandLogo from '../../assets/brand-logo.svg';
 import {
   Button,
+  CompanyDeleteModal,
   CompanyStatusModal,
   EmptyState,
   FormSection,
   StatusBadge,
 } from '../../components';
 import { companyService } from '../../services/companyService';
+import { getFinancialYearStatus } from '../../models/financialYearModel';
 import { branchService } from '../../services/branchService';
-import { canPerformAction } from '../../services/permissionService';
 import { useAuth } from '../../hooks/useAuth';
 import { useCompany } from '../../hooks/useCompany';
 import { useToast } from '../../hooks/useToast';
@@ -63,25 +66,37 @@ function ReadField({ label, value, mono = false, fullSpan = false }) {
 export function CompanyDetails() {
   const { companyId } = useParams();
   const navigate = useNavigate();
-  const { user, logout } = useAuth();
+  const { logout, hasPermission } = useAuth();
   const { selectedCompany, clearCompanySelection } = useCompany();
   const { addToast } = useToast();
 
-  const canEdit = canPerformAction(user, 'editCompany');
-  const canManageBranches = canPerformAction(user, 'manageBranches');
-  const canActivate = canPerformAction(user, 'activateCompany');
-  const canDeactivate = canPerformAction(user, 'deactivateCompany');
+  const canEdit = hasPermission('editCompany');
+  const canManageBranches = hasPermission('manageBranches');
+  const canActivate = hasPermission('activateCompany');
+  const canDeactivate = hasPermission('deactivateCompany');
+  const canDelete = hasPermission('deleteCompany');
 
   const [company, setCompany] = useState(null);
   const [branches, setBranches] = useState([]);
   const [financialYears, setFinancialYears] = useState([]);
+  const [dependencyReport, setDependencyReport] = useState(null);
+  const [depsError, setDepsError] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [reloadTick, setReloadTick] = useState(0);
 
   const [statusModalAction, setStatusModalAction] = useState(''); // '' | 'activate' | 'deactivate'
   const [updatingStatus, setUpdatingStatus] = useState(false);
 
+  const [deleteModal, setDeleteModal] = useState({
+    open: false,
+    dependencyReport: null,
+    loadingDependencies: false,
+    deleting: false,
+  });
+
   useEffect(() => {
+    const controller = new AbortController();
     let active = true;
     const run = async () => {
       if (!companyId) {
@@ -92,25 +107,48 @@ export function CompanyDetails() {
         }
         return;
       }
+      setLoading(true);
+      setError('');
+      setDepsError('');
       try {
-        const [comp, fyList, compBranches] = await Promise.all([
-          companyService.getCompanyById(companyId),
-          companyService.getFinancialYears(),
-          branchService.getBranches(companyId),
+        const [comp, fyList, compBranches, depsRes] = await Promise.all([
+          companyService.getCompanyById(companyId, { signal: controller.signal }),
+          companyService.getFinancialYears({ signal: controller.signal }),
+          branchService.getBranches(companyId).catch(() => []),
+          companyService
+            .getCompanyDependencies(companyId, { signal: controller.signal })
+            .catch((err) => {
+              if (err?.isCanceled || err?.name === 'AbortError' || err?.code === 'ERR_CANCELED') {
+                throw err;
+              }
+              return { __depsError: err };
+            }),
         ]);
         if (!active) return;
         if (!comp) {
           setCompany(null);
           setBranches([]);
+          setDependencyReport(null);
           setError(`Company "${companyId}" was not found or may have been removed.`);
         } else {
           setCompany(comp);
           setFinancialYears(Array.isArray(fyList) ? fyList : []);
           setBranches(Array.isArray(compBranches) ? compBranches : []);
+          if (depsRes && depsRes.__depsError) {
+            setDependencyReport(null);
+            setDepsError(
+              depsRes.__depsError?.message ||
+                'Unable to verify company dependencies. Permanent deletion is disabled until verified.'
+            );
+          } else {
+            setDependencyReport(depsRes || null);
+          }
           setError('');
         }
       } catch (err) {
-        if (!active) return;
+        if (!active || err?.isCanceled || err?.name === 'AbortError' || err?.code === 'ERR_CANCELED') {
+          return;
+        }
         setCompany(null);
         setError(err.message || 'Unable to load company details.');
       } finally {
@@ -120,7 +158,19 @@ export function CompanyDetails() {
     run();
     return () => {
       active = false;
+      controller.abort();
     };
+  }, [companyId, reloadTick]);
+
+  useEffect(() => {
+    const onCompaniesChanged = (e) => {
+      const evtId = e?.detail?.companyId;
+      if (!evtId || evtId === companyId) {
+        setReloadTick((t) => t + 1);
+      }
+    };
+    window.addEventListener('app-companies-changed', onCompaniesChanged);
+    return () => window.removeEventListener('app-companies-changed', onCompaniesChanged);
   }, [companyId]);
 
   const branchSummary = useMemo(() => {
@@ -137,7 +187,10 @@ export function CompanyDetails() {
     const fyId = company?.defaultFinancialYearId;
     if (!fyId) return '';
     const match = financialYears.find((fy) => fy.id === fyId);
-    return match ? `${match.yearRange} (${match.label})` : fyId;
+    if (!match) return fyId;
+    const status = getFinancialYearStatus(match);
+    const suffix = status === 'Current' || status === 'Closed' || status === 'Inactive' ? ` · ${status}` : '';
+    return `${match.yearRange} (${match.label})${suffix}`;
   }, [company, financialYears]);
 
   const defaultBranchLabel = useMemo(() => {
@@ -145,16 +198,23 @@ export function CompanyDetails() {
       return `${branchSummary.defaultBranch.name} (${branchSummary.defaultBranch.code})`;
     }
     if (company?.defaultBranch) {
-      return branchService.resolveBranchLabel(company.defaultBranch, company.id);
+      const upper = String(company.defaultBranch).trim().toUpperCase();
+      const matched = branches.find(
+        (b) =>
+          String(b.id || '').toUpperCase() === upper ||
+          String(b.code || '').toUpperCase() === upper ||
+          String(b.name || '').toUpperCase() === upper
+      );
+      return matched ? `${matched.name} (${matched.code})` : company.defaultBranch;
     }
     return '';
-  }, [branchSummary.defaultBranch, company]);
+  }, [branchSummary.defaultBranch, branches, company]);
 
   const isInactive = company?.status === 'Inactive' || company?.isActive === false;
   const isCurrentlySelected = Boolean(company && selectedCompany?.id === company.id);
 
   const handleConfirmStatusChange = async ({ confirmLeaveActiveWorkspace = false } = {}) => {
-    if (!company || !statusModalAction) return;
+    if (!company || !statusModalAction || updatingStatus) return;
     setUpdatingStatus(true);
     try {
       const updated =
@@ -184,6 +244,63 @@ export function CompanyDetails() {
       });
     } finally {
       setUpdatingStatus(false);
+    }
+  };
+
+  const handleOpenDeleteModal = async () => {
+    if (!company || !canDelete) return;
+    setDeleteModal({
+      open: true,
+      dependencyReport: null,
+      loadingDependencies: true,
+      deleting: false,
+    });
+    try {
+      const report = await companyService.getCompanyDependencies(company.id);
+      setDependencyReport(report);
+      setDepsError('');
+      setDeleteModal((prev) => ({
+        ...prev,
+        dependencyReport: report,
+        loadingDependencies: false,
+      }));
+    } catch (err) {
+      setDependencyReport(null);
+      setDepsError(err.message || 'Unable to verify company dependencies.');
+      setDeleteModal((prev) => ({
+        ...prev,
+        dependencyReport: null,
+        loadingDependencies: false,
+      }));
+      addToast({
+        type: 'error',
+        title: 'Dependency Check Failed',
+        message: err.message || 'Unable to verify company dependencies.',
+      });
+    }
+  };
+
+  const handleConfirmDelete = async (confirmationCode) => {
+    if (!company || !canDelete || deleteModal.deleting) return;
+    setDeleteModal((prev) => ({ ...prev, deleting: true }));
+    try {
+      await companyService.deleteCompany(company.id, { confirmationCode });
+      if (selectedCompany?.id === company.id) {
+        clearCompanySelection();
+      }
+      addToast({
+        type: 'success',
+        title: 'Company Deleted',
+        message: `${company.name} (${company.code}) has been permanently deleted.`,
+      });
+      navigate('/company-selection', { replace: true });
+    } catch (err) {
+      setDeleteModal((prev) => ({ ...prev, deleting: false }));
+      addToast({
+        type: 'error',
+        title: 'Deletion Blocked',
+        message: err.message || 'Unable to delete company.',
+      });
     }
   };
 
@@ -244,6 +361,16 @@ export function CompanyDetails() {
               actionLabel="Back to Company Selection"
               onAction={() => navigate('/company-selection')}
             />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              icon={RotateCw}
+              onClick={() => setReloadTick((t) => t + 1)}
+              style={{ marginTop: '12px' }}
+            >
+              Retry
+            </Button>
           </div>
         ) : (
           <>
@@ -345,6 +472,17 @@ export function CompanyDetails() {
                     onClick={() => setStatusModalAction('deactivate')}
                   >
                     Deactivate Company
+                  </Button>
+                )}
+                {canDelete && (
+                  <Button
+                    type="button"
+                    variant="danger"
+                    size="sm"
+                    icon={Trash2}
+                    onClick={handleOpenDeleteModal}
+                  >
+                    Delete Company
                   </Button>
                 )}
               </div>
@@ -576,7 +714,55 @@ export function CompanyDetails() {
                 )}
               </FormSection>
 
-              {/* Section G: Record Information */}
+              {/* Section G: Dependencies & Deletion Eligibility */}
+              <FormSection
+                title="Dependencies & Deletion Eligibility"
+                subtitle="Live backend verification of records linked to this company"
+                badge="Dependencies"
+              >
+                {depsError ? (
+                  <div className="screen-company-details__muted" role="alert">
+                    {depsError}
+                  </div>
+                ) : !dependencyReport ? (
+                  <p className="screen-company-details__muted">
+                    Dependency verification data is not available.
+                  </p>
+                ) : (
+                  <dl className="screen-company-details__grid">
+                    <ReadField
+                      label="Deletion Eligible"
+                      value={dependencyReport.canDelete ? 'Yes — No blocking records' : 'No — Blocked'}
+                    />
+                    <ReadField
+                      label="Total Blocking Records"
+                      value={String(dependencyReport.totalBlockingRecords ?? 0)}
+                      mono
+                    />
+                    <ReadField
+                      label="Recommended Action"
+                      value={
+                        dependencyReport.recommendedAction === 'delete'
+                          ? 'Safe to Delete'
+                          : 'Deactivate to Preserve Records'
+                      }
+                    />
+                    <ReadField
+                      label="Dependency Summary"
+                      value={
+                        dependencyReport.dependencies?.length > 0
+                          ? dependencyReport.dependencies
+                              .map((d) => `${d.label} (${d.count})`)
+                              .join(', ')
+                          : dependencyReport.reason || 'No blocking records found'
+                      }
+                      fullSpan
+                    />
+                  </dl>
+                )}
+              </FormSection>
+
+              {/* Section H: Record Information */}
               <FormSection
                 title="Record Information"
                 subtitle="Audit metadata available on this company record"
@@ -667,6 +853,35 @@ export function CompanyDetails() {
         loading={updatingStatus}
         onClose={() => !updatingStatus && setStatusModalAction('')}
         onConfirm={handleConfirmStatusChange}
+      />
+
+      <CompanyDeleteModal
+        isOpen={deleteModal.open}
+        company={company}
+        dependencyReport={deleteModal.dependencyReport}
+        loadingDependencies={deleteModal.loadingDependencies}
+        deleting={deleteModal.deleting}
+        canDeactivate={canDeactivate}
+        onClose={() =>
+          !deleteModal.deleting &&
+          setDeleteModal({
+            open: false,
+            dependencyReport: null,
+            loadingDependencies: false,
+            deleting: false,
+          })
+        }
+        onConfirmDelete={handleConfirmDelete}
+        onRetryDependencies={handleOpenDeleteModal}
+        onDeactivateInstead={() => {
+          setDeleteModal({
+            open: false,
+            dependencyReport: null,
+            loadingDependencies: false,
+            deleting: false,
+          });
+          setStatusModalAction('deactivate');
+        }}
       />
     </div>
   );

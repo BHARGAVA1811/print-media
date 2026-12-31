@@ -15,11 +15,18 @@ export function DataTable({
   emptyDescription = 'Try adjusting your search or filter criteria.',
   compact = false,
   className = '',
+  sortBy,
+  sortDir,
+  onSortChange,
 }) {
   const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
 
+  const isServerSorted = typeof onSortChange === 'function';
+  const activeSortKey = isServerSorted ? sortBy || null : sortConfig.key;
+  const activeSortDir = isServerSorted ? sortDir || 'asc' : sortConfig.direction;
+
   const sortedData = useMemo(() => {
-    if (!sortConfig.key) return data;
+    if (isServerSorted || !sortConfig.key) return data;
     const copy = [...data];
     copy.sort((a, b) => {
       const av = a[sortConfig.key];
@@ -34,9 +41,19 @@ export function DataTable({
       return sortConfig.direction === 'asc' ? cmp : -cmp;
     });
     return copy;
-  }, [data, sortConfig]);
+  }, [data, isServerSorted, sortConfig]);
 
   const toggleSort = (key) => {
+    if (isServerSorted) {
+      if (activeSortKey !== key) {
+        onSortChange(key, 'asc');
+      } else if (activeSortDir === 'asc') {
+        onSortChange(key, 'desc');
+      } else {
+        onSortChange('', 'asc');
+      }
+      return;
+    }
     setSortConfig((prev) => {
       if (prev.key !== key) return { key, direction: 'asc' };
       if (prev.direction === 'asc') return { key, direction: 'desc' };
@@ -96,9 +113,9 @@ export function DataTable({
                   <span>{col.header}</span>
                   {col.sortable && (
                     <span className="ui-table__sort-icon">
-                      {sortConfig.key !== col.key ? (
+                      {activeSortKey !== col.key ? (
                         <ArrowUpDown size={13} />
-                      ) : sortConfig.direction === 'asc' ? (
+                      ) : activeSortDir === 'asc' ? (
                         <ArrowUp size={13} />
                       ) : (
                         <ArrowDown size={13} />

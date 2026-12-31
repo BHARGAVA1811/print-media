@@ -30,6 +30,10 @@
   gap: var(--space-4);
 }
 
+.screen-dashboard__kpis-full {
+  grid-column: 1 / -1;
+}
+
 .screen-dashboard__charts-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

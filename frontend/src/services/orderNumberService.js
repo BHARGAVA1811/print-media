@@ -1,15 +1,14 @@
 import apiClient, { USE_MOCK_API, mockDelay } from './apiClient';
 import { mockDataService } from './mockDataService';
 import { branchService } from './branchService';
-import { MOCK_FINANCIAL_YEARS } from '../mock/companies';
+import { deriveFinancialYearShortCode } from '../models/financialYearModel';
 
 function getBranchCode(branchId, companyId = '') {
   return branchService.resolveBranchCode(branchId, companyId);
 }
 
 function getFyShortCode(financialYearId) {
-  const match = MOCK_FINANCIAL_YEARS.find((f) => f.id === financialYearId);
-  return match?.code || String(financialYearId || '26-27').slice(2, 4) + '-' + String(financialYearId || '').slice(7, 9);
+  return deriveFinancialYearShortCode(financialYearId);
 }
 
 function extractTrailingSequence(orderNumber = '', prefix = '') {

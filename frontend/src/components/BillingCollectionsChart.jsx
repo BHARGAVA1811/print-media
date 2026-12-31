@@ -11,15 +11,18 @@ import {
 import { BarChart3 } from 'lucide-react';
 import Card from './Card';
 import EmptyState from './EmptyState';
+import DashboardErrorState from './DashboardErrorState';
 import { formatShortINR } from '../utils/financialUtils';
 import './BillingCollectionsChart.css';
 
 function formatAxisLakhs(val) {
-  const num = Number(val || 0);
-  if (num === 0) return '₹0';
-  if (num >= 100000) return `₹${(num / 100000).toFixed(1)}L`;
-  if (num >= 1000) return `₹${(num / 1000).toFixed(0)}K`;
-  return `₹${num}`;
+  const num = Number(val);
+  if (!Number.isFinite(num) || num === 0) return '₹0';
+  const abs = Math.abs(num);
+  const sign = num < 0 ? '-' : '';
+  if (abs >= 100000) return `${sign}₹${(abs / 100000).toFixed(1)}L`;
+  if (abs >= 1000) return `${sign}₹${(abs / 1000).toFixed(0)}K`;
+  return `${sign}₹${abs}`;
 }
 
 function CustomTooltip({ active, payload, label }) {
@@ -38,29 +41,55 @@ function CustomTooltip({ active, payload, label }) {
   );
 }
 
-export function BillingCollectionsChart({ data = [], loading = false }) {
-  const hasAnyValue = data.some((d) => d.billing > 0 || d.collections > 0);
-  const totalBilling = data.reduce((s, d) => s + Number(d.billing || 0), 0);
-  const totalCollections = data.reduce((s, d) => s + Number(d.collections || 0), 0);
+export function BillingCollectionsChart({
+  data = [],
+  totalBilling = null,
+  totalCollections = null,
+  loading = false,
+  error = '',
+  onRetry,
+}) {
+  const series = Array.isArray(data) ? data : [];
+  const hasAnyValue = series.some(
+    (d) => Number(d.billing || 0) !== 0 || Number(d.collections || 0) !== 0
+  );
+  const resolvedTotalBilling =
+    totalBilling !== null && totalBilling !== undefined && Number.isFinite(Number(totalBilling))
+      ? Number(totalBilling)
+      : series.reduce((s, d) => s + Number(d.billing || 0), 0);
+  const resolvedTotalCollections =
+    totalCollections !== null &&
+    totalCollections !== undefined &&
+    Number.isFinite(Number(totalCollections))
+      ? Number(totalCollections)
+      : series.reduce((s, d) => s + Number(d.collections || 0), 0);
 
   return (
     <Card
       title="Billing vs Collections"
       subtitle="Client billing compared against cash receipt collections"
       headerActions={
-        <div className="ui-bc-chart__totals">
-          <span className="tabular-nums">
-            Billed: <strong>{formatShortINR(totalBilling)}</strong>
-          </span>
-          <span className="tabular-nums">
-            Collected: <strong>{formatShortINR(totalCollections)}</strong>
-          </span>
-        </div>
+        !error && (
+          <div className="ui-bc-chart__totals">
+            <span className="tabular-nums">
+              Billed: <strong>{formatShortINR(resolvedTotalBilling)}</strong>
+            </span>
+            <span className="tabular-nums">
+              Collected: <strong>{formatShortINR(resolvedTotalCollections)}</strong>
+            </span>
+          </div>
+        )
       }
       className="ui-bc-chart"
     >
       {loading ? (
         <div className="ui-bc-chart__loading">Loading chart data...</div>
+      ) : error ? (
+        <DashboardErrorState
+          title="Unable to load billing vs collections"
+          message={error}
+          onRetry={onRetry}
+        />
       ) : !hasAnyValue ? (
         <EmptyState
           icon={BarChart3}
@@ -70,7 +99,7 @@ export function BillingCollectionsChart({ data = [], loading = false }) {
       ) : (
         <div className="ui-bc-chart__box">
           <ResponsiveContainer width="100%" height={275}>
-            <BarChart data={data} margin={{ top: 8, right: 12, left: 4, bottom: 4 }}>
+            <BarChart data={series} margin={{ top: 8, right: 12, left: 4, bottom: 4 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#EEE7F7" vertical={false} />
               <XAxis dataKey="period" tick={{ fontSize: 12, fill: '#756582' }} />
               <YAxis

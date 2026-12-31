@@ -15,7 +15,7 @@ export const billingService = {
           recentReleaseOrders: MOCK_RECENT_RELEASE_ORDERS,
         }),
       httpHandler: () =>
-        apiClient.get(API_ENDPOINTS.dashboard.summary, { params: buildQueryParams(params) }),
+        apiClient.get(API_ENDPOINTS.dashboard.overview, { params: buildQueryParams(params) }),
     });
   },
 

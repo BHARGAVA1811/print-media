@@ -2,6 +2,7 @@ import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { PieChart as PieIcon } from 'lucide-react';
 import Card from './Card';
 import EmptyState from './EmptyState';
+import DashboardErrorState from './DashboardErrorState';
 import { formatShortINR } from '../utils/financialUtils';
 import './MediaDistributionChart.css';
 
@@ -12,14 +13,20 @@ function CustomTooltip({ active, payload }) {
     <div className="ui-media-chart__tooltip">
       <strong>{item.name}</strong>
       <div className="tabular-nums">
-        {formatShortINR(item.value)} ({item.percentage}%)
+        {formatShortINR(item.value)} ({Number.isFinite(Number(item.percentage)) ? item.percentage : 0}%)
       </div>
     </div>
   );
 }
 
-export function MediaDistributionChart({ distribution = { total: 0, items: [] }, loading = false }) {
-  const { total = 0, items = [] } = distribution || {};
+export function MediaDistributionChart({
+  distribution = null,
+  loading = false,
+  error = '',
+  onRetry,
+}) {
+  const total = Number(distribution?.total ?? 0);
+  const items = Array.isArray(distribution?.items) ? distribution.items : [];
 
   return (
     <Card
@@ -29,11 +36,17 @@ export function MediaDistributionChart({ distribution = { total: 0, items: [] },
     >
       {loading ? (
         <div className="ui-media-chart__loading">Loading media distribution...</div>
+      ) : error ? (
+        <DashboardErrorState
+          title="Unable to load media distribution"
+          message={error}
+          onRetry={onRetry}
+        />
       ) : items.length === 0 ? (
         <EmptyState
           icon={PieIcon}
           title="No client billing records found"
-          description="Print and Electronic media shares appear once client invoices exist for the selected scope."
+          description="Media category shares appear once client invoices exist for the selected scope."
         />
       ) : (
         <div className="ui-media-chart__layout">
@@ -75,7 +88,7 @@ export function MediaDistributionChart({ distribution = { total: 0, items: [] },
                   />
                   <span className="ui-media-chart__legend-name">{item.name}</span>
                   <span className="ui-media-chart__pct tabular-nums">
-                    {item.percentage}%
+                    {Number.isFinite(Number(item.percentage)) ? item.percentage : 0}%
                   </span>
                 </div>
                 <strong className="ui-media-chart__legend-val tabular-nums">

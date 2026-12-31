@@ -1,12 +1,14 @@
 import { Suspense, lazy } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import MainLayout from '../layouts/MainLayout';
 import { useAuth } from '../hooks/useAuth';
 import { useCompany } from '../hooks/useCompany';
 import PageLoader from '../components/PageLoader';
 import { Login } from '../pages/auth/Login';
+import { ForgotPassword } from '../pages/auth/ForgotPassword';
+import { ResetPassword } from '../pages/auth/ResetPassword';
+import { AccessDenied } from '../pages/auth/AccessDenied';
 import { CompanySelection } from '../pages/auth/CompanySelection';
-import { canPerformAction } from '../services/permissionService';
 
 const lazyPage = (importer, exportName) =>
   lazy(() =>
@@ -143,35 +145,74 @@ const DocumentPreviewPage = lazyPage(() => import('../pages/documents/DocumentPr
 const DocumentSettings = lazyPage(() => import('../pages/settings/documents/DocumentSettings'), 'DocumentSettings');
 const BranchesList = lazyPage(() => import('../pages/administration/branches/BranchesList'), 'BranchesList');
 const BranchForm = lazyPage(() => import('../pages/administration/branches/BranchForm'), 'BranchForm');
+const UsersList = lazyPage(() => import('../pages/admin/users/UsersList'), 'UsersList');
+const UserForm = lazyPage(() => import('../pages/admin/users/UserForm'), 'UserForm');
+const UserDetails = lazyPage(() => import('../pages/admin/users/UserDetails'), 'UserDetails');
+const RolesPermissions = lazyPage(() => import('../pages/admin/users/RolesPermissions'), 'RolesPermissions');
+const MyProfile = lazyPage(() => import('../pages/auth/MyProfile'), 'MyProfile');
+const EditProfile = lazyPage(() => import('../pages/auth/EditProfile'), 'EditProfile');
+const ForcePasswordChange = lazyPage(() => import('../pages/auth/ForcePasswordChange'), 'ForcePasswordChange');
 const NotFoundPage = lazyPage(() => import('../pages/system/NotFoundPage'), 'NotFoundPage');
 
-function ProtectedRoute({ children, requireCompany = true, requiredPermission = '' }) {
-  const { isAuthenticated, user } = useAuth();
+function ProtectedRoute({
+  children,
+  requireCompany = true,
+  requiredPermission = '',
+  allowDuringPasswordChange = false,
+}) {
+  const { isAuthenticated, authInitialized, hasPermission, mustChangePassword } = useAuth();
   const { hasCompanySelected } = useCompany();
 
+  if (!authInitialized) {
+    return <PageLoader label="Verifying session..." />;
+  }
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
+  }
+  if (mustChangePassword && !allowDuringPasswordChange) {
+    return <Navigate to="/force-password-change" replace />;
   }
   if (requireCompany && !hasCompanySelected) {
     return <Navigate to="/company-selection" replace />;
   }
-  if (requiredPermission && !canPerformAction(user, requiredPermission)) {
-    const fallbackRoute = requireCompany ? '/dashboard' : '/company-selection';
+  if (requiredPermission && !hasPermission(requiredPermission)) {
     return (
-      <Navigate
-        to={fallbackRoute}
-        replace
-        state={{ accessDenied: 'Unauthorized: Only authorized administrators can access this screen.' }}
+      <AccessDenied
+        title="Access Denied"
+        message="You do not have permission to access this screen. Contact your administrator if you need access."
+        fallbackPath={requireCompany && hasPermission('viewDashboard') ? '/dashboard' : '/company-selection'}
+        fallbackLabel={requireCompany && hasPermission('viewDashboard') ? 'Go to Dashboard' : 'Company Selection'}
       />
     );
   }
   return children;
 }
 
+function ModulePermissionOutlet({ permission }) {
+  const { hasPermission } = useAuth();
+  if (permission && !hasPermission(permission)) {
+    return (
+      <AccessDenied
+        title="Module Access Denied"
+        message="This module is not permitted for your assigned role and permissions."
+        fallbackPath={hasPermission('viewDashboard') ? '/dashboard' : '/company-selection'}
+        fallbackLabel={hasPermission('viewDashboard') ? 'Go to Dashboard' : 'Company Selection'}
+      />
+    );
+  }
+  return <Outlet />;
+}
+
 function PublicLoginRoute({ children }) {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, authInitialized, mustChangePassword } = useAuth();
   const { hasCompanySelected } = useCompany();
 
+  if (!authInitialized) {
+    return <PageLoader label="Checking session..." />;
+  }
+  if (isAuthenticated && mustChangePassword) {
+    return <Navigate to="/force-password-change" replace />;
+  }
   if (isAuthenticated && hasCompanySelected) {
     return <Navigate to="/dashboard" replace />;
   }
@@ -192,6 +233,30 @@ export function AppRouter() {
               <PublicLoginRoute>
                 <Login />
               </PublicLoginRoute>
+            }
+          />
+          <Route
+            path="/forgot-password"
+            element={
+              <PublicLoginRoute>
+                <ForgotPassword />
+              </PublicLoginRoute>
+            }
+          />
+          <Route
+            path="/reset-password"
+            element={
+              <PublicLoginRoute>
+                <ResetPassword />
+              </PublicLoginRoute>
+            }
+          />
+          <Route
+            path="/force-password-change"
+            element={
+              <ProtectedRoute requireCompany={false} allowDuringPasswordChange>
+                <ForcePasswordChange />
+              </ProtectedRoute>
             }
           />
           <Route
@@ -271,10 +336,13 @@ export function AppRouter() {
             <Route path="/favorites" element={<Favorites />} />
 
             {/* Module Default Redirects */}
-            <Route path="/billing" element={<Navigate to="/billing/order-forms/print" replace />} />
-            <Route path="/accounts" element={<AccountsDashboard />} />
-            <Route path="/admin" element={<Navigate to="/admin/places/countries" replace />} />
+            <Route path="/profile" element={<MyProfile />} />
+            <Route path="/profile/edit" element={<EditProfile />} />
 
+            <Route path="/billing" element={<Navigate to="/billing/order-forms/print" replace />} />
+            <Route path="/admin" element={<Navigate to="/admin/users" replace />} />
+
+            <Route element={<ModulePermissionOutlet permission="viewBilling" />}>
             <Route path="/billing/order-forms" element={<Navigate to="/billing/order-forms/print" replace />} />
             <Route path="/billing/order-forms/print" element={<PrintOrdersList />} />
             <Route path="/billing/order-forms/print/create" element={<PrintOrderForm />} />
@@ -380,6 +448,9 @@ export function AppRouter() {
             <Route path="/billing/masters/languages/new" element={<LanguageForm mode="create" />} />
             <Route path="/billing/masters/languages/:id" element={<LanguageForm mode="view" />} />
             <Route path="/billing/masters/languages/:id/edit" element={<LanguageForm mode="edit" />} />
+            </Route>
+
+            <Route element={<ModulePermissionOutlet permission="viewPayroll" />}>
             <Route path="/payroll" element={<PayrollDashboard />} />
             <Route path="/payroll/employees" element={<EmployeeList />} />
             <Route path="/payroll/employees/new" element={<EmployeeForm />} />
@@ -417,6 +488,10 @@ export function AppRouter() {
             <Route path="/payroll/salary/payslips" element={<Navigate to="/payroll/payslips" replace />} />
             <Route path="/payroll/payslips/:id" element={<PayslipDetails />} />
             <Route path="/payroll/reports" element={<PayrollReports />} />
+            </Route>
+
+            <Route element={<ModulePermissionOutlet permission="viewAccounts" />}>
+            <Route path="/accounts" element={<AccountsDashboard />} />
             <Route path="/accounts/vouchers" element={<Navigate to="/accounts/vouchers/all" replace />} />
             <Route path="/accounts/vouchers/all" element={<VoucherList />} />
             <Route path="/accounts/vouchers/cash-receipts" element={<CashReceiptList />} />
@@ -465,6 +540,50 @@ export function AppRouter() {
             <Route path="/accounts/masters/accounts/:id/edit" element={<AccountForm mode="edit" />} />
             <Route path="/accounts/masters/gstin-updation" element={<GSTINUpdation />} />
             <Route path="/accounts/masters/gstin-history" element={<GSTINUpdateHistory />} />
+            </Route>
+
+            {/* User Management & Roles (RBAC) */}
+            <Route
+              path="/admin/users"
+              element={
+                <ProtectedRoute requiredPermission="viewUsers">
+                  <UsersList />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/users/new"
+              element={
+                <ProtectedRoute requiredPermission="createUser">
+                  <UserForm mode="create" />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/users/:userId"
+              element={
+                <ProtectedRoute requiredPermission="viewUsers">
+                  <UserDetails />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/users/:userId/edit"
+              element={
+                <ProtectedRoute requiredPermission="editUser">
+                  <UserForm mode="edit" />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/roles"
+              element={
+                <ProtectedRoute requiredPermission="manageRoles">
+                  <RolesPermissions />
+                </ProtectedRoute>
+              }
+            />
+
             <Route
               path="/admin/branches"
               element={
@@ -497,6 +616,7 @@ export function AppRouter() {
                 </ProtectedRoute>
               }
             />
+            <Route element={<ModulePermissionOutlet permission="managePlaces" />}>
             <Route path="/admin/places" element={<Navigate to="/admin/places/countries" replace />} />
             <Route path="/admin/places/countries" element={<CountriesList />} />
             <Route path="/admin/places/countries/new" element={<CountryForm mode="create" />} />
@@ -518,11 +638,33 @@ export function AppRouter() {
             <Route path="/admin/places/areas/new" element={<AreaForm mode="create" />} />
             <Route path="/admin/places/areas/:id" element={<AreaForm mode="view" />} />
             <Route path="/admin/places/areas/:id/edit" element={<AreaForm mode="edit" />} />
+            </Route>
 
             {/* Phase 12 Canonical Document Viewer & Settings */}
-            <Route path="/documents/:documentType/:documentId" element={<DocumentPreviewPage />} />
-            <Route path="/settings/documents" element={<DocumentSettings />} />
-            <Route path="/settings/documents/preview" element={<DocumentSettings initialTab="preview" />} />
+            <Route
+              path="/documents/:documentType/:documentId"
+              element={
+                <ProtectedRoute requiredPermission="viewDocuments">
+                  <DocumentPreviewPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/settings/documents"
+              element={
+                <ProtectedRoute requiredPermission="manageSettings">
+                  <DocumentSettings />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/settings/documents/preview"
+              element={
+                <ProtectedRoute requiredPermission="manageSettings">
+                  <DocumentSettings initialTab="preview" />
+                </ProtectedRoute>
+              }
+            />
 
             <Route path="*" element={<NotFoundPage />} />
           </Route>

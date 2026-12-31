@@ -9,7 +9,10 @@ import { exportRowsToCsv } from '../utils/exportCsv';
 function computeSummaryFromOrders(orders = []) {
   const drafts = orders.filter((o) => o.status === 'Draft').length;
   const confirmed = orders.filter(
-    (o) => o.status === 'Confirmed' || o.status === 'Partially Released' || o.status === 'Released'
+    (o) =>
+      o.status === 'Confirmed' ||
+      o.status === 'Partially Released' ||
+      o.status === 'Released'
   ).length;
   const totalBookingValue = orders
     .filter((o) => o.status !== 'Cancelled')
@@ -45,25 +48,73 @@ function filterMockOrders(orders = [], filters = {}) {
   });
 }
 
+function parseFilenameFromContentDisposition(headerValue = '', fallback = 'print-media-orders.csv') {
+  if (!headerValue) return fallback;
+  const utf8Match = String(headerValue).match(/filename\*\s*=\s*UTF-8''([^;\r\n]+)/i);
+  if (utf8Match?.[1]) {
+    try {
+      return decodeURIComponent(utf8Match[1].trim().replace(/^["']|["']$/g, ''));
+    } catch {
+      // fall through to standard match
+    }
+  }
+  const match = String(headerValue).match(/filename\s*=\s*"?([^";\r\n]+)"?/i);
+  return match?.[1]?.trim() || fallback;
+}
+
+function buildFilterQuery(filters = {}) {
+  return buildQueryParams({
+    companyId: filters.companyId,
+    branchId: filters.branchId,
+    financialYearId: filters.financialYearId,
+    search: filters.search,
+    clientId: filters.clientId,
+    supplierAccountId: filters.supplierAccountId,
+    publicationId: filters.publicationId,
+    executiveId: filters.executiveId,
+    status: filters.status,
+    startDate: filters.startDate,
+    endDate: filters.endDate,
+    sortBy: filters.sortBy,
+    sortDir: filters.sortDir,
+  });
+}
+
 /**
- * Standardized Print Media Order Service Gateway (Phase 13).
- * Preserves existing mock behavior via printOrderService & orderService
- * while exposing clean REST DTO contracts for ASP.NET Core integration.
+ * Standardized Print Media Order Service Gateway.
+ * Integrates all 13 ASP.NET Core endpoints under `/api/v1/orders/print-media`:
+ *   1. GET    /api/v1/orders/print-media/eligible-for-release
+ *   2. GET    /api/v1/orders/print-media
+ *   3. POST   /api/v1/orders/print-media
+ *   4. GET    /api/v1/orders/print-media/summary
+ *   5. GET    /api/v1/orders/print-media/export
+ *   6. GET    /api/v1/orders/print-media/next-number
+ *   7. PUT    /api/v1/orders/print-media/{id}
+ *   8. GET    /api/v1/orders/print-media/{id}
+ *   9. DELETE /api/v1/orders/print-media/{id}
+ *  10. PUT    /api/v1/orders/print-media/{id}/confirm
+ *  11. GET    /api/v1/orders/print-media/{id}/release-dependencies
+ *  12. POST   /api/v1/orders/print-media/{id}/duplicate
+ *  13. POST   /api/v1/orders/print-media/{id}/cancel
+ *
+ * Zero mock fallback in API mode.
  */
 export const printMediaOrderService = {
-  async list(scope = {}) {
+  async list(scope = {}, options = {}) {
     return dataProvider.dispatch({
       mockHandler: () => printOrderService.getOrders(scope),
       httpHandler: async () => {
         const res = await apiClient.get(API_ENDPOINTS.orders.print, {
-          params: buildQueryParams(scope),
+          params: buildFilterQuery(scope),
+          ...(options?.signal ? { signal: options.signal } : {}),
         });
-        return Array.isArray(res) ? res.map((o) => orderAdapter.fromDto(o)) : res;
+        const items = Array.isArray(res?.items) ? res.items : Array.isArray(res) ? res : [];
+        return items.map((o) => orderAdapter.fromDto(o));
       },
     });
   },
 
-  async listPaged(filters = {}) {
+  async listPaged(filters = {}, options = {}) {
     const page = Math.max(1, Number(filters.page || 1));
     const pageSize = Math.max(1, Number(filters.pageSize || 10));
 
@@ -86,43 +137,33 @@ export const printMediaOrderService = {
       },
       httpHandler: async () => {
         const response = await apiClient.raw.get(API_ENDPOINTS.orders.print, {
-          params: buildQueryParams({
-            companyId: filters.companyId,
-            branchId: filters.branchId,
-            financialYearId: filters.financialYearId,
-            search: filters.search,
-            clientId: filters.clientId,
-            supplierAccountId: filters.supplierAccountId,
-            publicationId: filters.publicationId,
-            executiveId: filters.executiveId,
-            status: filters.status,
-            startDate: filters.startDate,
-            endDate: filters.endDate,
-            sortBy: filters.sortBy,
-            sortDir: filters.sortDir,
+          params: {
+            ...buildFilterQuery(filters),
             page,
             pageSize,
-          }),
+          },
+          ...(options?.signal ? { signal: options.signal } : {}),
         });
         const dto = response?.data || {};
-        const items = Array.isArray(dto.items)
-          ? dto.items.map((o) => orderAdapter.fromDto(o))
+        const rawItems = Array.isArray(dto.items)
+          ? dto.items
           : Array.isArray(dto)
-            ? dto.map((o) => orderAdapter.fromDto(o))
+            ? dto
             : [];
+        const items = rawItems.map((o) => orderAdapter.fromDto(o));
         return {
           items,
           allFiltered: items,
           totalCount: Number(dto.totalCount ?? items.length),
           page: Number(dto.page ?? page),
           pageSize: Number(dto.pageSize ?? pageSize),
-          summary: dto.summary || computeSummaryFromOrders(items),
+          summary: dto.summary ? orderAdapter.fromSummaryDto(dto.summary) : null,
         };
       },
     });
   },
 
-  async getSummary(filters = {}) {
+  async getSummary(filters = {}, options = {}) {
     return dataProvider.dispatch({
       mockHandler: async () => {
         const all = await printOrderService.getOrders({
@@ -131,72 +172,86 @@ export const printMediaOrderService = {
         });
         return computeSummaryFromOrders(filterMockOrders(all, filters));
       },
-      httpHandler: () =>
-        apiClient.get(API_ENDPOINTS.orders.printSummary, {
-          params: buildQueryParams(filters),
-        }),
+      httpHandler: async () => {
+        const dto = await apiClient.get(API_ENDPOINTS.orders.printSummary, {
+          params: buildFilterQuery(filters),
+          ...(options?.signal ? { signal: options.signal } : {}),
+        });
+        return orderAdapter.fromSummaryDto(dto);
+      },
     });
   },
 
   async exportCsv(filters = {}, columns = [], fallbackRows = []) {
     return dataProvider.dispatch({
       mockHandler: async () => {
-        const rows = fallbackRows.length > 0
-          ? fallbackRows
-          : filterMockOrders(
-              await printOrderService.getOrders({
-                companyId: filters.companyId,
-                financialYearId: filters.financialYearId,
-              }),
-              filters
-            );
+        const rows =
+          fallbackRows.length > 0
+            ? fallbackRows
+            : filterMockOrders(
+                await printOrderService.getOrders({
+                  companyId: filters.companyId,
+                  financialYearId: filters.financialYearId,
+                }),
+                filters
+              );
         exportRowsToCsv('print-media-orders.csv', columns, rows);
-        return true;
+        return { filename: 'print-media-orders.csv' };
       },
       httpHandler: async () => {
-        const blob = await apiClient.downloadBlob(API_ENDPOINTS.orders.printExport, {
-          params: buildQueryParams({
-            companyId: filters.companyId,
-            branchId: filters.branchId,
-            financialYearId: filters.financialYearId,
-            search: filters.search,
-            clientId: filters.clientId,
-            supplierAccountId: filters.supplierAccountId,
-            publicationId: filters.publicationId,
-            executiveId: filters.executiveId,
-            status: filters.status,
-            startDate: filters.startDate,
-            endDate: filters.endDate,
-            sortBy: filters.sortBy,
-            sortDir: filters.sortDir,
-          }),
+        const response = await apiClient.raw.get(API_ENDPOINTS.orders.printExport, {
+          params: buildFilterQuery(filters),
+          responseType: 'blob',
         });
+
+        const contentDisposition =
+          response?.headers?.['content-disposition'] ||
+          response?.headers?.get?.('content-disposition') ||
+          '';
+        const filename = parseFilenameFromContentDisposition(
+          contentDisposition,
+          'print-media-orders.csv'
+        );
+        const contentType = String(
+          response?.headers?.['content-type'] ||
+            response?.headers?.get?.('content-type') ||
+            'text/csv;charset=utf-8'
+        );
+        const blob =
+          response.data instanceof Blob
+            ? response.data
+            : new Blob([response.data], { type: contentType });
+
         const url = window.URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = 'print-media-orders.csv';
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        window.URL.revokeObjectURL(url);
-        return true;
+        try {
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = filename;
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+        } finally {
+          window.URL.revokeObjectURL(url);
+        }
+        return { filename };
       },
     });
   },
 
-  async getById(id, companyId = '') {
+  async getById(id, companyId = '', options = {}) {
     return dataProvider.dispatch({
       mockHandler: () => printOrderService.getOrderById(id, companyId),
       httpHandler: async () => {
         const dto = await apiClient.get(API_ENDPOINTS.orders.printById(id), {
           params: buildQueryParams({ companyId }),
+          ...(options?.signal ? { signal: options.signal } : {}),
         });
         return orderAdapter.fromDto(dto);
       },
     });
   },
 
-  async getNextOrderNumber({ companyId = '', branchId = '', financialYearId = '' } = {}) {
+  async getNextOrderNumber({ companyId = '', branchId = '', financialYearId = '' } = {}, options = {}) {
     return dataProvider.dispatch({
       mockHandler: () =>
         orderService.generateOrderNumber({
@@ -208,16 +263,22 @@ export const printMediaOrderService = {
       httpHandler: async () => {
         const res = await apiClient.get(API_ENDPOINTS.orders.printNextNumber, {
           params: buildQueryParams({ companyId, branchId, financialYearId }),
+          ...(options?.signal ? { signal: options.signal } : {}),
         });
-        return typeof res === 'string' ? res : res?.orderNumber || '';
+        return orderAdapter.fromNextNumberDto(res).orderNumber;
       },
     });
   },
 
-  async getReleaseDependencies(orderId) {
+  async getReleaseDependencies(orderId, options = {}) {
     return dataProvider.dispatch({
       mockHandler: () => orderService.checkReleaseOrderDependencies(orderId),
-      httpHandler: () => apiClient.get(API_ENDPOINTS.orders.printReleaseDependencies(orderId)),
+      httpHandler: async () => {
+        const dto = await apiClient.get(API_ENDPOINTS.orders.printReleaseDependencies(orderId), {
+          ...(options?.signal ? { signal: options.signal } : {}),
+        });
+        return orderAdapter.fromReleaseDependenciesDto(dto);
+      },
     });
   },
 
@@ -246,7 +307,11 @@ export const printMediaOrderService = {
     return dataProvider.dispatch({
       mockHandler: () => printOrderService.confirmOrder(payload, existingId),
       httpHandler: async () => {
-        const body = orderAdapter.toRequest({ ...payload, mediaCategory: 'Print', status: 'Confirmed' });
+        const body = orderAdapter.toRequest({
+          ...payload,
+          mediaCategory: 'Print',
+          status: 'Confirmed',
+        });
         const dto = existingId
           ? await apiClient.put(
               API_ENDPOINTS.orders.printConfirm(existingId),
@@ -284,12 +349,14 @@ export const printMediaOrderService = {
   async cancelOrder(orderId, reason = '') {
     return dataProvider.dispatch({
       mockHandler: () => orderService.cancelOrder(orderId, reason),
-      httpHandler: () =>
-        apiClient.post(
+      httpHandler: async () => {
+        const dto = await apiClient.post(
           API_ENDPOINTS.orders.cancelPrint(orderId),
-          { reason },
+          { reason: String(reason || '').trim() || undefined },
           withIdempotencyConfig({}, 'po_cancel')
-        ),
+        );
+        return orderAdapter.fromDto(dto);
+      },
     });
   },
 
@@ -300,13 +367,22 @@ export const printMediaOrderService = {
     });
   },
 
-  async getEligibleForRelease(scope = {}) {
+  async getEligibleForRelease(scope = {}, options = {}) {
     return dataProvider.dispatch({
       mockHandler: () => printOrderService.getEligibleEntries(scope),
-      httpHandler: () =>
-        apiClient.get(API_ENDPOINTS.orders.print, {
-          params: buildQueryParams({ ...scope, eligibleForRelease: true }),
-        }),
+      httpHandler: async () => {
+        const res = await apiClient.get(API_ENDPOINTS.orders.printEligibleForRelease, {
+          params: buildQueryParams({
+            companyId: scope.companyId,
+            branchId: scope.branchId,
+            financialYearId: scope.financialYearId,
+          }),
+          ...(options?.signal ? { signal: options.signal } : {}),
+        });
+        return Array.isArray(res)
+          ? res.map((item) => orderAdapter.fromEligiblePrintOrderDto(item)).filter(Boolean)
+          : [];
+      },
     });
   },
 };

@@ -39,6 +39,31 @@ export function normalizeHttpResponse(axiosResponse) {
   }
 
   const raw = axiosResponse.data;
+  const contentType = String(
+    axiosResponse.headers?.['content-type'] || axiosResponse.headers?.get?.('content-type') || ''
+  ).toLowerCase();
+  if (
+    contentType.includes('text/html') ||
+    (typeof raw === 'string' && /^\s*(?:<!doctype\s+html|<html[\s>])/i.test(raw))
+  ) {
+    const err = new Error(
+      'Received an unexpected HTML response instead of JSON from the backend API. Verify the API base URL and tunnel status.'
+    );
+    err.code = 'INVALID_RESPONSE';
+    err.status = Number(axiosResponse.status || 502);
+    err.normalized = {
+      success: false,
+      message: err.message,
+      code: 'INVALID_RESPONSE',
+      errors: {},
+      status: err.status,
+      isCanceled: false,
+      isTimeout: false,
+      isConflict: false,
+      isUnauthorized: false,
+    };
+    throw err;
+  }
 
   // Already in { success: true, ... } shape
   if (raw && typeof raw === 'object' && !Array.isArray(raw) && raw.success === true) {

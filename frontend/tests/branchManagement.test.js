@@ -71,9 +71,13 @@ function buildValidBranchPayload(companyId = 'KCPL', overrides = {}) {
   };
 }
 
+const { setRegisteredFinancialYears } = await import('../src/models/financialYearModel.js');
+const { TEST_FINANCIAL_YEARS } = await import('./helpers/financialYearFixtures.js');
+
 describe('Dynamic Company-wise Branch Management, Isolation, Validations & Persistence', () => {
   beforeEach(() => {
     memoryStorage.clear();
+    setRegisteredFinancialYears(TEST_FINANCIAL_YEARS);
   });
 
   it('performs controlled non-destructive legacy migration without blindly assigning unused branches', async () => {

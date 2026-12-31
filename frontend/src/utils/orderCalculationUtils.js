@@ -1,4 +1,7 @@
-import { MOCK_FINANCIAL_YEARS } from '../mock/companies.js';
+import {
+  getDefaultDateForFinancialYearRecord,
+  isDateWithinFinancialYearRecord,
+} from '../models/financialYearModel.js';
 
 /**
  * Safe numeric coercion guarding against NaN, Infinity, or negative input.
@@ -217,19 +220,12 @@ export function calculateElectronicOrderTotals(entries = []) {
   };
 }
 
-export function isDateWithinFinancialYear(isoDate, financialYearId) {
-  if (!isoDate || !financialYearId) return false;
-  const fy = MOCK_FINANCIAL_YEARS.find((item) => item.id === financialYearId);
-  if (!fy) return true;
-  return isoDate >= fy.startDate && isoDate <= fy.endDate;
+export function isDateWithinFinancialYear(isoDate, financialYearOrId) {
+  return isDateWithinFinancialYearRecord(isoDate, financialYearOrId);
 }
 
-export function getDefaultOrderDateForFY(financialYearId) {
-  const today = new Date().toISOString().slice(0, 10);
-  const fy = MOCK_FINANCIAL_YEARS.find((item) => item.id === financialYearId);
-  if (!fy) return today;
-  if (today >= fy.startDate && today <= fy.endDate) return today;
-  return fy.startDate;
+export function getDefaultOrderDateForFY(financialYearOrId) {
+  return getDefaultDateForFinancialYearRecord(financialYearOrId);
 }
 
 export function formatTime12Hour(hhmm = '') {

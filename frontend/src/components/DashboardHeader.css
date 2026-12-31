@@ -45,6 +45,11 @@
   color: var(--color-text-secondary);
 }
 
+.ui-dash-header__range {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
 .ui-dash-header__right {
   display: flex;
   align-items: center;

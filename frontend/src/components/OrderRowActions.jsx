@@ -10,6 +10,10 @@ export function OrderRowActions({
   onDuplicate,
   onCancel,
   onDeleteDraft,
+  canEditAction = true,
+  canDuplicateAction = true,
+  canCancelAction = true,
+  canDeleteAction = true,
 }) {
   const [open, setOpen] = useState(false);
   const menuRef = useRef(null);
@@ -31,9 +35,10 @@ export function OrderRowActions({
   const isCancelled = lifecycle === 'Cancelled';
   const isProtected = Boolean(order.hasReleaseOrders || order.hasExecutedOrBilledEntries);
 
-  const canEdit = !isCancelled;
-  const canCancel = !isCancelled && !isProtected;
-  const canDelete = isDraft && !isProtected;
+  const canEdit = canEditAction && !isCancelled;
+  const canDuplicate = canDuplicateAction;
+  const canCancel = canCancelAction && !isCancelled && !isProtected;
+  const canDelete = canDeleteAction && isDraft && !isProtected;
 
   return (
     <div
@@ -92,6 +97,7 @@ export function OrderRowActions({
               type="button"
               className="ui-order-row-actions__item"
               role="menuitem"
+              disabled={!canDuplicate}
               onClick={() => {
                 setOpen(false);
                 onDuplicate?.(order);

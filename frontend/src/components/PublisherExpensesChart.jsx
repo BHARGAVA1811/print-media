@@ -13,6 +13,7 @@ import { ArrowRight, Building2 } from 'lucide-react';
 import Button from './Button';
 import Card from './Card';
 import EmptyState from './EmptyState';
+import DashboardErrorState from './DashboardErrorState';
 import { formatShortINR } from '../utils/financialUtils';
 import './PublisherExpensesChart.css';
 
@@ -33,11 +34,18 @@ function CustomTooltip({ active, payload, label }) {
 }
 
 export function PublisherExpensesChart({
-  expenses = { printTotal: 0, electronicTotal: 0, combinedTotal: 0, series: [] },
+  expenses = null,
   loading = false,
+  error = '',
+  onRetry,
 }) {
-  const { printTotal = 0, electronicTotal = 0, combinedTotal = 0, series = [] } = expenses || {};
-  const hasAny = series.some((d) => d.printExpense > 0 || d.electronicExpense > 0);
+  const printTotal = Number(expenses?.printTotal ?? 0);
+  const electronicTotal = Number(expenses?.electronicTotal ?? 0);
+  const combinedTotal = Number(expenses?.combinedTotal ?? 0);
+  const series = Array.isArray(expenses?.series) ? expenses.series : [];
+  const hasAny = series.some(
+    (d) => Number(d.printExpense || 0) !== 0 || Number(d.electronicExpense || 0) !== 0
+  );
 
   return (
     <Card
@@ -54,6 +62,12 @@ export function PublisherExpensesChart({
     >
       {loading ? (
         <div className="ui-pub-chart__loading">Loading expense breakdown...</div>
+      ) : error ? (
+        <DashboardErrorState
+          title="Unable to load publisher expenses"
+          message={error}
+          onRetry={onRetry}
+        />
       ) : !hasAny ? (
         <EmptyState
           icon={Building2}

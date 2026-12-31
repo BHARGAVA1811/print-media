@@ -170,6 +170,7 @@ export function PrintROForm() {
       }),
     ]).then(([cli, sup, pub, edt, pos, lng, exc, eligOrders]) => {
       if (!active) return;
+      const safeEligOrders = Array.isArray(eligOrders) ? eligOrders : [];
       setClients(Array.isArray(cli) ? cli : []);
       setSuppliers(Array.isArray(sup) ? sup : []);
       setPublications(Array.isArray(pub) ? pub.filter((p) => isEdit || p.status !== 'Inactive') : []);
@@ -177,14 +178,27 @@ export function PrintROForm() {
       setPositions(Array.isArray(pos) ? pos : []);
       setLanguages(Array.isArray(lng) ? lng : []);
       setExecutives(Array.isArray(exc) ? exc : []);
-      setEligibleOrders(Array.isArray(eligOrders) ? eligOrders : []);
+      setEligibleOrders(safeEligOrders);
 
       if (!id && initialOrderIdParam) {
-        const pre = (Array.isArray(eligOrders) ? eligOrders : []).find((o) => o.id === initialOrderIdParam);
+        const pre = safeEligOrders.find((o) => o.id === initialOrderIdParam);
         if (pre) {
           applySelectedOrderToState(pre);
+        } else {
+          addToast({
+            type: 'warning',
+            title: 'Order Not Eligible for Release',
+            message: 'The pre-selected Print Media Order is not eligible for Release Order creation or has already been fully released.',
+          });
         }
       }
+    }).catch((err) => {
+      if (!active) return;
+      addToast({
+        type: 'error',
+        title: 'Failed to Load Eligible Orders',
+        message: err?.message || 'Unable to load master data or eligible Print Media Orders.',
+      });
     });
 
     if (id) {
@@ -224,6 +238,13 @@ export function PrintROForm() {
           const atts = await attachmentService.getAttachmentsByIds(rec.attachmentIds);
           if (active) setAttachments(atts);
         }
+      }).catch((err) => {
+        if (!active) return;
+        addToast({
+          type: 'error',
+          title: 'Failed to Load Release Order',
+          message: err?.message || 'Unable to load Print Media Release Order details.',
+        });
       });
     } else if (defaultBranch) {
       printReleaseOrderService
@@ -241,7 +262,7 @@ export function PrintROForm() {
     return () => {
       active = false;
     };
-  }, [id, companyId, financialYearId, defaultBranch, defaultDate, isEdit, initialOrderIdParam, user?.username, applySelectedOrderToState]);
+  }, [id, companyId, financialYearId, defaultBranch, defaultDate, isEdit, initialOrderIdParam, user?.username, applySelectedOrderToState, addToast]);
 
   const handleImportSelectedEntries = () => {
     if (!selectedOrder) return;

@@ -23,6 +23,7 @@ export const SIDEBAR_NAVIGATION = [
     label: 'Billing',
     icon: 'Receipt',
     module: 'Billing',
+    requiresPermission: 'viewBilling',
     children: [
       {
         id: 'billing-order-forms',
@@ -97,6 +98,7 @@ export const SIDEBAR_NAVIGATION = [
     label: 'Payroll',
     icon: 'Users',
     module: 'Payroll',
+    requiresPermission: 'viewPayroll',
     children: [
       { id: 'payroll-dashboard', label: 'Payroll Dashboard', path: '/payroll' },
       { id: 'payroll-employees', label: 'Employees', path: '/payroll/employees' },
@@ -145,6 +147,7 @@ export const SIDEBAR_NAVIGATION = [
     icon: 'BookOpenCheck',
     module: 'Accounts',
     path: '/accounts',
+    requiresPermission: 'viewAccounts',
     children: [
       {
         id: 'accounts-dashboard',
@@ -224,7 +227,20 @@ export const SIDEBAR_NAVIGATION = [
     label: 'Administration',
     icon: 'ShieldCheck',
     module: 'Administration',
+    requiresPermission: 'viewAdministration',
     children: [
+      {
+        id: 'admin-places',
+        label: 'Places',
+        requiresPermission: 'managePlaces',
+        children: [
+          { id: 'places-countries', label: 'Countries', path: '/admin/places/countries', requiresPermission: 'managePlaces' },
+          { id: 'places-states', label: 'States', path: '/admin/places/states', requiresPermission: 'managePlaces' },
+          { id: 'places-districts', label: 'Districts', path: '/admin/places/districts', requiresPermission: 'managePlaces' },
+          { id: 'places-cities', label: 'Cities', path: '/admin/places/cities', requiresPermission: 'managePlaces' },
+          { id: 'places-areas', label: 'Areas', path: '/admin/places/areas', requiresPermission: 'managePlaces' },
+        ],
+      },
       {
         id: 'admin-branches',
         label: 'Branch Master',
@@ -232,20 +248,19 @@ export const SIDEBAR_NAVIGATION = [
         requiresPermission: 'manageBranches',
       },
       {
-        id: 'admin-places',
-        label: 'Places',
+        id: 'admin-user-management',
+        label: 'User Management',
+        requiresPermission: 'viewUsers',
         children: [
-          { id: 'places-countries', label: 'Countries', path: '/admin/places/countries' },
-          { id: 'places-states', label: 'States', path: '/admin/places/states' },
-          { id: 'places-districts', label: 'Districts', path: '/admin/places/districts' },
-          { id: 'places-cities', label: 'Cities', path: '/admin/places/cities' },
-          { id: 'places-areas', label: 'Areas', path: '/admin/places/areas' },
+          { id: 'users-list', label: 'Users List', path: '/admin/users', requiresPermission: 'viewUsers' },
+          { id: 'users-roles', label: 'Roles and Permissions', path: '/admin/roles', requiresPermission: 'manageRoles' },
         ],
       },
       {
         id: 'admin-doc-settings',
         label: 'Document Settings',
         path: '/settings/documents',
+        requiresPermission: 'manageSettings',
       },
     ],
   },

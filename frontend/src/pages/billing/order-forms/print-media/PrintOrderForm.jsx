@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeft, RotateCw } from 'lucide-react';
 import {
   AdvertisementEntriesTable,
+  Button,
   ConfirmDialog,
   OrderAttachmentUpload,
   OrderBasicDetails,
@@ -9,7 +11,11 @@ import {
   OrderFormActions,
   PrintPublicationEntry,
 } from '../../../../components';
-import { buildPrintDuplicateKey, validatePrintEntry, validatePrintOrder } from '../../../../services/printOrderService';
+import {
+  buildPrintDuplicateKey,
+  validatePrintEntry,
+  validatePrintOrder,
+} from '../../../../services/printOrderService';
 import { printMediaOrderService } from '../../../../services/printMediaOrderService';
 import { billingMasterService } from '../../../../services/billingMasterService';
 import { attachmentService } from '../../../../services/attachmentService';
@@ -28,6 +34,28 @@ import './PrintOrderForm.css';
 function resolveDefaultBranch(activeBranch) {
   if (activeBranch && activeBranch !== 'ALL') return activeBranch;
   return '';
+}
+
+function isAbortError(err) {
+  return (
+    err?.name === 'AbortError' ||
+    err?.name === 'CanceledError' ||
+    err?.code === 'ERR_CANCELED'
+  );
+}
+
+function mapFieldErrors(rawErrors) {
+  if (!rawErrors || typeof rawErrors !== 'object') return {};
+  const mapped = {};
+  Object.entries(rawErrors).forEach(([key, value]) => {
+    const normalizedKey = key.charAt(0).toLowerCase() + key.slice(1);
+    if (Array.isArray(value) && value.length > 0) {
+      mapped[normalizedKey] = String(value[0]);
+    } else if (typeof value === 'string' && value.trim()) {
+      mapped[normalizedKey] = value.trim();
+    }
+  });
+  return mapped;
 }
 
 function createEmptyEntry(defaultDate) {
@@ -53,8 +81,12 @@ export function PrintOrderForm() {
   const navigate = useNavigate();
 
   const { selectedCompany, selectedFY, activeBranch } = useCompany();
-  const { user } = useAuth();
+  const { user, hasPermission } = useAuth();
   const { addToast } = useToast();
+
+  const canCreate = typeof hasPermission === 'function' ? hasPermission('create') : false;
+  const canEditPerm = typeof hasPermission === 'function' ? hasPermission('edit') : false;
+  const canPersistOrder = isEdit ? canEditPerm : canCreate;
 
   const companyId = selectedCompany?.id || '';
   const financialYearId = selectedFY?.id || '2026-2027';
@@ -80,7 +112,12 @@ export function PrintOrderForm() {
   const [draftEntry, setDraftEntry] = useState(() => createEmptyEntry(defaultDate));
   const [editingEntryId, setEditingEntryId] = useState(null);
   const [attachments, setAttachments] = useState([]);
-  const [roDeps, setRoDeps] = useState({ hasDependencies: false, linkedEntryIds: [] });
+  const [roDeps, setRoDeps] = useState({
+    hasDependencies: false,
+    linkedEntryIds: [],
+    releaseOrders: [],
+  });
+  const [depsError, setDepsError] = useState('');
 
   const [clients, setClients] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
@@ -89,6 +126,12 @@ export function PrintOrderForm() {
   const [positions, setPositions] = useState([]);
   const [languages, setLanguages] = useState([]);
   const [executives, setExecutives] = useState([]);
+  const [masterError, setMasterError] = useState('');
+
+  const [pageLoading, setPageLoading] = useState(isEdit);
+  const [pageError, setPageError] = useState('');
+  const [notFound, setNotFound] = useState(false);
+  const [reloadTick, setReloadTick] = useState(0);
 
   const [headerErrors, setHeaderErrors] = useState({});
   const [entryErrors, setEntryErrors] = useState({});
@@ -100,78 +143,165 @@ export function PrintOrderForm() {
   const [pendingNav, setPendingNav] = useState('');
 
   useEffect(() => {
+    const controller = new AbortController();
     let active = true;
+    setMasterError('');
+
     Promise.all([
       billingMasterService.getClients({ companyId, status: isEdit ? 'all' : 'Active' }),
-      billingMasterService.getPublishers({ companyId, mediaType: 'Print Media', includeInactive: isEdit }),
+      billingMasterService.getPublishers({
+        companyId,
+        mediaType: 'Print Media',
+        includeInactive: isEdit,
+      }),
       billingMasterService.getPublications({ companyId, mediaType: 'Print Media' }),
-      billingMasterService.getEditions({ companyId, mediaType: 'Print Media', status: isEdit ? 'all' : 'Active' }),
-      billingMasterService.getPositions({ companyId, mediaType: 'Print Media', status: isEdit ? 'all' : 'Active' }),
+      billingMasterService.getEditions({
+        companyId,
+        mediaType: 'Print Media',
+        status: isEdit ? 'all' : 'Active',
+      }),
+      billingMasterService.getPositions({
+        companyId,
+        mediaType: 'Print Media',
+        status: isEdit ? 'all' : 'Active',
+      }),
       billingMasterService.getLanguages({ status: isEdit ? 'all' : 'Active' }),
-      billingMasterService.getExecutives({ companyId, branchId: defaultBranch, includeInactive: isEdit }),
-    ]).then(([cli, sup, pub, edt, pos, lng, exc]) => {
-      if (!active) return;
-      setClients(Array.isArray(cli) ? cli : []);
-      setSuppliers(Array.isArray(sup) ? sup : []);
-      setPublications(Array.isArray(pub) ? pub.filter((p) => isEdit || p.status !== 'Inactive') : []);
-      setEditions(Array.isArray(edt) ? edt : []);
-      setPositions(Array.isArray(pos) ? pos : []);
-      setLanguages(Array.isArray(lng) ? lng : []);
-      setExecutives(Array.isArray(exc) ? exc : []);
-    });
+      billingMasterService.getExecutives({
+        companyId,
+        branchId: defaultBranch,
+        includeInactive: isEdit,
+      }),
+    ])
+      .then(([cli, sup, pub, edt, pos, lng, exc]) => {
+        if (!active) return;
+        setClients(Array.isArray(cli) ? cli : []);
+        setSuppliers(Array.isArray(sup) ? sup : []);
+        setPublications(
+          Array.isArray(pub) ? pub.filter((p) => isEdit || p.status !== 'Inactive') : []
+        );
+        setEditions(Array.isArray(edt) ? edt : []);
+        setPositions(Array.isArray(pos) ? pos : []);
+        setLanguages(Array.isArray(lng) ? lng : []);
+        setExecutives(Array.isArray(exc) ? exc : []);
+      })
+      .catch((err) => {
+        if (!active || isAbortError(err)) return;
+        const msg = err?.message || 'Unable to load Print Media master dropdowns.';
+        setMasterError(msg);
+        addToast({ type: 'error', title: 'Master Data Error', message: msg });
+      });
 
     if (id) {
+      setPageLoading(true);
+      setPageError('');
+      setNotFound(false);
+      setDepsError('');
+
       Promise.all([
-        printMediaOrderService.getById(id, companyId),
-        printMediaOrderService.getReleaseDependencies(id),
-      ]).then(async ([rec, deps]) => {
-        if (!active || !rec) return;
-        setForm({
-          branchId: rec.branchId || defaultBranch,
-          orderNumber: rec.orderNumber || '',
-          orderDate: rec.orderDate || defaultDate,
-          clientId: rec.clientId || '',
-          supplierAccountId: rec.supplierAccountId || '',
-          publicationId: rec.publicationId || '',
-          executiveId: rec.executiveId || '',
-          caption: rec.caption || '',
-          scheme: rec.scheme || '',
-          request: rec.request || '',
-          status: rec.status || 'Draft',
-          rowVersion: rec.rowVersion || '',
+        printMediaOrderService.getById(id, companyId, { signal: controller.signal }),
+        printMediaOrderService
+          .getReleaseDependencies(id, { signal: controller.signal })
+          .catch((err) => {
+            if (isAbortError(err)) throw err;
+            return { __depsError: err };
+          }),
+      ])
+        .then(async ([rec, deps]) => {
+          if (!active) return;
+          if (!rec || !rec.id) {
+            setNotFound(true);
+            setPageLoading(false);
+            return;
+          }
+          setForm({
+            branchId: rec.branchId || defaultBranch,
+            orderNumber: rec.orderNumber || '',
+            orderDate: rec.orderDate || defaultDate,
+            clientId: rec.clientId || '',
+            supplierAccountId: rec.supplierAccountId || '',
+            publicationId: rec.publicationId || '',
+            executiveId: rec.executiveId || '',
+            caption: rec.caption || '',
+            scheme: rec.scheme || '',
+            request: rec.request || '',
+            status: rec.status || 'Draft',
+            rowVersion: rec.rowVersion || '',
+          });
+          setEntries((rec.entries || []).map((e) => calculatePrintEntry(e)));
+
+          if (deps && deps.__depsError) {
+            const msg =
+              deps.__depsError?.message ||
+              'Unable to verify Release Order dependencies. Party changes and entry removals are locked for safety.';
+            setDepsError(msg);
+            setRoDeps({
+              hasDependencies: true,
+              linkedEntryIds: [],
+              releaseOrders: [],
+            });
+          } else {
+            setRoDeps(
+              deps || { hasDependencies: false, linkedEntryIds: [], releaseOrders: [] }
+            );
+          }
+
+          if (rec.attachmentIds?.length) {
+            try {
+              const atts = await attachmentService.getAttachmentsByIds(rec.attachmentIds);
+              if (active) setAttachments(atts);
+            } catch {
+              // Attachments optional; do not block editing
+            }
+          }
+          setPageLoading(false);
+        })
+        .catch((err) => {
+          if (!active || isAbortError(err)) return;
+          if (Number(err?.status) === 404) {
+            setNotFound(true);
+          } else {
+            setPageError(err?.message || 'Unable to load Print Media Order.');
+          }
+          setPageLoading(false);
         });
-        setEntries((rec.entries || []).map((e) => calculatePrintEntry(e)));
-        setRoDeps(deps || { hasDependencies: false, linkedEntryIds: [] });
-        if (rec.attachmentIds?.length) {
-          const atts = await attachmentService.getAttachmentsByIds(rec.attachmentIds);
-          if (active) setAttachments(atts);
-        }
-      });
     } else if (defaultBranch) {
       printMediaOrderService
-        .getNextOrderNumber({
-          companyId,
-          branchId: defaultBranch,
-          financialYearId,
-        })
+        .getNextOrderNumber(
+          {
+            companyId,
+            branchId: defaultBranch,
+            financialYearId,
+          },
+          { signal: controller.signal }
+        )
         .then((num) => {
           if (active && num) setForm((prev) => ({ ...prev, orderNumber: num }));
         })
-        .catch(() => {});
+        .catch((err) => {
+          if (!active || isAbortError(err)) return;
+          addToast({
+            type: 'warning',
+            title: 'Order Number Unavailable',
+            message:
+              err?.message || 'Could not fetch next order number automatically. Click refresh to retry.',
+          });
+        });
     }
 
     return () => {
       active = false;
+      controller.abort();
     };
-  }, [id, companyId, financialYearId, defaultBranch, defaultDate, isEdit]);
+  }, [id, companyId, financialYearId, defaultBranch, defaultDate, isEdit, reloadTick, addToast]);
 
   const branchClients = useMemo(
     () =>
       clients.filter((c) => {
         const isCurrent = c.id === form.clientId;
         if (c.status === 'Inactive' && !isCurrent) return false;
+        const mode = c.permissionMode || 'All';
         return (
-          c.permissionMode === 'All' ||
+          mode === 'All' ||
           (c.allowedBranches || []).includes(form.branchId) ||
           isCurrent
         );
@@ -184,8 +314,9 @@ export function PrintOrderForm() {
       suppliers.filter((s) => {
         const isCurrent = s.id === form.supplierAccountId;
         if (s.status === 'Inactive' && !isCurrent) return false;
+        const mode = s.permissionMode || 'All';
         return (
-          s.permissionMode === 'All' ||
+          mode === 'All' ||
           (s.allowedBranches || []).includes(form.branchId) ||
           isCurrent
         );
@@ -247,22 +378,31 @@ export function PrintOrderForm() {
   const handleBranchChange = async (nextBranch) => {
     let nextNumber = form.orderNumber;
     if (!isEdit && nextBranch) {
-      nextNumber = await printMediaOrderService.getNextOrderNumber({
-        companyId,
-        branchId: nextBranch,
-        financialYearId,
-      });
+      try {
+        const fetched = await printMediaOrderService.getNextOrderNumber({
+          companyId,
+          branchId: nextBranch,
+          financialYearId,
+        });
+        if (fetched) nextNumber = fetched;
+      } catch (err) {
+        addToast({
+          type: 'warning',
+          title: 'Order Number Error',
+          message: err?.message || 'Unable to generate next order number for selected branch.',
+        });
+      }
     }
 
     const nextClientAllowed = clients.some(
       (c) =>
         c.id === form.clientId &&
-        (c.permissionMode === 'All' || (c.allowedBranches || []).includes(nextBranch))
+        ((c.permissionMode || 'All') === 'All' || (c.allowedBranches || []).includes(nextBranch))
     );
     const nextSupplierAllowed = suppliers.some(
       (s) =>
         s.id === form.supplierAccountId &&
-        (s.permissionMode === 'All' || (s.allowedBranches || []).includes(nextBranch))
+        ((s.permissionMode || 'All') === 'All' || (s.allowedBranches || []).includes(nextBranch))
     );
 
     setForm((prev) => ({
@@ -337,7 +477,6 @@ export function PrintOrderForm() {
       addToast({ type: 'success', title: 'Entry Added', message: 'Publication entry queued.' });
     }
 
-    // Retain convenient repeated dimensions/rates/language; clear edition & position to prevent accidental dup
     setDraftEntry((prev) => ({
       ...prev,
       editionId: '',
@@ -405,11 +544,13 @@ export function PrintOrderForm() {
   };
 
   const handleRemoveEntry = (row) => {
-    if ((roDeps.linkedEntryIds || []).includes(row.id)) {
+    if (depsError || (roDeps.linkedEntryIds || []).includes(row.id)) {
       addToast({
         type: 'error',
         title: 'Entry Protected',
-        message: 'This entry is referenced by an active Release Order.',
+        message: depsError
+          ? 'Release dependencies could not be verified. Entry removal is locked until dependencies load.'
+          : 'This entry is referenced by an active Release Order.',
       });
       return;
     }
@@ -442,7 +583,8 @@ export function PrintOrderForm() {
   };
 
   const handlePersist = async (actionType) => {
-    // actionType: 'draft' | 'confirm' | 'saveAndNew'
+    if (saving || !canPersistOrder) return;
+
     const isDraftSave = actionType === 'draft';
     if (!validateHeader(!isDraftSave)) {
       addToast({
@@ -459,7 +601,7 @@ export function PrintOrderForm() {
       financialYearId,
       attachmentIds: attachments.map((a) => a.id),
       entries: entries.map((e) => calculatePrintEntry({ ...e, publicationId: form.publicationId })),
-      createdBy: user?.username || 'admin',
+      createdBy: user?.username || user?.email || '',
     };
 
     if (!isDraftSave) {
@@ -484,13 +626,22 @@ export function PrintOrderForm() {
       });
 
       if (actionType === 'saveAndNew') {
-        const nextNum = defaultBranch
-          ? await printMediaOrderService.getNextOrderNumber({
+        let nextNum = '';
+        if (defaultBranch) {
+          try {
+            nextNum = await printMediaOrderService.getNextOrderNumber({
               companyId,
               branchId: defaultBranch,
               financialYearId,
-            })
-          : '';
+            });
+          } catch (err) {
+            addToast({
+              type: 'warning',
+              title: 'Order Number Error',
+              message: err?.message || 'Unable to fetch next order number. Click refresh.',
+            });
+          }
+        }
         setForm({
           branchId: defaultBranch,
           orderNumber: nextNum,
@@ -508,6 +659,8 @@ export function PrintOrderForm() {
         setEntries([]);
         setAttachments([]);
         setDraftEntry(createEmptyEntry(defaultDate));
+        setHeaderErrors({});
+        setEntryErrors({});
         setDirty(false);
         navigate('/billing/order-forms/print/create');
       } else {
@@ -515,7 +668,21 @@ export function PrintOrderForm() {
         navigate(`/billing/order-forms/print/${saved.id}`);
       }
     } catch (err) {
-      addToast({ type: 'error', title: 'Save Failed', message: err.message });
+      const mappedFields = mapFieldErrors(err?.fieldErrors || err?.errors);
+      if (Object.keys(mappedFields).length > 0) {
+        setHeaderErrors((prev) => ({ ...prev, ...mappedFields }));
+      }
+      if (Number(err?.status) === 409) {
+        addToast({
+          type: 'error',
+          title: 'Conflict Detected',
+          message:
+            err?.message ||
+            'This order was modified or conflicts with an existing record. Reload and try again.',
+        });
+      } else {
+        addToast({ type: 'error', title: 'Save Failed', message: err.message });
+      }
     } finally {
       setSaving(false);
     }
@@ -529,16 +696,81 @@ export function PrintOrderForm() {
     navigate(target);
   };
 
-  const canEdit = form.status !== 'Cancelled';
+  if (pageLoading) {
+    return (
+      <div className="screen-print-form__state">
+        Loading Print Media Order details...
+      </div>
+    );
+  }
+
+  if (notFound) {
+    return (
+      <div className="screen-print-form__state">
+        <p>Print Media Order was not found in the active company.</p>
+        <Button
+          variant="outline"
+          icon={ArrowLeft}
+          onClick={() => navigate('/billing/order-forms/print')}
+        >
+          Back to Print Orders
+        </Button>
+      </div>
+    );
+  }
+
+  if (pageError) {
+    return (
+      <div className="screen-print-form__state">
+        <p>{pageError}</p>
+        <div className="screen-print-form__state-actions">
+          <Button
+            variant="outline"
+            icon={RotateCw}
+            onClick={() => setReloadTick((t) => t + 1)}
+          >
+            Retry
+          </Button>
+          <Button
+            variant="outline"
+            icon={ArrowLeft}
+            onClick={() => navigate('/billing/order-forms/print')}
+          >
+            Back to Print Orders
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  const canEdit = form.status !== 'Cancelled' && canPersistOrder;
 
   return (
     <div className="screen-print-form">
+      {!canPersistOrder && (
+        <div className="screen-print-form__banner screen-print-form__banner--danger">
+          You do not have permission to {isEdit ? 'edit' : 'create'} Print Media Orders.
+        </div>
+      )}
+
+      {masterError && (
+        <div className="screen-print-form__banner">
+          Dropdown master data error: {masterError}
+        </div>
+      )}
+
+      {depsError && (
+        <div className="screen-print-form__banner">
+          {depsError}
+        </div>
+      )}
+
       <OrderBasicDetails
         mediaType="Print"
         form={form}
         errors={headerErrors}
         isEdit={isEdit}
-        lockParties={roDeps.hasDependencies}
+        lockParties={roDeps.hasDependencies || !canEdit}
         clients={branchClients}
         suppliers={branchSuppliers}
         publications={filteredPublications}
@@ -549,12 +781,22 @@ export function PrintOrderForm() {
         onPublicationChange={handlePublicationChange}
         onRegenerateNumber={async () => {
           if (!form.branchId) return;
-          const nextNum = await printMediaOrderService.getNextOrderNumber({
-            companyId,
-            branchId: form.branchId,
-            financialYearId,
-          });
-          setForm((p) => ({ ...p, orderNumber: nextNum }));
+          try {
+            const nextNum = await printMediaOrderService.getNextOrderNumber({
+              companyId,
+              branchId: form.branchId,
+              financialYearId,
+            });
+            if (nextNum) {
+              setForm((p) => ({ ...p, orderNumber: nextNum }));
+            }
+          } catch (err) {
+            addToast({
+              type: 'error',
+              title: 'Order Number Error',
+              message: err?.message || 'Unable to refresh next order number.',
+            });
+          }
         }}
         onAddNewClient={() => attemptNav('/accounts/masters/accounts/new')}
         onAddNewSupplier={() => attemptNav('/accounts/masters/accounts/new')}
@@ -630,7 +872,6 @@ export function PrintOrderForm() {
         onCancel={() => attemptNav('/billing/order-forms/print')}
       />
 
-      {/* Duplicate Entry Warning Dialog */}
       <ConfirmDialog
         isOpen={Boolean(duplicateConfirmEntry)}
         onClose={() => setDuplicateConfirmEntry(null)}
@@ -645,7 +886,6 @@ export function PrintOrderForm() {
         tone="warning"
       />
 
-      {/* Discard Entries on Publisher / Publication Switch */}
       <ConfirmDialog
         isOpen={Boolean(pendingSupplierSwitch)}
         onClose={() => setPendingSupplierSwitch(null)}
@@ -669,7 +909,6 @@ export function PrintOrderForm() {
         tone="warning"
       />
 
-      {/* Unsaved Navigation Dialog */}
       <ConfirmDialog
         isOpen={Boolean(pendingNav)}
         onClose={() => setPendingNav('')}

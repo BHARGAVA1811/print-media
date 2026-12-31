@@ -26,6 +26,10 @@ import {
 } from '../../components';
 import { deriveCompanyInitials } from '../../adapters/companyAdapter';
 import { COMPANY_TYPES, GST_REGISTRATION_STATUSES } from '../../mock/companies';
+import {
+  formatFinancialYearDropdownOption,
+  resolveDefaultFinancialYear,
+} from '../../models/financialYearModel';
 import { getBranchOperationalKey } from '../../models/branchModel';
 import { branchService } from '../../services/branchService';
 import { companyService } from '../../services/companyService';
@@ -52,7 +56,7 @@ import {
 } from '../../utils/validators';
 import './AddCompany.css';
 
-function createInitialFormState(defaultFyId = '2026-2027') {
+function createInitialFormState(defaultFyId = '') {
   return {
     name: '',
     shortName: '',
@@ -126,7 +130,7 @@ function buildEditFormState(company, companyBranches = []) {
     pan: company.pan || '',
     cin: company.cin || '',
     stateCode: company.stateCode || '',
-    defaultFinancialYearId: company.defaultFinancialYearId || '2026-2027',
+    defaultFinancialYearId: company.defaultFinancialYearId || '',
     defaultBranch: defaultBr ? getBranchOperationalKey(defaultBr) : '',
     createInitialHeadOffice: false,
     headOfficeName: '',
@@ -139,12 +143,13 @@ function buildEditFormState(company, companyBranches = []) {
 export function AddCompany({ mode = 'create' }) {
   const { companyId } = useParams();
   const isEdit = mode === 'edit' || Boolean(companyId);
-  const { logout } = useAuth();
+  const { logout, hasPermission } = useAuth();
   const { selectedCompany } = useCompany();
   const { addToast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
   const returnTo = location.state?.returnTo || '/company-selection';
+  const canPersist = isEdit ? hasPermission('editCompany') : hasPermission('createCompany');
 
   const [form, setForm] = useState(() => createInitialFormState());
   const [loadedCompany, setLoadedCompany] = useState(null);
@@ -166,24 +171,30 @@ export function AddCompany({ mode = 'create' }) {
 
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
+  const [reloadTick, setReloadTick] = useState(0);
 
   const submittingRef = useRef(false);
   const logoInputRef = useRef(null);
   const fieldContainerRefs = useRef({});
 
   useEffect(() => {
+    const controller = new AbortController();
     let active = true;
     const locStatus = isEdit ? 'all' : 'Active';
+    setLoadingMasters(true);
+    setLoadError('');
 
     Promise.all([
-      companyService.getCompanies(),
-      companyService.getFinancialYears(),
-      locationService.getCountries({ status: locStatus }),
-      locationService.getStates({ status: locStatus }),
-      locationService.getDistricts({ status: locStatus }),
-      locationService.getCities({ status: locStatus }),
-      isEdit && companyId ? companyService.getCompanyById(companyId) : Promise.resolve(null),
-      isEdit && companyId ? branchService.getBranches(companyId) : Promise.resolve([]),
+      companyService.getCompanies({}, { signal: controller.signal }).catch(() => []),
+      companyService.getFinancialYears({ signal: controller.signal }),
+      locationService.getCountries({ status: locStatus }).catch(() => []),
+      locationService.getStates({ status: locStatus }).catch(() => []),
+      locationService.getDistricts({ status: locStatus }).catch(() => []),
+      locationService.getCities({ status: locStatus }).catch(() => []),
+      isEdit && companyId
+        ? companyService.getCompanyById(companyId, { signal: controller.signal })
+        : Promise.resolve(null),
+      isEdit && companyId ? branchService.getBranches(companyId).catch(() => []) : Promise.resolve([]),
     ])
       .then(([compList, fyList, ctrList, stList, dstList, ctyList, targetComp, compBranches]) => {
         if (!active) return;
@@ -212,8 +223,7 @@ export function AddCompany({ mode = 'create' }) {
           return;
         }
 
-        const preferredFy =
-          (fyList || []).find((f) => f.id === '2026-2027')?.id || fyList?.[0]?.id || '';
+        const preferredFy = resolveDefaultFinancialYear(fyList || [])?.id || '';
         const indiaId = (ctrList || []).find((c) => c.id === 'CTR-IN')?.id || ctrList?.[0]?.id || '';
 
         setForm((prev) => ({
@@ -223,7 +233,9 @@ export function AddCompany({ mode = 'create' }) {
         }));
       })
       .catch((err) => {
-        if (!active) return;
+        if (!active || err?.isCanceled || err?.name === 'AbortError' || err?.code === 'ERR_CANCELED') {
+          return;
+        }
         if (isEdit) {
           setLoadError(err.message || 'Unable to load company details for editing.');
         } else {
@@ -240,8 +252,9 @@ export function AddCompany({ mode = 'create' }) {
 
     return () => {
       active = false;
+      controller.abort();
     };
-  }, [isEdit, companyId, addToast]);
+  }, [isEdit, companyId, reloadTick, addToast]);
 
   useEffect(() => {
     if (!dirty) return undefined;
@@ -328,11 +341,9 @@ export function AddCompany({ mode = 'create' }) {
 
   const fyOptions = useMemo(
     () =>
-      financialYears.map((fy) => ({
-        value: fy.id,
-        label: `${fy.yearRange} (${fy.label})`,
-        meta: fy.shortLabel,
-      })),
+      financialYears
+        .map((fy) => formatFinancialYearDropdownOption(fy))
+        .filter(Boolean),
     [financialYears]
   );
 
@@ -594,7 +605,7 @@ export function AddCompany({ mode = 'create' }) {
   };
 
   const handlePersist = async (selectAfterSave = false) => {
-    if (submittingRef.current) return;
+    if (submittingRef.current || !canPersist) return;
 
     if (selectAfterSave && form.status === 'Inactive') {
       addToast({
@@ -696,7 +707,22 @@ export function AddCompany({ mode = 'create' }) {
       }
     } catch (err) {
       const msg = err.message || (isEdit ? 'Failed to update company.' : 'Failed to create company.');
-      if (/code/i.test(msg)) setErrors((prev) => ({ ...prev, code: msg }));
+      const mapped = {};
+      const rawErrors = err?.fieldErrors || err?.errors;
+      if (rawErrors && typeof rawErrors === 'object') {
+        Object.entries(rawErrors).forEach(([k, v]) => {
+          const lowerKey = k.charAt(0).toLowerCase() + k.slice(1);
+          const text = Array.isArray(v) ? v[0] : v;
+          if (!text) return;
+          if (lowerKey === 'companyCode') mapped.code = String(text);
+          else if (lowerKey === 'companyName') mapped.name = String(text);
+          else mapped[lowerKey] = String(text);
+        });
+      }
+      if (Object.keys(mapped).length > 0) {
+        setErrors((prev) => ({ ...prev, ...mapped }));
+        focusFirstError(mapped);
+      } else if (/code/i.test(msg)) setErrors((prev) => ({ ...prev, code: msg }));
       else if (/gstin/i.test(msg)) setErrors((prev) => ({ ...prev, gstin: msg }));
       else if (/pan/i.test(msg)) setErrors((prev) => ({ ...prev, pan: msg }));
       else if (/name/i.test(msg)) setErrors((prev) => ({ ...prev, name: msg }));
@@ -717,8 +743,7 @@ export function AddCompany({ mode = 'create' }) {
       const autoInit = deriveCompanyInitials(loadedCompany.name, loadedCompany.shortName);
       setInitialsManual(Boolean(loadedCompany.initials && loadedCompany.initials !== autoInit));
     } else {
-      const preferredFy =
-        financialYears.find((f) => f.id === '2026-2027')?.id || financialYears[0]?.id || '2026-2027';
+      const preferredFy = resolveDefaultFinancialYear(financialYears)?.id || '';
       const indiaId = countries.find((c) => c.id === 'CTR-IN')?.id || countries[0]?.id || 'CTR-IN';
       setForm({
         ...createInitialFormState(preferredFy),
@@ -810,6 +835,15 @@ export function AddCompany({ mode = 'create' }) {
               actionLabel="Back to Company Selection"
               onAction={() => navigate('/company-selection')}
             />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setReloadTick((t) => t + 1)}
+              style={{ marginTop: '12px' }}
+            >
+              Retry
+            </Button>
           </div>
         ) : (
         <>
@@ -1346,11 +1380,18 @@ export function AddCompany({ mode = 'create' }) {
                   options={fyOptions}
                   value={form.defaultFinancialYearId}
                   onChange={(val) => setField('defaultFinancialYearId', val)}
-                  placeholder="Select default financial year..."
+                  placeholder={
+                    loadingMasters
+                      ? 'Loading financial years...'
+                      : fyOptions.length === 0
+                        ? 'No Financial Years Available'
+                        : 'Select default financial year...'
+                  }
+                  emptyMessage="No Financial Years Available"
                   clearable={false}
                   error={errors.defaultFinancialYearId}
                   required
-                  disabled={isSaving}
+                  disabled={isSaving || loadingMasters || fyOptions.length === 0}
                 />
               </div>
 

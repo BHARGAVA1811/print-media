@@ -9,7 +9,6 @@ import { accountBalanceService } from '../../../../services/accountBalanceServic
 import { ledgerService } from '../../../../services/ledgerService';
 import { locationService } from '../../../../services/locationService';
 import { clientOutstandingService } from '../../../../services/clientOutstandingService';
-import { MOCK_FINANCIAL_YEARS } from '../../../../mock/companies';
 import { useCompany } from '../../../../hooks/useCompany';
 import { formatDateDDMMYYYY } from '../../../../utils/dateUtils';
 import { formatCurrencyINR } from '../../../../utils/formatters';
@@ -18,10 +17,10 @@ import './AccountDetails.css';
 export function AccountDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { selectedCompany, selectedFY, companyBranches } = useCompany();
+  const { selectedCompany, selectedFY, financialYears, companyBranches } = useCompany();
 
   const companyId = selectedCompany?.id || '';
-  const financialYearId = selectedFY?.id || '2026-2027';
+  const financialYearId = selectedFY?.id || '';
 
   const [account, setAccount] = useState(null);
   const [groupInfo, setGroupInfo] = useState(null);
@@ -107,7 +106,10 @@ export function AccountDetails() {
   }
 
   const fyLabelMap = Object.fromEntries(
-    MOCK_FINANCIAL_YEARS.map((fy) => [fy.id, fy.shortLabel || fy.id])
+    (Array.isArray(financialYears) ? financialYears : []).map((fy) => [
+      fy.id,
+      fy.shortLabel || fy.yearRange || fy.id,
+    ])
   );
 
   const permittedBranches =

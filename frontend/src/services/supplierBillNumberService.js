@@ -1,10 +1,12 @@
 import apiClient, { USE_MOCK_API, mockDelay } from './apiClient';
 import { mockDataService } from './mockDataService';
-import { MOCK_FINANCIAL_YEARS } from '../mock/companies';
+import {
+  deriveFinancialYearShortCode,
+  resolveFinancialYearIdFromDate,
+} from '../models/financialYearModel';
 
 function getFyShortCode(financialYearId) {
-  const match = MOCK_FINANCIAL_YEARS.find((f) => f.id === financialYearId);
-  return match?.code || '26-27';
+  return deriveFinancialYearShortCode(financialYearId);
 }
 
 function extractTrailingSequence(refNumber = '', prefix = '') {
@@ -18,7 +20,9 @@ export function normalizeInvoiceNo(str = '') {
   return String(str || '').replace(/\s+/g, '').trim().toUpperCase();
 }
 
-export function resolveIndianFYFromDate(isoDate, fallbackFY = '2026-2027') {
+export function resolveIndianFYFromDate(isoDate, fallbackFY = '') {
+  const resolved = resolveFinancialYearIdFromDate(isoDate, null, '');
+  if (resolved) return resolved;
   if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return fallbackFY;
   const [y, m] = isoDate.split('-').map(Number);
   const startYear = m >= 4 ? y : y - 1;

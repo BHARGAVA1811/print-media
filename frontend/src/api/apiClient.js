@@ -1,15 +1,20 @@
 /**
- * Centralized Axios HTTP Client (Phase 13).
- * Preserves legacy `apiClient.get/post/put/patch/delete` payload-unwrapping contract
- * while supporting AbortController cancellation, idempotency headers, concurrency ETags,
- * and normalized `{ success, data, pagination }` responses.
+ * Centralized Axios HTTP Client (Phase 13 + Auth Integration).
+ * Supports HttpOnly refresh cookies (`withCredentials: true` for trusted origins),
+ * AbortController cancellation, idempotency headers, concurrency ETags,
+ * single-flight refresh with session-epoch guards, and normalized responses.
  */
 
 import axios from 'axios';
 import { API_CONFIG, isMockApiMode } from './apiConfig.js';
-import { attachInterceptors, setInMemoryAccessToken } from './apiInterceptors.js';
+import {
+  attachInterceptors,
+  bumpSessionEpoch,
+  setInMemoryAccessToken,
+} from './apiInterceptors.js';
 import { API_ENDPOINTS } from './apiEndpoints.js';
 import { normalizeHttpResponse } from './apiResponseHandler.js';
+import { apiCache } from '../utils/apiCache.js';
 import { storage } from '../utils/storage.js';
 
 export const USE_MOCK_API = isMockApiMode();
@@ -17,6 +22,7 @@ export const USE_MOCK_API = isMockApiMode();
 const axiosInstance = axios.create({
   baseURL: API_CONFIG.baseURL,
   timeout: API_CONFIG.timeout,
+  withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
     Accept: 'application/json',
@@ -34,8 +40,15 @@ attachInterceptors(axiosInstance, {
       branchId: branch || '',
     };
   },
-  getFallbackToken: () => storage.get('auth_user', null)?.token || '',
+  getFallbackToken: () => (isMockApiMode() ? storage.get('auth_user', null)?.token || '' : ''),
+  onTokenRefreshed: (payload) => {
+    if (typeof window !== 'undefined' && payload) {
+      window.dispatchEvent(new CustomEvent('auth-token-refreshed', { detail: payload }));
+    }
+  },
   onSessionExpired: () => {
+    bumpSessionEpoch();
+    apiCache.clearAll();
     storage.remove('auth_user');
     setInMemoryAccessToken('');
     if (typeof window !== 'undefined') {
@@ -48,7 +61,11 @@ attachInterceptors(axiosInstance, {
       {},
       { withCredentials: true, timeout: 10000 }
     );
-    return res?.data?.accessToken || res?.data?.token || '';
+    const raw = res?.data;
+    if (raw && typeof raw === 'object' && raw.data && (raw.data.accessToken || raw.data.token)) {
+      return raw.data;
+    }
+    return raw || {};
   },
 });
 

@@ -1,31 +1,27 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CompanyContext } from './contextObjects';
 import { companyService } from '../services/companyService';
+import { financialYearService } from '../services/financialYearService';
 import { branchService } from '../services/branchService';
 import { authService } from '../services/authService';
+import { isUserAuthorizedForCompanyScope } from '../services/permissionService';
 import { USE_MOCK_API } from '../services/apiClient';
+import { setInMemoryAccessToken } from '../api/apiInterceptors';
+import { apiCache } from '../utils/apiCache';
 import { getBranchOperationalKey } from '../models/branchModel';
 
-function filterUserAuthorizedBranches(branches = []) {
+function filterUserAuthorizedBranches(branches = [], companyId = '') {
   const user = authService.getStoredSession();
-  const active = branches.filter((b) => b.status === 'Active');
-  if (user && Array.isArray(user.allowedBranches) && user.allowedBranches.length > 0) {
-    const allowedSet = new Set(user.allowedBranches.map((v) => String(v).toUpperCase()));
-    return active.filter(
-      (b) =>
-        allowedSet.has(String(b.id || '').toUpperCase()) ||
-        allowedSet.has(String(b.legacyBranchKey || '').toUpperCase()) ||
-        allowedSet.has(String(b.code || '').toUpperCase()) ||
-        allowedSet.has(String(b.name || '').toUpperCase())
-    );
-  }
-  return active;
+  if (!user) return [];
+  if (companyId && !isUserAuthorizedForCompanyScope(user, companyId)) return [];
+  return authService.filterBranchesForUser(user, companyId, branches);
 }
 
-function resolveBranchKeyFromList(activeList = [], preferredKey = '') {
+function resolveBranchKeyFromList(activeList = [], preferredKey = '', userDefaultBranch = '') {
   if (!activeList || activeList.length === 0) return '';
-  if (preferredKey) {
-    const upper = String(preferredKey).trim().toUpperCase();
+  for (const candidate of [preferredKey, userDefaultBranch]) {
+    if (!candidate) continue;
+    const upper = String(candidate).trim().toUpperCase();
     const match = activeList.find(
       (b) =>
         String(b.id || '').toUpperCase() === upper ||
@@ -43,15 +39,28 @@ function resolveBranchKeyFromList(activeList = [], preferredKey = '') {
 }
 
 export function CompanyProvider({ children }) {
-  const [selectedCompany, setSelectedCompany] = useState(() =>
-    companyService.getStoredCompany()
-  );
+  const [selectedCompany, setSelectedCompany] = useState(() => {
+    const stored = companyService.getStoredCompany();
+    const user = authService.getStoredSession();
+    if (stored && user && !isUserAuthorizedForCompanyScope(user, stored.id)) {
+      companyService.clearContext();
+      return null;
+    }
+    return stored;
+  });
   const [selectedFY, setSelectedFY] = useState(() =>
     companyService.getStoredFinancialYear()
   );
+  const [financialYears, setFinancialYears] = useState(() =>
+    financialYearService.getCachedFinancialYears()
+  );
+  const [financialYearsLoading, setFinancialYearsLoading] = useState(false);
+  const [financialYearsError, setFinancialYearsError] = useState('');
   const [companyBranches, setCompanyBranches] = useState(() => {
     const comp = companyService.getStoredCompany();
+    const user = authService.getStoredSession();
     if (!comp?.id || !USE_MOCK_API) return [];
+    if (user && !isUserAuthorizedForCompanyScope(user, comp.id)) return [];
     return branchService.getBranchesSync(comp.id);
   });
   const [branchesLoading, setBranchesLoading] = useState(() =>
@@ -62,11 +71,12 @@ export function CompanyProvider({ children }) {
     if (!comp?.id) return '';
     return companyService.getStoredBranch(comp.id);
   });
+  const [accessRevision, setAccessRevision] = useState(0);
 
-  const activeCompanyBranches = useMemo(
-    () => filterUserAuthorizedBranches(companyBranches),
-    [companyBranches]
-  );
+  const activeCompanyBranches = useMemo(() => {
+    void accessRevision;
+    return filterUserAuthorizedBranches(companyBranches, selectedCompany?.id || '');
+  }, [companyBranches, selectedCompany?.id, accessRevision]);
 
   const activeBranchObj = useMemo(() => {
     if (!activeBranch) return null;
@@ -98,9 +108,13 @@ export function CompanyProvider({ children }) {
         const safeList = Array.isArray(list) ? list : [];
         setCompanyBranches(safeList);
 
-        const activeList = filterUserAuthorizedBranches(safeList);
-        const storedPref = preferredBranch || companyService.getStoredBranch(compId) || activeBranch;
-        const resolvedKey = resolveBranchKeyFromList(activeList, storedPref);
+        const user = authService.getStoredSession();
+        const activeList = filterUserAuthorizedBranches(safeList, compId);
+        const storedPref =
+          preferredBranch || companyService.getStoredBranch(compId) || activeBranch;
+        const userDef =
+          user?.defaultCompanyId === compId ? user?.defaultBranchId || user?.defaultBranch || '' : '';
+        const resolvedKey = resolveBranchKeyFromList(activeList, storedPref, userDef);
         if (resolvedKey !== activeBranch) {
           companyService.saveBranch(resolvedKey, compId);
           setActiveBranchState(resolvedKey);
@@ -112,6 +126,120 @@ export function CompanyProvider({ children }) {
     },
     [selectedCompany?.id, activeBranch]
   );
+
+  const refreshFinancialYears = useCallback(async ({ forceRefresh = false } = {}) => {
+    const user = authService.getStoredSession();
+    if (!user) {
+      financialYearService.clearCache();
+      setFinancialYears([]);
+      setFinancialYearsError('');
+      setFinancialYearsLoading(false);
+      return [];
+    }
+
+    setFinancialYearsLoading(true);
+    setFinancialYearsError('');
+    try {
+      const list = await financialYearService.getFinancialYears({ forceRefresh });
+      const safeList = Array.isArray(list) ? list : [];
+      setFinancialYears(safeList);
+
+      // Revalidate any persisted FY selection against fresh backend records
+      setSelectedFY((prev) => {
+        if (!prev?.id) return prev;
+        if (safeList.length === 0) {
+          companyService.saveFinancialYear(null);
+          return null;
+        }
+        const matched = safeList.find((item) => item.id === prev.id);
+        if (!matched) {
+          companyService.saveFinancialYear(null);
+          return null;
+        }
+        const changed =
+          matched.label !== prev.label ||
+          matched.shortLabel !== prev.shortLabel ||
+          matched.yearRange !== prev.yearRange ||
+          matched.startDate !== prev.startDate ||
+          matched.endDate !== prev.endDate ||
+          matched.isActive !== prev.isActive ||
+          matched.isClosed !== prev.isClosed ||
+          matched.isDefault !== prev.isDefault;
+        if (changed) {
+          companyService.saveFinancialYear(matched);
+          return matched;
+        }
+        return prev;
+      });
+      return safeList;
+    } catch (err) {
+      if (err?.isCanceled || err?.name === 'AbortError' || err?.code === 'ERR_CANCELED') {
+        return [];
+      }
+      setFinancialYearsError(err?.message || 'Unable to load financial years.');
+      return [];
+    } finally {
+      setFinancialYearsLoading(false);
+    }
+  }, []);
+
+  // Load and validate global Financial Years once per authenticated session
+  useEffect(() => {
+    if (!selectedCompany?.id && !authService.getStoredSession()) {
+      return undefined;
+    }
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) refreshFinancialYears();
+    });
+    const onSessionExpired = () => {
+      financialYearService.clearCache();
+      setFinancialYears([]);
+      setFinancialYearsError('');
+      setSelectedFY(null);
+    };
+    window.addEventListener('auth-session-expired', onSessionExpired);
+    return () => {
+      active = false;
+      window.removeEventListener('auth-session-expired', onSessionExpired);
+    };
+  }, [selectedCompany?.id, refreshFinancialYears]);
+
+  // Immediately clear or re-scope context if logged-in user's permissions/assignments change
+  useEffect(() => {
+    const onAccessChanged = () => {
+      setAccessRevision((n) => n + 1);
+      const user = authService.getStoredSession();
+      if (!user) {
+        financialYearService.clearCache();
+        companyService.clearContext();
+        setSelectedCompany(null);
+        setSelectedFY(null);
+        setFinancialYears([]);
+        setFinancialYearsError('');
+        setCompanyBranches([]);
+        setActiveBranchState('');
+        return;
+      }
+      if (selectedCompany?.id && !isUserAuthorizedForCompanyScope(user, selectedCompany.id)) {
+        companyService.clearContext();
+        setSelectedCompany(null);
+        setSelectedFY(null);
+        setCompanyBranches([]);
+        setActiveBranchState('');
+        return;
+      }
+      if (selectedCompany?.id) {
+        refreshBranches(selectedCompany.id);
+      }
+    };
+    window.addEventListener('app-users-changed', onAccessChanged);
+    window.addEventListener('app-roles-changed', onAccessChanged);
+    return () => {
+      window.removeEventListener('app-users-changed', onAccessChanged);
+      window.removeEventListener('app-roles-changed', onAccessChanged);
+    };
+  }, [selectedCompany?.id, refreshBranches]);
 
   useEffect(() => {
     if (!selectedCompany?.id) {
@@ -131,7 +259,6 @@ export function CompanyProvider({ children }) {
           setActiveBranchState('');
           return;
         }
-        // Refresh stored snapshot if key fields changed outside context
         setSelectedCompany((prev) => {
           if (!prev || prev.id !== latest.id) return prev;
           if (
@@ -147,8 +274,15 @@ export function CompanyProvider({ children }) {
           return prev;
         });
       })
-      .catch(() => {
-        // Keep current session context on transient network read failure in API mode
+      .catch((err) => {
+        if (cancelled) return;
+        if (/Unauthorized/i.test(String(err?.message || ''))) {
+          companyService.clearContext();
+          setSelectedCompany(null);
+          setSelectedFY(null);
+          setCompanyBranches([]);
+          setActiveBranchState('');
+        }
       });
 
     Promise.resolve().then(() => {
@@ -160,9 +294,14 @@ export function CompanyProvider({ children }) {
         if (cancelled) return;
         const safeList = Array.isArray(list) ? list : [];
         setCompanyBranches(safeList);
-        const activeList = filterUserAuthorizedBranches(safeList);
+        const user = authService.getStoredSession();
+        const activeList = filterUserAuthorizedBranches(safeList, selectedCompany.id);
         const storedPref = companyService.getStoredBranch(selectedCompany.id);
-        const resolvedKey = resolveBranchKeyFromList(activeList, storedPref);
+        const userDef =
+          user?.defaultCompanyId === selectedCompany.id
+            ? user?.defaultBranchId || user?.defaultBranch || ''
+            : '';
+        const resolvedKey = resolveBranchKeyFromList(activeList, storedPref, userDef);
         companyService.saveBranch(resolvedKey, selectedCompany.id);
         setActiveBranchState(resolvedKey);
       })
@@ -182,6 +321,7 @@ export function CompanyProvider({ children }) {
       if (!evtCompId || evtCompId !== selectedCompany.id) return;
 
       if (detail.action === 'delete' || detail.action === 'deactivate') {
+        apiCache.clearAll();
         companyService.clearContext();
         setSelectedCompany(null);
         setSelectedFY(null);
@@ -192,20 +332,29 @@ export function CompanyProvider({ children }) {
       }
 
       if (detail.company) {
+        apiCache.clearAll();
+        companyService.saveCompany(detail.company);
         setSelectedCompany(detail.company);
       } else {
-        companyService.getCompanyById(selectedCompany.id).then((latest) => {
-          if (cancelled) return;
-          if (!latest || latest.status === 'Inactive' || latest.isActive === false) {
-            companyService.clearContext();
-            setSelectedCompany(null);
-            setSelectedFY(null);
-            setCompanyBranches([]);
-            setActiveBranchState('');
-          } else {
-            setSelectedCompany(latest);
-          }
-        });
+        companyService
+          .getCompanyById(selectedCompany.id)
+          .then((latest) => {
+            if (cancelled) return;
+            if (!latest || latest.status === 'Inactive' || latest.isActive === false) {
+              apiCache.clearAll();
+              companyService.clearContext();
+              setSelectedCompany(null);
+              setSelectedFY(null);
+              setCompanyBranches([]);
+              setActiveBranchState('');
+            } else {
+              companyService.saveCompany(latest);
+              setSelectedCompany(latest);
+            }
+          })
+          .catch(() => {
+            // Keep existing context on transient refresh failure
+          });
       }
     };
     window.addEventListener('app-branches-changed', onBranchesChanged);
@@ -218,24 +367,52 @@ export function CompanyProvider({ children }) {
   }, [selectedCompany?.id, refreshBranches]);
 
   const selectCompanyAndFY = async (companyId, fyId, { preserveBranch = false, branchId = '' } = {}) => {
-    const { company, fy, branches } = await companyService.selectCompanyAndYear({
+    const user = authService.getStoredSession();
+    if (user && !isUserAuthorizedForCompanyScope(user, companyId)) {
+      throw new Error('Unauthorized: You do not have access to the selected company.');
+    }
+
+    const switchingCompanies = Boolean(selectedCompany?.id && selectedCompany.id !== companyId);
+    const contextRes = await companyService.selectCompanyAndYear({
       companyId,
       fyId,
-      branchId: branchId || (preserveBranch ? activeBranch : ''),
+      branchId: branchId || (preserveBranch && !switchingCompanies ? activeBranch : ''),
     });
-    const safeList = Array.isArray(branches) && !USE_MOCK_API
-      ? branches
-      : await branchService.getBranches(company.id);
+    const { company, fy, branches } = contextRes;
+    if (contextRes?.accessToken) {
+      setInMemoryAccessToken(contextRes.accessToken);
+    }
+    const safeList =
+      Array.isArray(branches) && !USE_MOCK_API
+        ? branches
+        : await branchService.getBranches(company.id);
 
-    const activeList = filterUserAuthorizedBranches(safeList);
-    const nextBranch = resolveBranchKeyFromList(
-      activeList,
-      branchId || (preserveBranch ? activeBranch : companyService.getStoredBranch(company.id))
-    );
+    const activeList = filterUserAuthorizedBranches(safeList, company.id);
+    const userDef =
+      user?.defaultCompanyId === company.id
+        ? user?.defaultBranchId || user?.defaultBranch || ''
+        : '';
+    // Never carry a branch from Company A into Company B
+    const preferred =
+      branchId ||
+      (preserveBranch && !switchingCompanies ? activeBranch : '') ||
+      companyService.getStoredBranch(company.id);
+    const nextBranch = resolveBranchKeyFromList(activeList, preferred, userDef);
 
+    // Clear all cached API data from the previous company before exposing the new company context
+    apiCache.clearAll();
+
+    companyService.saveCompany(company);
+    companyService.saveFinancialYear(fy);
     companyService.saveBranch(nextBranch, company.id);
     setSelectedCompany(company);
     setSelectedFY(fy);
+    if (fy?.id) {
+      setFinancialYears((prev) => {
+        if (!Array.isArray(prev) || prev.length === 0) return [fy];
+        return prev.some((item) => item.id === fy.id) ? prev : [...prev, fy];
+      });
+    }
     setCompanyBranches(safeList);
     setActiveBranchState(nextBranch);
     setBranchesLoading(false);
@@ -293,6 +470,10 @@ export function CompanyProvider({ children }) {
       value={{
         selectedCompany,
         selectedFY,
+        financialYears,
+        financialYearsLoading,
+        financialYearsError,
+        refreshFinancialYears,
         companyBranches,
         activeCompanyBranches,
         activeBranch,

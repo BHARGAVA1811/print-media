@@ -1,15 +1,21 @@
-import apiClient, { mockDelay } from './apiClient';
-import { API_ENDPOINTS } from '../api/apiEndpoints';
+import apiClient, {
+  mockDelay,
+  withConcurrencyConfig,
+  withIdempotencyConfig,
+} from './apiClient';
+import { API_ENDPOINTS, buildQueryParams } from '../api/apiEndpoints';
 import { dataProvider } from '../providers/dataProvider';
 import { companyAdapter, deriveCompanyInitials } from '../adapters/companyAdapter';
-import { COMPANY_TYPES, GST_REGISTRATION_STATUSES, MOCK_FINANCIAL_YEARS } from '../mock/companies';
+import { COMPANY_TYPES, GST_REGISTRATION_STATUSES } from '../mock/companies';
+import { financialYearService } from './financialYearService';
+import { findFinancialYearRecord } from '../models/financialYearModel';
 import { createSeedBranchRecord, MOCK_BRANCHES } from '../mock/branches';
 import { buildDefaultCompanyDocumentSettings } from '../mock/documentSettingsData';
 import { mockDataService } from './mockDataService';
 import { authService } from './authService';
 import { branchService, validateAndNormalizeBranchInput } from './branchService';
 import { getBranchOperationalKey } from '../models/branchModel';
-import { canPerformAction } from './permissionService';
+import { canPerformAction, isUserAuthorizedForCompanyScope } from './permissionService';
 import { STORAGE_KEYS } from '../storage/storageKeys';
 import { storage } from '../utils/storage';
 import { validateSafeImageDataUrl } from '../utils/documents/documentValidationUtils';
@@ -39,12 +45,7 @@ function emitCompaniesChanged(detail = {}) {
 }
 
 export function isUserAuthorizedForCompany(user, companyId) {
-  if (!user || !companyId) return false;
-  if (Array.isArray(user.allowedCompanies) && user.allowedCompanies.length > 0) {
-    const allowed = new Set(user.allowedCompanies.map((v) => String(v).toUpperCase()));
-    return allowed.has(String(companyId).toUpperCase());
-  }
-  return true;
+  return isUserAuthorizedForCompanyScope(user, companyId);
 }
 
 function isCustomizedDocumentSettings(settings = null) {
@@ -390,7 +391,7 @@ function generateUniqueCompanyId(code = '', shortName = '', existingCompanies = 
 export function validateAndNormalizeCompanyInput(
   rawInput = {},
   existingCompanies = [],
-  { financialYears = MOCK_FINANCIAL_YEARS, excludeCompanyId = null } = {}
+  { financialYears = [], excludeCompanyId = null } = {}
 ) {
   const peerCompanies = excludeCompanyId
     ? existingCompanies.filter((c) => c.id !== excludeCompanyId)
@@ -460,7 +461,7 @@ export function validateAndNormalizeCompanyInput(
   if (!isRequired(defaultFinancialYearId)) {
     throw new Error('Default Financial Year is required.');
   }
-  if (!financialYears.some((fy) => fy.id === defaultFinancialYearId)) {
+  if (financialYears.length > 0 && !financialYears.some((fy) => fy.id === defaultFinancialYearId)) {
     throw new Error('Selected Default Financial Year is invalid.');
   }
 
@@ -652,22 +653,48 @@ export const companyService = {
     storage.remove(FY_KEY);
   },
 
-  async getCompanies() {
+  async getCompanies(filters = {}, options = {}) {
     return dataProvider.dispatch({
       mockHandler: () => {
         const user = authService.getStoredSession();
         const all = mockDataService.getCompanies();
-        const visible = user ? all.filter((c) => isUserAuthorizedForCompany(user, c.id)) : all;
+        let visible = user ? all.filter((c) => isUserAuthorizedForCompany(user, c.id)) : all;
+        const statusFilter = String(filters?.status || '').trim();
+        if (statusFilter && statusFilter.toLowerCase() !== 'all') {
+          visible = visible.filter(
+            (c) => String(c.status || 'Active').toLowerCase() === statusFilter.toLowerCase()
+          );
+        }
+        const search = String(filters?.search || '').trim().toLowerCase();
+        if (search) {
+          visible = visible.filter(
+            (c) =>
+              String(c.name || '').toLowerCase().includes(search) ||
+              String(c.shortName || '').toLowerCase().includes(search) ||
+              String(c.code || '').toLowerCase().includes(search) ||
+              String(c.location || '').toLowerCase().includes(search)
+          );
+        }
         return mockDelay(visible, 100);
       },
       httpHandler: async () => {
-        const res = await apiClient.get(API_ENDPOINTS.context.companies);
-        return Array.isArray(res) ? res.map((c) => companyAdapter.fromCompanyDto(c)) : res;
+        const params = buildQueryParams({
+          Search: filters?.search ? String(filters.search).trim() : undefined,
+          Status:
+            filters?.status && String(filters.status).toLowerCase() !== 'all'
+              ? String(filters.status).trim()
+              : undefined,
+        });
+        const res = await apiClient.get(API_ENDPOINTS.context.companies, {
+          ...(Object.keys(params).length > 0 ? { params } : {}),
+          ...(options?.signal ? { signal: options.signal } : {}),
+        });
+        return Array.isArray(res) ? res.map((c) => companyAdapter.fromCompanyDto(c)) : [];
       },
     });
   },
 
-  async getActiveCompanies() {
+  async getActiveCompanies(options = {}) {
     return dataProvider.dispatch({
       mockHandler: () => {
         const user = authService.getStoredSession();
@@ -679,7 +706,8 @@ export const companyService = {
       },
       httpHandler: async () => {
         const res = await apiClient.get(API_ENDPOINTS.context.companies, {
-          params: { status: 'Active' },
+          params: { Status: 'Active' },
+          ...(options?.signal ? { signal: options.signal } : {}),
         });
         const list = Array.isArray(res) ? res.map((c) => companyAdapter.fromCompanyDto(c)) : [];
         return list.filter((c) => c.status !== 'Inactive' && c.isActive !== false);
@@ -687,7 +715,7 @@ export const companyService = {
     });
   },
 
-  async getCompanyById(id) {
+  async getCompanyById(id, options = {}) {
     return dataProvider.dispatch({
       mockHandler: () => {
         const user = authService.getStoredSession();
@@ -698,13 +726,18 @@ export const companyService = {
         return mockDelay(match, 60);
       },
       httpHandler: async () => {
-        const res = await apiClient.get(API_ENDPOINTS.context.companyById(id));
+        const res = await apiClient.get(API_ENDPOINTS.context.companyById(id), {
+          ...(options?.signal ? { signal: options.signal } : {}),
+        });
         return companyAdapter.fromCompanyDto(res);
       },
     });
   },
 
   inspectCompanyCodeChange(companyId, oldCode = '') {
+    if (!dataProvider.isMock()) {
+      return { hasReferences: false, details: [] };
+    }
     const db = mockDataService.getDatabase();
     return getCompanyCodeChangeImpact(db, companyId, oldCode);
   },
@@ -729,7 +762,7 @@ export const companyService = {
           const existing = Array.isArray(db.companies) ? db.companies : [];
           const existingBranches = Array.isArray(db.branches) ? db.branches : [];
           const normalized = validateAndNormalizeCompanyInput(companyData, existing, {
-            financialYears: MOCK_FINANCIAL_YEARS,
+            financialYears: financialYearService.getCachedFinancialYears(),
           });
           const id = generateUniqueCompanyId(normalized.code, normalized.shortName, existing);
           const nowIso = new Date().toISOString();
@@ -849,9 +882,11 @@ export const companyService = {
       },
       httpHandler: async () => {
         const dto = companyAdapter.toCreateCompanyRequest(companyData);
-        const res = await apiClient.post(API_ENDPOINTS.context.companies, dto, {
-          idempotencyPrefix: 'company-create',
-        });
+        const res = await apiClient.post(
+          API_ENDPOINTS.context.companies,
+          dto,
+          withIdempotencyConfig({}, 'company-create')
+        );
         const mapped = companyAdapter.fromCompanyDto(res);
         emitCompaniesChanged({ action: 'create', companyId: mapped?.id || '' });
         return mapped;
@@ -899,7 +934,7 @@ export const companyService = {
           };
 
           const normalized = validateAndNormalizeCompanyInput(mergedInput, activeCompanies, {
-            financialYears: MOCK_FINANCIAL_YEARS,
+            financialYears: financialYearService.getCachedFinancialYears(),
             excludeCompanyId: target.id,
           });
 
@@ -1018,10 +1053,16 @@ export const companyService = {
       },
       httpHandler: async () => {
         const dto = companyAdapter.toUpdateCompanyRequest(companyId, companyData);
-        const res = await apiClient.put(API_ENDPOINTS.context.companyById(companyId), dto, {
-          ...(companyData.rowVersion ? { headers: { 'If-Match': companyData.rowVersion } } : {}),
-        });
+        const res = await apiClient.put(
+          API_ENDPOINTS.context.companyById(companyId),
+          dto,
+          withConcurrencyConfig({}, companyData.rowVersion)
+        );
         const mapped = companyAdapter.fromCompanyDto(res);
+        const currentStored = this.getStoredCompany();
+        if (currentStored?.id === companyId && mapped) {
+          this.saveCompany(mapped);
+        }
         emitCompaniesChanged({ action: 'update', companyId, company: mapped });
         return mapped;
       },
@@ -1088,6 +1129,10 @@ export const companyService = {
           companyAdapter.toCompanyStatusRequest('Active')
         );
         const mapped = companyAdapter.fromCompanyDto(res);
+        const currentStored = this.getStoredCompany();
+        if (currentStored?.id === companyId && mapped) {
+          this.saveCompany(mapped);
+        }
         emitCompaniesChanged({ action: 'activate', companyId, company: mapped });
         return mapped;
       },
@@ -1164,13 +1209,20 @@ export const companyService = {
           companyAdapter.toCompanyStatusRequest('Inactive', { confirmLeaveActiveWorkspace })
         );
         const mapped = companyAdapter.fromCompanyDto(res);
-        emitCompaniesChanged({ action: 'deactivate', companyId, company: mapped });
+        const currentStored = this.getStoredCompany();
+        let workspaceCleared = false;
+        if (currentStored?.id === companyId) {
+          this.clearContext();
+          storage.remove(BRANCH_KEY);
+          workspaceCleared = true;
+        }
+        emitCompaniesChanged({ action: 'deactivate', companyId, company: mapped, workspaceCleared });
         return mapped;
       },
     });
   },
 
-  async getCompanyDependencies(companyId) {
+  async getCompanyDependencies(companyId, options = {}) {
     return dataProvider.dispatch({
       mockHandler: () => {
         const activeUser = authService.getStoredSession();
@@ -1186,7 +1238,9 @@ export const companyService = {
         return mockDelay(report, 80);
       },
       httpHandler: async () => {
-        const res = await apiClient.get(API_ENDPOINTS.context.companyDependencies(companyId));
+        const res = await apiClient.get(API_ENDPOINTS.context.companyDependencies(companyId), {
+          ...(options?.signal ? { signal: options.signal } : {}),
+        });
         return companyAdapter.fromCompanyDependenciesDto(res);
       },
     });
@@ -1282,20 +1336,25 @@ export const companyService = {
         const res = await apiClient.delete(API_ENDPOINTS.context.companyById(companyId), {
           params: confirmationCode ? { confirmationCode } : undefined,
         });
+        const currentStored = this.getStoredCompany();
+        if (currentStored?.id === companyId) {
+          this.clearContext();
+          storage.remove(BRANCH_KEY);
+        }
+        const prefs = storage.get(COMPANY_BRANCH_PREFS_KEY, {});
+        if (prefs && typeof prefs === 'object' && companyId in prefs) {
+          const nextPrefs = { ...prefs };
+          delete nextPrefs[companyId];
+          storage.set(COMPANY_BRANCH_PREFS_KEY, nextPrefs);
+        }
         emitCompaniesChanged({ action: 'delete', companyId });
         return res;
       },
     });
   },
 
-  async getFinancialYears() {
-    return dataProvider.dispatch({
-      mockHandler: () => mockDelay(MOCK_FINANCIAL_YEARS, 100),
-      httpHandler: async () => {
-        const res = await apiClient.get(API_ENDPOINTS.context.financialYears);
-        return Array.isArray(res) ? res.map((fy) => companyAdapter.fromFinancialYearDto(fy)) : res;
-      },
-    });
+  async getFinancialYears(options = {}) {
+    return financialYearService.getFinancialYears(options);
   },
 
   async getBranches(companyId = '') {
@@ -1306,38 +1365,81 @@ export const companyService = {
   async selectCompanyAndYear({ companyId, fyId, branchId }) {
     return dataProvider.dispatch({
       mockHandler: () => {
+        const activeUser = authService.getStoredSession();
+        if (activeUser && !isUserAuthorizedForCompany(activeUser, companyId)) {
+          throw new Error('Unauthorized: You do not have access to this company.');
+        }
         const companies = mockDataService.getCompanies();
         const company = companies.find((c) => c.id === companyId);
-        const fy = MOCK_FINANCIAL_YEARS.find((f) => f.id === fyId);
+        const fy = findFinancialYearRecord(fyId, financialYearService.getCachedFinancialYears());
         if (!company || !fy) {
           throw new Error('Please select both a valid Company and Financial Year.');
         }
         if (company.status === 'Inactive' || company.isActive === false) {
           throw new Error('Inactive companies cannot be selected for business operations.');
         }
-        this.saveCompany(company);
-        this.saveFinancialYear(fy);
-        const activeBranches = mockDataService.getBranches(company.id, { activeOnly: true });
+        const allActiveBranches = mockDataService.getBranches(company.id, { activeOnly: true });
+        const activeBranches = activeUser
+          ? authService.filterBranchesForUser(activeUser, company.id, allActiveBranches)
+          : allActiveBranches;
         let nextBranchKey = '';
         if (activeBranches.length > 0) {
           if (branchId) {
             const explicit = branchService.resolveBranchByKey(branchId, company.id);
-            if (explicit && explicit.status === 'Active') {
-              nextBranchKey = getBranchOperationalKey(explicit);
+            const isAllowed =
+              explicit &&
+              explicit.status === 'Active' &&
+              activeBranches.some((b) => b.id === explicit.id);
+            if (!isAllowed) {
+              throw new Error('Unauthorized: You do not have access to the selected branch.');
             }
+            nextBranchKey = getBranchOperationalKey(explicit);
           }
           if (!nextBranchKey) {
-            nextBranchKey = this.getStoredBranch(company.id);
+            const stored = this.getStoredBranch(company.id);
+            const storedMatch = activeBranches.find(
+              (b) =>
+                getBranchOperationalKey(b) === stored ||
+                b.id === stored ||
+                b.name === stored ||
+                b.legacyBranchKey === stored
+            );
+            const userDef =
+              activeUser?.defaultCompanyId === company.id
+                ? activeUser?.defaultBranchId || activeUser?.defaultBranch || ''
+                : '';
+            const userDefMatch = userDef
+              ? activeBranches.find(
+                  (b) =>
+                    b.id === userDef ||
+                    b.legacyBranchKey === userDef ||
+                    getBranchOperationalKey(b) === userDef
+                )
+              : null;
+            const picked =
+              storedMatch ||
+              userDefMatch ||
+              activeBranches.find((b) => b.isDefault) ||
+              activeBranches[0];
+            nextBranchKey = picked ? getBranchOperationalKey(picked) : '';
           }
         }
+        this.saveCompany(company);
+        this.saveFinancialYear(fy);
         this.saveBranch(nextBranchKey, company.id);
         return mockDelay({ company, fy, branchKey: nextBranchKey, branches: activeBranches }, 220);
       },
-      httpHandler: () =>
-        apiClient.post(
+      httpHandler: async () => {
+        const res = await apiClient.post(
           API_ENDPOINTS.context.selectContext,
           companyAdapter.toSelectContextRequest({ companyId, fyId, branchId })
-        ),
+        );
+        return {
+          ...res,
+          company: res?.company ? companyAdapter.fromCompanyDto(res.company) : null,
+          fy: res?.fy ? companyAdapter.fromFinancialYearDto(res.fy) : null,
+        };
+      },
     });
   },
 };

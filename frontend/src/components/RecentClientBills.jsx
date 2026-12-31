@@ -4,23 +4,29 @@ import Button from './Button';
 import Card from './Card';
 import DataTable from './DataTable';
 import StatusBadge from './StatusBadge';
+import DashboardErrorState from './DashboardErrorState';
 import { formatDateDDMMYYYY } from '../utils/dateUtils';
 import { formatShortINR } from '../utils/financialUtils';
 import './RecentClientBills.css';
 
-export function RecentClientBills({ bills = [], loading = false }) {
+export function RecentClientBills({
+  bills = [],
+  loading = false,
+  error = '',
+  onRetry,
+}) {
   const navigate = useNavigate();
 
   const handleViewInvoice = (bill) => {
-    const target =
+    const basePath =
       bill.mediaType === 'Electronic'
         ? '/billing/client-bills/electronic'
         : '/billing/client-bills/print';
-    navigate(target, {
-      state: {
-        previewNotice: `Invoice detail view for ${bill.billNumber} belongs to a future phase.`,
-      },
-    });
+    if (bill.id) {
+      navigate(`${basePath}/${encodeURIComponent(bill.id)}`);
+    } else {
+      navigate(basePath);
+    }
   };
 
   const columns = [
@@ -30,13 +36,13 @@ export function RecentClientBills({ bills = [], loading = false }) {
       key: 'transactionDate',
       header: 'Bill Date',
       sortable: true,
-      render: (v) => formatDateDDMMYYYY(v),
+      render: (v) => (v ? formatDateDDMMYYYY(v) : '—'),
     },
     {
       key: 'dueDate',
       header: 'Due Date',
       sortable: true,
-      render: (v) => formatDateDDMMYYYY(v),
+      render: (v) => (v ? formatDateDDMMYYYY(v) : '—'),
     },
     { key: 'mediaType', header: 'Media Type', sortable: true },
     {
@@ -67,7 +73,7 @@ export function RecentClientBills({ bills = [], loading = false }) {
       key: 'paymentStatus',
       header: 'Payment Status',
       sortable: true,
-      render: (v) => <StatusBadge status={v} />,
+      render: (v) => <StatusBadge status={v || 'Unpaid'} />,
     },
     {
       key: 'actions',
@@ -105,11 +111,19 @@ export function RecentClientBills({ bills = [], loading = false }) {
     >
       {loading ? (
         <div className="ui-recent-cb__loading">Loading client bills...</div>
+      ) : error ? (
+        <div style={{ padding: 'var(--space-4)' }}>
+          <DashboardErrorState
+            title="Unable to load recent client bills"
+            message={error}
+            onRetry={onRetry}
+          />
+        </div>
       ) : (
         <div className="ui-recent-cb__table-wrap">
           <DataTable
             columns={columns}
-            data={bills}
+            data={Array.isArray(bills) ? bills : []}
             rowKey="id"
             compact
             emptyTitle="No client bills in selected range"

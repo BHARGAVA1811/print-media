@@ -15,7 +15,6 @@ import brandLogo from '../assets/brand-logo.svg';
 import { SIDEBAR_NAVIGATION, findActiveAncestors } from '../mock/navigationData';
 import { payrollService } from '../services/payrollService';
 import { accountingMappingService } from '../services/accountingMappingService';
-import { canPerformAction } from '../services/permissionService';
 import { useApp } from '../hooks/useApp';
 import { useAuth } from '../hooks/useAuth';
 import { Tooltip } from '../components';
@@ -37,7 +36,7 @@ export function Sidebar() {
     mobileDrawerOpen,
     setMobileDrawerOpen,
   } = useApp();
-  const { user } = useAuth();
+  const { hasPermission } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -157,9 +156,18 @@ export function Sidebar() {
 
         <nav className="layout-sidebar__nav">
           <ul className="layout-sidebar__list">
-            {SIDEBAR_NAVIGATION.map((item) => {
+            {SIDEBAR_NAVIGATION.filter(
+              (item) => !item.requiresPermission || hasPermission(item.requiresPermission)
+            ).map((item) => {
               const Icon = ICON_MAP[item.icon] || LayoutDashboard;
+              const visibleChildren = (item.children || []).filter(
+                (sub) =>
+                  (!sub.requiresSalaryFlag || salaryEnabled) &&
+                  (!sub.requiresAdvancedAccFlag || advAccEnabled) &&
+                  (!sub.requiresPermission || hasPermission(sub.requiresPermission))
+              );
               const hasChildren = Boolean(item.children?.length);
+              if (hasChildren && visibleChildren.length === 0) return null;
               const isExpanded = expandedIds.has(item.id);
               const active = isBranchActive(item);
 
@@ -221,14 +229,7 @@ export function Sidebar() {
 
                   {!sidebarCollapsed && isExpanded && (
                     <ul className="layout-sidebar__sublist">
-                      {item.children
-                        .filter(
-                          (sub) =>
-                            (!sub.requiresSalaryFlag || salaryEnabled) &&
-                            (!sub.requiresAdvancedAccFlag || advAccEnabled) &&
-                            (!sub.requiresPermission || canPerformAction(user, sub.requiresPermission))
-                        )
-                        .map((sub) => {
+                      {visibleChildren.map((sub) => {
                         const subHasChildren = Boolean(sub.children?.length);
                         const subExpanded = expandedIds.has(sub.id);
                         const subActive = isBranchActive(sub);
@@ -297,7 +298,7 @@ export function Sidebar() {
                                       (!leaf.requiresSalaryFlag || salaryEnabled) &&
                                       (!leaf.requiresAdvancedAccFlag || advAccEnabled) &&
                                       (!leaf.requiresPermission ||
-                                        canPerformAction(user, leaf.requiresPermission))
+                                        hasPermission(leaf.requiresPermission))
                                   )
                                   .map((leaf) => (
                                   <li key={leaf.id}>

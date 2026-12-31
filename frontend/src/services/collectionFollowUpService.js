@@ -48,10 +48,10 @@ export const collectionFollowUpService = {
 
     if (session && !executives.some((e) => e.id === session.id)) {
       executives.unshift({
-        id: session.id || 'USR-001',
-        name: session.fullName || session.username || 'Administrator',
-        role: session.role || 'Billing Administrator',
-        branchId: session.defaultBranch || '',
+        id: session.id || '',
+        name: session.fullName || session.username || 'Current User',
+        role: session.role || 'User',
+        branchId: session.defaultBranchId || session.defaultBranch || '',
       });
     }
     return mockDelay(executives, 25);

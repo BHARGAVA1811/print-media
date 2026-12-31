@@ -74,10 +74,14 @@ function buildCompany(overrides = {}) {
   };
 }
 
+const { setRegisteredFinancialYears } = await import('../src/models/financialYearModel.js');
+const { TEST_FINANCIAL_YEARS } = await import('./helpers/financialYearFixtures.js');
+
 describe('Complete Company Management — View, Edit, Activate, Deactivate, Safe Delete & Branch Scope', () => {
   beforeEach(() => {
     memoryStorage.clear();
     dispatchedEvents.length = 0;
+    setRegisteredFinancialYears(TEST_FINANCIAL_YEARS);
   });
 
   it('retrieves company details by ID and returns null for unknown IDs while isolating branches', async () => {

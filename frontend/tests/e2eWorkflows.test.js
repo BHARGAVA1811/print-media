@@ -44,6 +44,7 @@ const { ledgerService } = await import('../src/services/ledgerService.js');
 const { financialReportService } = await import('../src/services/financialReportService.js');
 const { gstRegisterService } = await import('../src/services/gstRegisterService.js');
 const { dashboardService } = await import('../src/services/dashboardService.js');
+const { default: apiClient } = await import('../src/api/apiClient.js');
 const { documentAdapterService } = await import('../src/services/documents/documentAdapterService.js');
 const { employeeService } = await import('../src/services/employeeService.js');
 const { leaveService } = await import('../src/services/leaveService.js');
@@ -56,9 +57,13 @@ const SCOPE = {
   financialYearId: '2026-2027',
 };
 
+const { setRegisteredFinancialYears } = await import('../src/models/financialYearModel.js');
+const { TEST_FINANCIAL_YEARS } = await import('./helpers/financialYearFixtures.js');
+
 describe('Phase 14 End-to-End ERP Integration Workflows (Isolated Sandbox)', () => {
   beforeEach(() => {
     memoryStorage.clear();
+    setRegisteredFinancialYears(TEST_FINANCIAL_YEARS);
   });
 
   it('executes complete 21-step Print Media flow: Client -> Order -> RO -> Diary -> Client Bill -> Publisher Bill -> Partial/Full Receipt -> Bank Payment -> Ledger -> Trial Balance -> GST Register -> Dashboard -> Docs', async () => {
@@ -283,7 +288,36 @@ describe('Phase 14 End-to-End ERP Integration Workflows (Isolated Sandbox)', () 
     const printGst = await gstRegisterService.getPrintMediaGSTRegister({ ...SCOPE, branchId: 'ALL' });
     assert.ok(printGst.rows.some((r) => r.billNumber === bill.billNumber));
 
-    const dash = await dashboardService.getDashboardData({ ...SCOPE, datePreset: 'this_fy' });
+    const originalAdapter = apiClient.raw.defaults.adapter;
+    apiClient.raw.defaults.adapter = async (config) => ({
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+      config,
+      data: {
+        range: { preset: 'this_fy', startDate: '2026-04-01', endDate: '2027-03-31', spanDays: 365 },
+        lastUpdated: new Date().toISOString(),
+        kpis: [
+          { id: 'total-client-billing', title: 'Total Client Billing', value: 11025, isCurrency: true },
+          { id: 'total-collections', title: 'Total Collections', value: 11025, isCurrency: true },
+          { id: 'outstanding-receivables', title: 'Outstanding Receivables', value: 0, isCurrency: true },
+          { id: 'publisher-payables', title: 'Publisher Payables', value: 0, isCurrency: true },
+        ],
+        billingVsCollections: [],
+        mediaDistribution: { total: 0, items: [] },
+        outstandingAging: { totalOutstanding: 0, cutoffDate: '2027-03-31', buckets: [] },
+        publisherExpenses: { printTotal: 0, electronicTotal: 0, combinedTotal: 0, series: [] },
+        recentReleaseOrders: [],
+        recentClientBills: [],
+        upcomingSchedule: [],
+        pendingTasks: [],
+      },
+    });
+    let dash;
+    try {
+      dash = await dashboardService.getDashboardData({ ...SCOPE, datePreset: 'this_fy' });
+    } finally {
+      apiClient.raw.defaults.adapter = originalAdapter;
+    }
     assert.ok(dash.kpis.length >= 4);
 
     // 11. Canonical Document Normalization preserves saved bill number & net total
