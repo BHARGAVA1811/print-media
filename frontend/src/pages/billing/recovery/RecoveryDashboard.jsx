@@ -35,7 +35,7 @@ import {
   EmptyState,
   RecoverySummaryCards,
 } from '../../../components';
-import { recoveryService } from '../../../services/recoveryService';
+import { recoveryGatewayService } from '../../../services/recoveryGatewayService';
 import { getBranchOperationalKey } from '../../../models/branchModel';
 import { useCompany } from '../../../hooks/useCompany';
 import { useToast } from '../../../hooks/useToast';
@@ -81,13 +81,13 @@ export function RecoveryDashboard() {
     if (!companyId) return undefined;
     let active = true;
     Promise.all([
-      recoveryService.getRecoveryDashboardSummary({
+      recoveryGatewayService.getRecoveryDashboardSummary({
         companyId,
         branchId,
         financialYearId,
         asOnDate,
       }),
-      recoveryService.getReferenceLookups(companyId),
+      recoveryGatewayService.getReferenceLookups(companyId),
     ])
       .then(([summary, lookups]) => {
         if (!active) return;

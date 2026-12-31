@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ConfirmDialog, FormActions, FormSection, InputField } from '../../../../components';
-import { languageService } from '../../../../services/languageService';
+import { billingMasterGatewayService } from '../../../../services/billingMasterGatewayService';
 import { useToast } from '../../../../hooks/useToast';
 import './LanguageForm.css';
 
@@ -27,7 +27,7 @@ export function LanguageForm({ mode = 'create' }) {
   useEffect(() => {
     let active = true;
     if (id) {
-      languageService.getById(id).then((rec) => {
+      billingMasterGatewayService.languages.getById(id).then((rec) => {
         if (!active || !rec) return;
         setForm({
           code: rec.code || '',
@@ -36,7 +36,7 @@ export function LanguageForm({ mode = 'create' }) {
         });
       });
     } else {
-      languageService.getNextCode().then((code) => {
+      billingMasterGatewayService.languages.getNextCode().then((code) => {
         if (active) setForm((prev) => ({ ...prev, code }));
       });
     }
@@ -57,14 +57,14 @@ export function LanguageForm({ mode = 'create' }) {
     setSaving(true);
     try {
       if (isEdit && id) {
-        await languageService.update(id, form);
+        await billingMasterGatewayService.languages.update(id, form);
         addToast({ type: 'success', title: 'Updated', message: `${form.name} updated.` });
         navigate('/billing/masters/languages');
       } else {
-        await languageService.create(form);
+        await billingMasterGatewayService.languages.create(form);
         addToast({ type: 'success', title: 'Saved', message: `${form.name} created.` });
         if (stayAndReset) {
-          const nextCode = await languageService.getNextCode();
+          const nextCode = await billingMasterGatewayService.languages.getNextCode();
           setForm({ code: nextCode, name: '', status: 'Active' });
           setDirty(false);
         } else {

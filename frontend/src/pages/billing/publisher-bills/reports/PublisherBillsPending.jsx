@@ -10,15 +10,11 @@ import {
   SupplierBillReportFilters,
   SupplierBillStatusBadge,
 } from '../../../../components';
-import { supplierBillReportService } from '../../../../services/supplierBillReportService';
-import { triggerCsvDownload } from '../../../../services/clientBillReportService';
-import { accountService } from '../../../../services/accountService';
-import { publicationService } from '../../../../services/publicationService';
-import { editionService } from '../../../../services/editionService';
+import { supplierBillReportGatewayService } from '../../../../services/supplierBillReportGatewayService';
+import { billingMasterService } from '../../../../services/billingMasterService';
 import { getBranchOperationalKey } from '../../../../models/branchModel';
 import { useCompany } from '../../../../hooks/useCompany';
 import { useToast } from '../../../../hooks/useToast';
-import { usePagination } from '../../../../hooks/usePagination';
 import { formatDateDDMMYYYY } from '../../../../utils/dateUtils';
 import { formatCurrencyINR } from '../../../../utils/formatters';
 import './PublisherBillsPending.css';
@@ -57,7 +53,11 @@ export function PublisherBillsPending() {
   const [publications, setPublications] = useState([]);
   const [editions, setEditions] = useState([]);
 
-  const [rows, setRows] = useState([]);
+  const [pagedItems, setPagedItems] = useState([]);
+  const [allRows, setAllRows] = useState([]);
+  const [totalItems, setTotalItems] = useState(0);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSizeState] = useState(25);
   const [summary, setSummary] = useState({
     pendingEntries: 0,
     suppliersPending: 0,
@@ -67,21 +67,28 @@ export function PublisherBillsPending() {
   const [runTick, setRunTick] = useState(0);
   const [selectedIds, setSelectedIds] = useState([]);
 
+  const setPageSize = (sz) => {
+    setPageSizeState(sz);
+    setCurrentPage(1);
+  };
+
   useEffect(() => {
     let active = true;
     if (!companyId) return undefined;
     Promise.all([
-      accountService.getSupplierAccounts({ companyId, mediaType: 'Print Media' }),
-      accountService.getAll({ companyId, accountCategory: 'Client', status: 'all' }),
-      publicationService.getAll({ companyId, mediaType: 'Print Media' }),
-      editionService.getAll({ companyId, mediaType: 'Print Media' }),
-    ]).then(([s, c, p, e]) => {
-      if (!active) return;
-      setSuppliers(s);
-      setClients(c);
-      setPublications(p);
-      setEditions(e);
-    });
+      billingMasterService.getPublishers({ companyId, mediaType: 'Print Media' }),
+      billingMasterService.getClients({ companyId, status: 'all' }),
+      billingMasterService.getPublications({ companyId, mediaType: 'Print Media' }),
+      billingMasterService.getEditions({ companyId, mediaType: 'Print Media' }),
+    ])
+      .then(([s, c, p, e]) => {
+        if (!active) return;
+        setSuppliers(Array.isArray(s) ? s : []);
+        setClients(Array.isArray(c) ? c : []);
+        setPublications(Array.isArray(p) ? p : []);
+        setEditions(Array.isArray(e) ? e : []);
+      })
+      .catch(() => {});
     return () => {
       active = false;
     };
@@ -89,13 +96,15 @@ export function PublisherBillsPending() {
 
   const handleRun = useCallback(() => {
     setLoading(true);
+    setCurrentPage(1);
     setRunTick((t) => t + 1);
   }, []);
 
   useEffect(() => {
     if (!companyId) return undefined;
     let active = true;
-    supplierBillReportService
+    setLoading(true);
+    supplierBillReportGatewayService
       .getPublisherBillsPending({
         companyId,
         branchId: branchFilter,
@@ -109,11 +118,15 @@ export function PublisherBillsPending() {
         publicationId,
         editionId,
         roNumber,
+        page: currentPage,
+        pageSize,
       })
       .then((res) => {
         if (!active) return;
-        setRows(res.rows);
-        setSummary(res.summary);
+        setPagedItems(res.rows || []);
+        setAllRows(res.allRows || res.rows || []);
+        setTotalItems(Number(res.totalCount ?? 0));
+        setSummary(res.summary || { pendingEntries: 0, suppliersPending: 0, estimatedUnrecordedCost: 0 });
         setSelectedIds([]);
         setLoading(false);
       })
@@ -138,16 +151,15 @@ export function PublisherBillsPending() {
     publicationId,
     editionId,
     roNumber,
+    currentPage,
+    pageSize,
     runTick,
     addToast,
   ]);
 
-  const { currentPage, pageSize, totalItems, pagedItems, setCurrentPage, setPageSize } =
-    usePagination(rows, 25);
-
   const selectedEntries = useMemo(
-    () => rows.filter((r) => selectedIds.includes(r.releaseOrderEntryId)),
-    [rows, selectedIds]
+    () => pagedItems.filter((r) => selectedIds.includes(r.releaseOrderEntryId)),
+    [pagedItems, selectedIds]
   );
 
   const toggleRow = (entryId) => {
@@ -190,34 +202,33 @@ export function PublisherBillsPending() {
     navigate(`/billing/publisher-bills/print/create?${params.toString()}`);
   };
 
-  const handleExportCsv = () => {
-    const headers = [
-      'Publisher',
-      'Client',
-      'RO Number',
-      'Branch',
-      'Publication',
-      'Edition',
-      'Publish Date',
-      'Advertisement Size',
-      'Expected Publisher Cost',
-      'Execution Status',
-      'Publisher Billing Status',
-    ];
-    const csvRows = rows.map((r) => [
-      r.supplierName,
-      r.clientName,
-      r.roNumber,
-      r.branchId,
-      r.publicationName,
-      r.editionName,
-      r.publishDate,
-      r.advertisementSize,
-      r.expectedSupplierCost,
-      r.executionStatus,
-      r.publisherBillingStatus,
-    ]);
-    triggerCsvDownload(`Publisher_Bills_Pending_${companyId}_${financialYearId}.csv`, headers, csvRows);
+  const handleExportCsv = async () => {
+    try {
+      const count = await supplierBillReportGatewayService.exportPublisherBillsPendingCsv(
+        {
+          companyId,
+          branchId: branchFilter,
+          financialYearId,
+          fy: selectedFY,
+          datePreset,
+          customStart,
+          customEnd,
+          supplierId,
+          clientId,
+          publicationId,
+          editionId,
+          roNumber,
+        },
+        allRows
+      );
+      addToast({
+        type: 'success',
+        title: 'CSV Exported',
+        message: count >= 0 ? `${count} record(s) downloaded.` : 'Publisher bills pending CSV downloaded.',
+      });
+    } catch (err) {
+      addToast({ type: 'error', title: 'Export Failed', message: err.message });
+    }
   };
 
   return (
@@ -227,7 +238,7 @@ export function PublisherBillsPending() {
         subtitle="Published Print Release Order entries without a Recorded Publisher Bill (distinct from unpaid recorded vendor bills)."
         docPage="Doc p.12–13"
         loading={loading}
-        hasRows={rows.length > 0}
+        hasRows={totalItems > 0}
         onRun={handleRun}
         onReset={() => {
           setBranchOverride('ALL');
@@ -239,6 +250,7 @@ export function PublisherBillsPending() {
           setPublicationId('');
           setEditionId('');
           setRoNumber('');
+          setCurrentPage(1);
         }}
         onBack={() => navigate('/billing/publisher-bills')}
         onPrintReport={() => window.print()}
@@ -260,7 +272,13 @@ export function PublisherBillsPending() {
           <span>
             Branch <em>*</em>
           </span>
-          <select value={branchFilter} onChange={(e) => setBranchOverride(e.target.value)}>
+          <select
+            value={branchFilter}
+            onChange={(e) => {
+              setBranchOverride(e.target.value);
+              setCurrentPage(1);
+            }}
+          >
             <option value="ALL">All Branches</option>
             {companyBranches.map((b) => (
               <option key={b.id} value={getBranchOperationalKey(b)}>
@@ -275,14 +293,23 @@ export function PublisherBillsPending() {
             label="Publisher"
             options={suppliers.map((s) => ({ value: s.id, label: s.name, meta: s.code }))}
             value={supplierId}
-            onChange={setSupplierId}
+            onChange={(val) => {
+              setSupplierId(val);
+              setCurrentPage(1);
+            }}
             placeholder="All Publishers..."
           />
         </div>
 
         <label className="screen-pbp__field">
           <span>Date Range (Publish Date)</span>
-          <select value={datePreset} onChange={(e) => setDatePreset(e.target.value)}>
+          <select
+            value={datePreset}
+            onChange={(e) => {
+              setDatePreset(e.target.value);
+              setCurrentPage(1);
+            }}
+          >
             {DATE_PRESETS.map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
@@ -295,11 +322,25 @@ export function PublisherBillsPending() {
           <>
             <label className="screen-pbp__field">
               <span>From Date</span>
-              <input type="date" value={customStart} onChange={(e) => setCustomStart(e.target.value)} />
+              <input
+                type="date"
+                value={customStart}
+                onChange={(e) => {
+                  setCustomStart(e.target.value);
+                  setCurrentPage(1);
+                }}
+              />
             </label>
             <label className="screen-pbp__field">
               <span>To Date</span>
-              <input type="date" value={customEnd} onChange={(e) => setCustomEnd(e.target.value)} />
+              <input
+                type="date"
+                value={customEnd}
+                onChange={(e) => {
+                  setCustomEnd(e.target.value);
+                  setCurrentPage(1);
+                }}
+              />
             </label>
           </>
         ) : null}
@@ -309,14 +350,23 @@ export function PublisherBillsPending() {
             label="Client"
             options={clients.map((c) => ({ value: c.id, label: c.name, meta: c.code }))}
             value={clientId}
-            onChange={setClientId}
+            onChange={(val) => {
+              setClientId(val);
+              setCurrentPage(1);
+            }}
             placeholder="All Clients..."
           />
         </div>
 
         <label className="screen-pbp__field">
           <span>Publication</span>
-          <select value={publicationId} onChange={(e) => setPublicationId(e.target.value)}>
+          <select
+            value={publicationId}
+            onChange={(e) => {
+              setPublicationId(e.target.value);
+              setCurrentPage(1);
+            }}
+          >
             <option value="">All Publications</option>
             {publications.map((p) => (
               <option key={p.id} value={p.id}>
@@ -328,7 +378,13 @@ export function PublisherBillsPending() {
 
         <label className="screen-pbp__field">
           <span>Edition</span>
-          <select value={editionId} onChange={(e) => setEditionId(e.target.value)}>
+          <select
+            value={editionId}
+            onChange={(e) => {
+              setEditionId(e.target.value);
+              setCurrentPage(1);
+            }}
+          >
             <option value="">All Editions</option>
             {editions.map((ed) => (
               <option key={ed.id} value={ed.id}>
@@ -344,7 +400,10 @@ export function PublisherBillsPending() {
             type="text"
             placeholder="Search RO No..."
             value={roNumber}
-            onChange={(e) => setRoNumber(e.target.value)}
+            onChange={(e) => {
+              setRoNumber(e.target.value);
+              setCurrentPage(1);
+            }}
           />
         </label>
       </SupplierBillReportFilters>

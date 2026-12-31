@@ -273,6 +273,7 @@ public sealed class PrintMediaOrdersController : ControllerBase
             KeyNumber = request.KeyNumber,
             Status = request.Status,
             RowVersion = request.RowVersion,
+            AttachmentIds = request.AttachmentIds,
             Entries = request.Entries
         };
 

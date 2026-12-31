@@ -10,12 +10,12 @@ import {
   ROStatusBadge,
   SearchableDropdown,
 } from '../../../../components';
-import { resolveDiaryDateRange, roDiaryService } from '../../../../services/roDiaryService';
-import { accountService } from '../../../../services/accountService';
+import { resolveDiaryDateRange } from '../../../../services/roDiaryService';
+import { roDiaryGatewayService } from '../../../../services/roDiaryGatewayService';
+import { billingMasterService } from '../../../../services/billingMasterService';
 import { getBranchOperationalKey } from '../../../../models/branchModel';
 import { useCompany } from '../../../../hooks/useCompany';
 import { useToast } from '../../../../hooks/useToast';
-import { usePagination } from '../../../../hooks/usePagination';
 import { formatDateDDMMYYYY } from '../../../../utils/dateUtils';
 import { formatCurrencyINR } from '../../../../utils/formatters';
 import { formatTime12Hour } from '../../../../utils/orderCalculationUtils';
@@ -49,9 +49,18 @@ export function ElectronicMediaDiary() {
   const [customEnd, setCustomEnd] = useState('');
   const [showStatus, setShowStatus] = useState('Pending');
   const [defaultPageSize, setDefaultPageSize] = useState(25);
+  const [currentPage, setCurrentPage] = useState(1);
 
   const [suppliers, setSuppliers] = useState([]);
-  const [entries, setEntries] = useState([]);
+  const [pagedItems, setPagedItems] = useState([]);
+  const [allFilteredEntries, setAllFilteredEntries] = useState([]);
+  const [totalItems, setTotalItems] = useState(0);
+  const [summary, setSummary] = useState({
+    scheduled: 0,
+    pending: 0,
+    telecast: 0,
+    notTelecast: 0,
+  });
   const [loading, setLoading] = useState(true);
   const [reloadTick, setReloadTick] = useState(0);
   const [selectedRowIds, setSelectedRowIds] = useState([]);
@@ -68,8 +77,8 @@ export function ElectronicMediaDiary() {
 
   useEffect(() => {
     let active = true;
-    accountService
-      .getSupplierAccounts({ companyId, mediaType: 'Electronic Media', includeInactive: true })
+    billingMasterService
+      .getPublishers({ companyId, mediaType: 'Electronic Media', includeInactive: true })
       .then((sups) => {
         if (active) setSuppliers(sups);
       });
@@ -80,20 +89,34 @@ export function ElectronicMediaDiary() {
 
   useEffect(() => {
     let active = true;
-    roDiaryService
-      .getDiaryEntries({
+    setLoading(true);
+    roDiaryGatewayService
+      .listEntriesPaged({
         companyId,
         branchId: branchFilter,
         financialYearId,
         mediaType: 'Electronic',
         supplierAccountId: supplierFilter,
+        datePreset,
         startDate: resolvedRange.startDate,
         endDate: resolvedRange.endDate,
         showStatus,
+        page: currentPage,
+        pageSize: defaultPageSize,
       })
-      .then((list) => {
+      .then((res) => {
         if (!active) return;
-        setEntries(list);
+        setPagedItems(res.items || []);
+        setAllFilteredEntries(res.allFiltered || res.items || []);
+        setTotalItems(Number(res.totalCount ?? 0));
+        setSummary(
+          res.summary || {
+            scheduled: 0,
+            pending: 0,
+            telecast: 0,
+            notTelecast: 0,
+          }
+        );
         setSelectedRowIds([]);
         setLoading(false);
       })
@@ -110,36 +133,27 @@ export function ElectronicMediaDiary() {
     branchFilter,
     financialYearId,
     supplierFilter,
+    datePreset,
     resolvedRange.startDate,
     resolvedRange.endDate,
     showStatus,
+    currentPage,
+    defaultPageSize,
     reloadTick,
     addToast,
   ]);
 
-  const summary = useMemo(() => {
-    return {
-      scheduled: entries.length,
-      pending: entries.filter((e) => e.executionStatus === 'Pending').length,
-      telecast: entries.filter((e) => e.executionStatus === 'Telecast').length,
-      notTelecast: entries.filter((e) => e.executionStatus === 'Not Telecast').length,
-    };
-  }, [entries]);
-
-  const {
-    currentPage,
-    pageSize,
-    totalItems,
-    pagedItems,
-    setCurrentPage,
-    setPageSize,
-  } = usePagination(entries, defaultPageSize);
+  const pageSize = defaultPageSize;
+  const setPageSize = (sz) => {
+    setDefaultPageSize(sz);
+    setCurrentPage(1);
+  };
 
   const handleModalSubmit = async (details) => {
     if (!modalState.row) return;
     setBusy(true);
     try {
-      await roDiaryService.updateEntryExecution({
+      await roDiaryGatewayService.updateEntryExecution({
         roId: modalState.row.roId,
         entryIds: [modalState.row.id],
         nextExecutionStatus: modalState.mode,
@@ -159,34 +173,69 @@ export function ElectronicMediaDiary() {
     }
   };
 
-  const handleBillToClient = () => {
-    const selectedRows = entries.filter((e) => selectedRowIds.includes(e.id));
-    const targetRows = selectedRows.length > 0 ? selectedRows : entries;
-    const prepared = roDiaryService.prepareBillToClientHandoff(targetRows, 'Electronic');
-    if (prepared.eligibleCount === 0) {
-      addToast({
-        type: 'warning',
-        title: 'No Eligible Telecast Entries',
-        message: 'Select at least one Telecast & Not Billed entry to prepare for Electronic Client Billing.',
-      });
-      return;
-    }
-    setBillHandoffData(prepared);
+  const handoffFilterContext = {
+    companyId,
+    branchId: branchFilter,
+    financialYearId,
+    mediaType: 'Electronic',
+    supplierAccountId: supplierFilter,
+    startDate: resolvedRange.startDate,
+    endDate: resolvedRange.endDate,
+    showStatus,
   };
 
-  const handleChannelBillHandoff = () => {
-    const selectedRows = entries.filter((e) => selectedRowIds.includes(e.id));
-    const targetRows = selectedRows.length > 0 ? selectedRows : entries;
-    const prepared = roDiaryService.prepareSupplierBillHandoff(targetRows, 'Electronic');
-    if (prepared.eligibleCount === 0) {
-      addToast({
-        type: 'warning',
-        title: 'No Eligible Telecast Entries',
-        message: 'Select at least one Telecast entry without a recorded Channel Bill.',
-      });
-      return;
+  const handleBillToClient = async () => {
+    const selectedRows = pagedItems.filter((e) => selectedRowIds.includes(e.id));
+    const isSelection = selectedRows.length > 0;
+    const targetRows = isSelection ? selectedRows : allFilteredEntries;
+    setBusy(true);
+    try {
+      const prepared = await roDiaryGatewayService.prepareBillToClientHandoff(
+        targetRows,
+        handoffFilterContext,
+        isSelection
+      );
+      if (!prepared || prepared.eligibleCount === 0) {
+        addToast({
+          type: 'warning',
+          title: 'No Eligible Telecast Entries',
+          message: 'Select at least one Telecast & Not Billed entry to prepare for Electronic Client Billing.',
+        });
+        return;
+      }
+      setBillHandoffData(prepared);
+    } catch (err) {
+      addToast({ type: 'error', title: 'Handoff Error', message: err.message });
+    } finally {
+      setBusy(false);
     }
-    setSupplierHandoffData(prepared);
+  };
+
+  const handleChannelBillHandoff = async () => {
+    const selectedRows = pagedItems.filter((e) => selectedRowIds.includes(e.id));
+    const isSelection = selectedRows.length > 0;
+    const targetRows = isSelection ? selectedRows : allFilteredEntries;
+    setBusy(true);
+    try {
+      const prepared = await roDiaryGatewayService.prepareSupplierBillHandoff(
+        targetRows,
+        handoffFilterContext,
+        isSelection
+      );
+      if (!prepared || prepared.eligibleCount === 0) {
+        addToast({
+          type: 'warning',
+          title: 'No Eligible Telecast Entries',
+          message: 'Select at least one Telecast entry without a recorded Channel Bill.',
+        });
+        return;
+      }
+      setSupplierHandoffData(prepared);
+    } catch (err) {
+      addToast({ type: 'error', title: 'Handoff Error', message: err.message });
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -232,7 +281,13 @@ export function ElectronicMediaDiary() {
         <div className="screen-elec-diary__filter-row">
           <label className="screen-elec-diary__field">
             <span>Branch</span>
-            <select value={branchFilter} onChange={(e) => setBranchOverride(e.target.value)}>
+            <select
+              value={branchFilter}
+              onChange={(e) => {
+                setBranchOverride(e.target.value);
+                setCurrentPage(1);
+              }}
+            >
               <option value="ALL">All Branches</option>
               {companyBranches.map((b) => (
                 <option key={b.id} value={getBranchOperationalKey(b)}>
@@ -246,13 +301,22 @@ export function ElectronicMediaDiary() {
             label="Media Company / Publisher"
             options={suppliers.map((s) => ({ value: s.id, label: s.name, meta: s.code }))}
             value={supplierFilter}
-            onChange={setSupplierFilter}
+            onChange={(val) => {
+              setSupplierFilter(val);
+              setCurrentPage(1);
+            }}
             placeholder="All Media Companies..."
           />
 
           <label className="screen-elec-diary__field">
             <span>Telecast Date</span>
-            <select value={datePreset} onChange={(e) => setDatePreset(e.target.value)}>
+            <select
+              value={datePreset}
+              onChange={(e) => {
+                setDatePreset(e.target.value);
+                setCurrentPage(1);
+              }}
+            >
               {DATE_OPTIONS.map((o) => (
                 <option key={o.value} value={o.value}>
                   {o.label}
@@ -268,7 +332,10 @@ export function ElectronicMediaDiary() {
                 <input
                   type="date"
                   value={customStart}
-                  onChange={(e) => setCustomStart(e.target.value)}
+                  onChange={(e) => {
+                    setCustomStart(e.target.value);
+                    setCurrentPage(1);
+                  }}
                 />
               </label>
               <label className="screen-elec-diary__field">
@@ -276,7 +343,10 @@ export function ElectronicMediaDiary() {
                 <input
                   type="date"
                   value={customEnd}
-                  onChange={(e) => setCustomEnd(e.target.value)}
+                  onChange={(e) => {
+                    setCustomEnd(e.target.value);
+                    setCurrentPage(1);
+                  }}
                 />
               </label>
             </>
@@ -288,7 +358,6 @@ export function ElectronicMediaDiary() {
               value={defaultPageSize}
               onChange={(e) => {
                 const sz = Number(e.target.value);
-                setDefaultPageSize(sz);
                 setPageSize(sz);
               }}
             >
@@ -318,7 +387,10 @@ export function ElectronicMediaDiary() {
               key={opt}
               type="button"
               className={`screen-elec-diary__tab ${showStatus === opt ? 'is-active' : ''}`}
-              onClick={() => setShowStatus(opt)}
+              onClick={() => {
+                setShowStatus(opt);
+                setCurrentPage(1);
+              }}
             >
               {opt}
             </button>

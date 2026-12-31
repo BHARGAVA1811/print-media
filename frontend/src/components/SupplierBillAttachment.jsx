@@ -54,8 +54,8 @@ export function SupplierBillAttachment({
         <div>
           <h3>Original Supplier Invoice Attachment</h3>
           <p>
-            Upload scanned vendor invoice (PDF, JPG, JPEG, PNG ≤ 5 MB). Stored in IndexedDB — never
-            stored as bloated LocalStorage strings.
+            Upload scanned vendor invoice (PDF, JPG, JPEG, PNG ≤ 5 MB). Stored on the server in API
+            mode or IndexedDB in mock mode.
           </p>
         </div>
 

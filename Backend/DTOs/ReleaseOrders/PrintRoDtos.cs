@@ -162,6 +162,7 @@ public sealed class PrintRoDetailDto
     public string? CancellationReason { get; init; }
     public string? EditReason { get; init; }
     public string RowVersion { get; init; } = string.Empty;
+    public IReadOnlyList<string> AttachmentIds { get; init; } = [];
     public IReadOnlyList<PrintRoEntryDto> Entries { get; init; } = [];
     public IReadOnlyList<LinkedBillRefDto> LinkedClientBills { get; init; } = [];
     public IReadOnlyList<LinkedBillRefDto> LinkedSupplierBills { get; init; } = [];
@@ -221,6 +222,7 @@ public sealed class SavePrintRoRequestDto
     [MaxLength(500)]
     public string? EditReason { get; init; }
     public string? RowVersion { get; init; }
+    public IReadOnlyList<string>? AttachmentIds { get; init; }
     public IReadOnlyList<SavePrintRoEntryRequestDto> Entries { get; init; } = [];
 }
 
@@ -248,6 +250,7 @@ public sealed class EligiblePrintOrderDto
     public int ReleasedCount { get; init; }
     public int AvailableCount { get; init; }
     public IReadOnlyList<string> ReleasedEntryIds { get; init; } = [];
+    public IReadOnlyList<string> AttachmentIds { get; init; } = [];
     public IReadOnlyList<Printmedia.DTOs.Orders.PrintOrderEntryDto> Entries { get; init; } = [];
 }
 

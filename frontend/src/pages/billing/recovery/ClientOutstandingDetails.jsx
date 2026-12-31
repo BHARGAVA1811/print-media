@@ -28,8 +28,7 @@ import {
   RecoverySummaryCards,
   StatusBadge,
 } from '../../../components';
-import { clientOutstandingService } from '../../../services/clientOutstandingService';
-import { recoveryService } from '../../../services/recoveryService';
+import { recoveryGatewayService } from '../../../services/recoveryGatewayService';
 import {
   buildCanonicalStatementModel,
   downloadOutstandingStatementPdf,
@@ -82,14 +81,14 @@ export function ClientOutstandingDetails() {
     if (!companyId || !clientId) return undefined;
     let active = true;
     Promise.all([
-      clientOutstandingService.getClientOutstandingDetails({
+      recoveryGatewayService.getClientOutstandingDetails({
         companyId,
         clientId,
         branchId,
         financialYearId,
         asOnDate,
       }),
-      recoveryService.getReferenceLookups(companyId),
+      recoveryGatewayService.getReferenceLookups(companyId),
     ])
       .then(([res, ref]) => {
         if (!active) return;

@@ -11,12 +11,12 @@ import {
   ROStatusBadge,
   SearchableDropdown,
 } from '../../../../components';
-import { resolveDiaryDateRange, roDiaryService } from '../../../../services/roDiaryService';
-import { accountService } from '../../../../services/accountService';
+import { resolveDiaryDateRange } from '../../../../services/roDiaryService';
+import { roDiaryGatewayService } from '../../../../services/roDiaryGatewayService';
+import { billingMasterService } from '../../../../services/billingMasterService';
 import { getBranchOperationalKey } from '../../../../models/branchModel';
 import { useCompany } from '../../../../hooks/useCompany';
 import { useToast } from '../../../../hooks/useToast';
-import { usePagination } from '../../../../hooks/usePagination';
 import { formatDateDDMMYYYY } from '../../../../utils/dateUtils';
 import { formatCurrencyINR } from '../../../../utils/formatters';
 import './PrintMediaDiary.css';
@@ -49,9 +49,19 @@ export function PrintMediaDiary() {
   const [customEnd, setCustomEnd] = useState('');
   const [showStatus, setShowStatus] = useState('Pending');
   const [defaultPageSize, setDefaultPageSize] = useState(25);
+  const [currentPage, setCurrentPage] = useState(1);
 
   const [suppliers, setSuppliers] = useState([]);
-  const [entries, setEntries] = useState([]);
+  const [pagedItems, setPagedItems] = useState([]);
+  const [allFilteredEntries, setAllFilteredEntries] = useState([]);
+  const [totalItems, setTotalItems] = useState(0);
+  const [summary, setSummary] = useState({
+    scheduled: 0,
+    pending: 0,
+    published: 0,
+    cancelled: 0,
+    readyForBilling: 0,
+  });
   const [loading, setLoading] = useState(true);
   const [reloadTick, setReloadTick] = useState(0);
 
@@ -70,8 +80,8 @@ export function PrintMediaDiary() {
 
   useEffect(() => {
     let active = true;
-    accountService
-      .getSupplierAccounts({ companyId, mediaType: 'Print Media', includeInactive: true })
+    billingMasterService
+      .getPublishers({ companyId, mediaType: 'Print Media', includeInactive: true })
       .then((sups) => {
         if (active) setSuppliers(sups);
       });
@@ -82,20 +92,35 @@ export function PrintMediaDiary() {
 
   useEffect(() => {
     let active = true;
-    roDiaryService
-      .getDiaryEntries({
+    setLoading(true);
+    roDiaryGatewayService
+      .listEntriesPaged({
         companyId,
         branchId: branchFilter,
         financialYearId,
         mediaType: 'Print',
         supplierAccountId: publisherFilter,
+        datePreset,
         startDate: resolvedRange.startDate,
         endDate: resolvedRange.endDate,
         showStatus,
+        page: currentPage,
+        pageSize: defaultPageSize,
       })
-      .then((list) => {
+      .then((res) => {
         if (!active) return;
-        setEntries(list);
+        setPagedItems(res.items || []);
+        setAllFilteredEntries(res.allFiltered || res.items || []);
+        setTotalItems(Number(res.totalCount ?? 0));
+        setSummary(
+          res.summary || {
+            scheduled: 0,
+            pending: 0,
+            published: 0,
+            cancelled: 0,
+            readyForBilling: 0,
+          }
+        );
         setSelectedRowIds([]);
         setLoading(false);
       })
@@ -112,37 +137,25 @@ export function PrintMediaDiary() {
     branchFilter,
     financialYearId,
     publisherFilter,
+    datePreset,
     resolvedRange.startDate,
     resolvedRange.endDate,
     showStatus,
+    currentPage,
+    defaultPageSize,
     reloadTick,
     addToast,
   ]);
 
-  const summary = useMemo(() => {
-    return {
-      scheduled: entries.length,
-      pending: entries.filter((e) => e.executionStatus === 'Pending').length,
-      published: entries.filter((e) => e.executionStatus === 'Published').length,
-      cancelled: entries.filter((e) => e.executionStatus === 'Cancelled').length,
-      readyForBilling: entries.filter(
-        (e) => e.executionStatus === 'Published' && e.billingStatus !== 'Billed to Client'
-      ).length,
-    };
-  }, [entries]);
-
-  const {
-    currentPage,
-    pageSize,
-    totalItems,
-    pagedItems,
-    setCurrentPage,
-    setPageSize,
-  } = usePagination(entries, defaultPageSize);
+  const pageSize = defaultPageSize;
+  const setPageSize = (sz) => {
+    setDefaultPageSize(sz);
+    setCurrentPage(1);
+  };
 
   const selectedRows = useMemo(
-    () => entries.filter((e) => selectedRowIds.includes(e.id)),
-    [entries, selectedRowIds]
+    () => pagedItems.filter((e) => selectedRowIds.includes(e.id)),
+    [pagedItems, selectedRowIds]
   );
 
   const toggleRow = (id) => {
@@ -155,14 +168,14 @@ export function PrintMediaDiary() {
     setBusy(true);
     try {
       if (modalState.bulk) {
-        const res = await roDiaryService.bulkMarkPublished(selectedRows, details);
+        const res = await roDiaryGatewayService.bulkMarkPublished(selectedRows, details);
         addToast({
           type: 'success',
           title: 'Bulk Publication Confirmed',
           message: `Marked ${res.updatedCount} pending entry(ies) as Published.`,
         });
       } else if (modalState.row) {
-        await roDiaryService.updateEntryExecution({
+        await roDiaryGatewayService.updateEntryExecution({
           roId: modalState.row.roId,
           entryIds: [modalState.row.id],
           nextExecutionStatus: modalState.mode,
@@ -183,32 +196,67 @@ export function PrintMediaDiary() {
     }
   };
 
-  const handleBillToClient = () => {
-    const targetRows = selectedRows.length > 0 ? selectedRows : entries;
-    const prepared = roDiaryService.prepareBillToClientHandoff(targetRows);
-    if (prepared.eligibleCount === 0) {
-      addToast({
-        type: 'warning',
-        title: 'No Eligible Published Entries',
-        message: 'Select at least one Published & Not Billed advertisement entry to prepare for Client Billing.',
-      });
-      return;
-    }
-    setBillHandoffData(prepared);
+  const handoffFilterContext = {
+    companyId,
+    branchId: branchFilter,
+    financialYearId,
+    mediaType: 'Print',
+    supplierAccountId: publisherFilter,
+    startDate: resolvedRange.startDate,
+    endDate: resolvedRange.endDate,
+    showStatus,
   };
 
-  const handlePublisherBillHandoff = () => {
-    const targetRows = selectedRows.length > 0 ? selectedRows : entries;
-    const prepared = roDiaryService.prepareSupplierBillHandoff(targetRows, 'Print');
-    if (prepared.eligibleCount === 0) {
-      addToast({
-        type: 'warning',
-        title: 'No Eligible Published Entries',
-        message: 'Select at least one Published entry without a recorded Publisher Bill.',
-      });
-      return;
+  const handleBillToClient = async () => {
+    const isSelection = selectedRows.length > 0;
+    const targetRows = isSelection ? selectedRows : allFilteredEntries;
+    setBusy(true);
+    try {
+      const prepared = await roDiaryGatewayService.prepareBillToClientHandoff(
+        targetRows,
+        handoffFilterContext,
+        isSelection
+      );
+      if (!prepared || prepared.eligibleCount === 0) {
+        addToast({
+          type: 'warning',
+          title: 'No Eligible Published Entries',
+          message: 'Select at least one Published & Not Billed advertisement entry to prepare for Client Billing.',
+        });
+        return;
+      }
+      setBillHandoffData(prepared);
+    } catch (err) {
+      addToast({ type: 'error', title: 'Handoff Error', message: err.message });
+    } finally {
+      setBusy(false);
     }
-    setSupplierHandoffData(prepared);
+  };
+
+  const handlePublisherBillHandoff = async () => {
+    const isSelection = selectedRows.length > 0;
+    const targetRows = isSelection ? selectedRows : allFilteredEntries;
+    setBusy(true);
+    try {
+      const prepared = await roDiaryGatewayService.prepareSupplierBillHandoff(
+        targetRows,
+        handoffFilterContext,
+        isSelection
+      );
+      if (!prepared || prepared.eligibleCount === 0) {
+        addToast({
+          type: 'warning',
+          title: 'No Eligible Published Entries',
+          message: 'Select at least one Published entry without a recorded Publisher Bill.',
+        });
+        return;
+      }
+      setSupplierHandoffData(prepared);
+    } catch (err) {
+      addToast({ type: 'error', title: 'Handoff Error', message: err.message });
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -269,7 +317,13 @@ export function PrintMediaDiary() {
         <div className="screen-print-diary__filter-row">
           <label className="screen-print-diary__field">
             <span>Branch</span>
-            <select value={branchFilter} onChange={(e) => setBranchOverride(e.target.value)}>
+            <select
+              value={branchFilter}
+              onChange={(e) => {
+                setBranchOverride(e.target.value);
+                setCurrentPage(1);
+              }}
+            >
               <option value="ALL">All Branches</option>
               {companyBranches.map((b) => (
                 <option key={b.id} value={getBranchOperationalKey(b)}>
@@ -283,13 +337,22 @@ export function PrintMediaDiary() {
             label="Publisher"
             options={suppliers.map((s) => ({ value: s.id, label: s.name, meta: s.code }))}
             value={publisherFilter}
-            onChange={setPublisherFilter}
+            onChange={(val) => {
+              setPublisherFilter(val);
+              setCurrentPage(1);
+            }}
             placeholder="All Publishers..."
           />
 
           <label className="screen-print-diary__field">
             <span>Publish Date</span>
-            <select value={datePreset} onChange={(e) => setDatePreset(e.target.value)}>
+            <select
+              value={datePreset}
+              onChange={(e) => {
+                setDatePreset(e.target.value);
+                setCurrentPage(1);
+              }}
+            >
               {DATE_OPTIONS.map((o) => (
                 <option key={o.value} value={o.value}>
                   {o.label}
@@ -305,7 +368,10 @@ export function PrintMediaDiary() {
                 <input
                   type="date"
                   value={customStart}
-                  onChange={(e) => setCustomStart(e.target.value)}
+                  onChange={(e) => {
+                    setCustomStart(e.target.value);
+                    setCurrentPage(1);
+                  }}
                 />
               </label>
               <label className="screen-print-diary__field">
@@ -313,7 +379,10 @@ export function PrintMediaDiary() {
                 <input
                   type="date"
                   value={customEnd}
-                  onChange={(e) => setCustomEnd(e.target.value)}
+                  onChange={(e) => {
+                    setCustomEnd(e.target.value);
+                    setCurrentPage(1);
+                  }}
                 />
               </label>
             </>
@@ -325,7 +394,6 @@ export function PrintMediaDiary() {
               value={defaultPageSize}
               onChange={(e) => {
                 const sz = Number(e.target.value);
-                setDefaultPageSize(sz);
                 setPageSize(sz);
               }}
             >
@@ -355,7 +423,10 @@ export function PrintMediaDiary() {
               key={opt}
               type="button"
               className={`screen-print-diary__tab ${showStatus === opt ? 'is-active' : ''}`}
-              onClick={() => setShowStatus(opt)}
+              onClick={() => {
+                setShowStatus(opt);
+                setCurrentPage(1);
+              }}
             >
               {opt}
             </button>

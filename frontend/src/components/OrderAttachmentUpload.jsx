@@ -127,7 +127,11 @@ export function OrderAttachmentUpload({
                   <strong title={att.name}>{att.name}</strong>
                   <span>
                     {(att.extension || 'file').toUpperCase()} · {formatFileSize(att.size)} ·{' '}
-                    {att.storageMode === 'indexeddb' ? 'Stored in browser IndexedDB' : 'Seeded reference metadata'}
+                    {att.storageMode === 'server'
+                      ? 'Stored on server'
+                      : att.storageMode === 'indexeddb'
+                        ? 'Stored in browser IndexedDB'
+                        : 'Seeded reference metadata'}
                   </span>
                 </div>
 

@@ -4,7 +4,7 @@ import Modal from './Modal';
 import Button from './Button';
 import EmptyState from './EmptyState';
 import SupplierBillStatusBadge from './SupplierBillStatusBadge';
-import { supplierBillService } from '../services/supplierBillService';
+import { publisherBillGatewayService } from '../services/publisherBillGatewayService';
 import { formatDateDDMMYYYY } from '../utils/dateUtils';
 import { formatCurrencyINR } from '../utils/formatters';
 import { formatTime12Hour } from '../utils/orderCalculationUtils';
@@ -49,8 +49,8 @@ export function SupplierROSelectionModal({
   useEffect(() => {
     if (!isOpen || !companyId || !supplierId || !branchId) return undefined;
     let active = true;
-    supplierBillService
-      .getEligibleROEntries({
+    publisherBillGatewayService
+      .getEligibleEntries({
         companyId,
         branchId,
         financialYearId,

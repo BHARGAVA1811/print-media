@@ -8,15 +8,13 @@ import {
   SupplierBillReportFilters,
   SupplierBillStatusBadge,
 } from '../../../../components';
-import { supplierBillReportService } from '../../../../services/supplierBillReportService';
+import { supplierBillReportGatewayService } from '../../../../services/supplierBillReportGatewayService';
+import { billingMasterService } from '../../../../services/billingMasterService';
 import { supplierBillDocumentService } from '../../../../services/supplierBillDocumentService';
-import { triggerCsvDownload } from '../../../../services/clientBillReportService';
-import { accountService } from '../../../../services/accountService';
 import { locationService } from '../../../../services/locationService';
 import { getBranchOperationalKey } from '../../../../models/branchModel';
 import { useCompany } from '../../../../hooks/useCompany';
 import { useToast } from '../../../../hooks/useToast';
-import { usePagination } from '../../../../hooks/usePagination';
 import { formatDateDDMMYYYY } from '../../../../utils/dateUtils';
 import { formatCurrencyINR } from '../../../../utils/formatters';
 import './PublisherBillsRegister.css';
@@ -55,7 +53,11 @@ export function PublisherBillsRegister() {
   const [states, setStates] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
   const [clients, setClients] = useState([]);
-  const [rows, setRows] = useState([]);
+  const [pagedItems, setPagedItems] = useState([]);
+  const [allRows, setAllRows] = useState([]);
+  const [totalItems, setTotalItems] = useState(0);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSizeState] = useState(25);
   const [summary, setSummary] = useState({
     count: 0,
     grossAmount: 0,
@@ -68,19 +70,30 @@ export function PublisherBillsRegister() {
   const [loading, setLoading] = useState(true);
   const [runTick, setRunTick] = useState(0);
 
+  const setPageSize = (sz) => {
+    setPageSizeState(sz);
+    setCurrentPage(1);
+  };
+
   useEffect(() => {
     let active = true;
     if (!companyId) return undefined;
     Promise.all([
       locationService.getStates(),
-      accountService.getSupplierAccounts({ companyId, mediaType: 'Print Media', includeInactive: true }),
-      accountService.getAll({ companyId, accountCategory: 'Client', status: 'all' }),
-    ]).then(([st, s, c]) => {
-      if (!active) return;
-      setStates(st);
-      setSuppliers(s);
-      setClients(c);
-    });
+      billingMasterService.getPublishers({
+        companyId,
+        mediaType: 'Print Media',
+        includeInactive: true,
+      }),
+      billingMasterService.getClients({ companyId, status: 'all' }),
+    ])
+      .then(([st, s, c]) => {
+        if (!active) return;
+        setStates(Array.isArray(st) ? st : []);
+        setSuppliers(Array.isArray(s) ? s : []);
+        setClients(Array.isArray(c) ? c : []);
+      })
+      .catch(() => {});
     return () => {
       active = false;
     };
@@ -88,13 +101,15 @@ export function PublisherBillsRegister() {
 
   const handleRun = useCallback(() => {
     setLoading(true);
+    setCurrentPage(1);
     setRunTick((t) => t + 1);
   }, []);
 
   useEffect(() => {
     if (!companyId) return undefined;
     let active = true;
-    supplierBillReportService
+    setLoading(true);
+    supplierBillReportGatewayService
       .getPublisherBillsRegister({
         companyId,
         state: stateFilter,
@@ -110,11 +125,25 @@ export function PublisherBillsRegister() {
         internalReferenceNumber,
         lifecycleStatus,
         paymentStatus,
+        page: currentPage,
+        pageSize,
       })
       .then((res) => {
         if (!active) return;
-        setRows(res.rows);
-        setSummary(res.summary);
+        setPagedItems(res.rows || []);
+        setAllRows(res.allRows || res.rows || []);
+        setTotalItems(Number(res.totalCount ?? 0));
+        setSummary(
+          res.summary || {
+            count: 0,
+            grossAmount: 0,
+            totalDiscounts: 0,
+            totalTax: 0,
+            netPayable: 0,
+            paidAmount: 0,
+            outstandingPayable: 0,
+          }
+        );
         setLoading(false);
       })
       .catch((err) => {
@@ -140,51 +169,41 @@ export function PublisherBillsRegister() {
     internalReferenceNumber,
     lifecycleStatus,
     paymentStatus,
+    currentPage,
+    pageSize,
     runTick,
     addToast,
   ]);
 
-  const { currentPage, pageSize, totalItems, pagedItems, setCurrentPage, setPageSize } =
-    usePagination(rows, 25);
-
-  const handleExportCsv = () => {
-    const headers = [
-      'Sr No',
-      'Bill Date',
-      'Supplier Bill Number',
-      'Reference Number',
-      'Publisher',
-      'Client',
-      'Branch',
-      'Gross Amount',
-      'Trade Discount',
-      'Additional Discount',
-      'Box & Postage',
-      'Tax Amount',
-      'Net Amount',
-      'Paid Amount',
-      'Outstanding Payable',
-      'Status',
-    ];
-    const csvRows = rows.map((r, idx) => [
-      idx + 1,
-      r.billDate,
-      r.supplierBillNumber,
-      r.internalReferenceNumber,
-      r.supplierName,
-      r.clientName,
-      r.branchId,
-      r.actualGrossAmount,
-      r.tradeDiscountAmount,
-      r.additionalDiscountAmount,
-      r.boxAndPostage,
-      r.taxAmount,
-      r.netPayable,
-      r.paidAmount,
-      r.outstandingPayable,
-      r.lifecycleStatus === 'Recorded' ? r.paymentStatus : r.lifecycleStatus,
-    ]);
-    triggerCsvDownload(`Publisher_Bills_Register_${companyId}_${financialYearId}.csv`, headers, csvRows);
+  const handleExportCsv = async () => {
+    try {
+      const count = await supplierBillReportGatewayService.exportPublisherBillsRegisterCsv(
+        {
+          companyId,
+          state: stateFilter,
+          branchId: branchFilter,
+          financialYearId,
+          fy: selectedFY,
+          datePreset,
+          customStart,
+          customEnd,
+          supplierId,
+          clientId,
+          supplierBillNumber,
+          internalReferenceNumber,
+          lifecycleStatus,
+          paymentStatus,
+        },
+        allRows
+      );
+      addToast({
+        type: 'success',
+        title: 'CSV Exported',
+        message: count >= 0 ? `${count} record(s) downloaded.` : 'Publisher bills register CSV downloaded.',
+      });
+    } catch (err) {
+      addToast({ type: 'error', title: 'Export Failed', message: err.message });
+    }
   };
 
   return (
@@ -194,7 +213,7 @@ export function PublisherBillsRegister() {
         subtitle="Audit register filtered by Publisher Billing State (default interpretation), Branch, Publisher, and Supplier Bill Date. Excludes Draft & Cancelled bills from active financial totals."
         docPage="Doc p.14"
         loading={loading}
-        hasRows={rows.length > 0}
+        hasRows={totalItems > 0}
         onRun={handleRun}
         onReset={() => {
           setStateFilter('');
@@ -208,12 +227,13 @@ export function PublisherBillsRegister() {
           setInternalReferenceNumber('');
           setLifecycleStatus('Recorded');
           setPaymentStatus('all');
+          setCurrentPage(1);
         }}
         onBack={() => navigate('/billing/publisher-bills')}
         onPrintReport={() => window.print()}
         onDownloadPdf={() =>
           supplierBillDocumentService.downloadSupplierRegisterPdf(
-            rows.filter((r) => r.lifecycleStatus === 'Recorded'),
+            allRows.filter((r) => r.lifecycleStatus === 'Recorded'),
             'Print_Publisher_Bills_Register',
             selectedCompany
           )
@@ -222,7 +242,13 @@ export function PublisherBillsRegister() {
       >
         <label className="screen-pbr__field">
           <span>State (Publisher Billing State)</span>
-          <select value={stateFilter} onChange={(e) => setStateFilter(e.target.value)}>
+          <select
+            value={stateFilter}
+            onChange={(e) => {
+              setStateFilter(e.target.value);
+              setCurrentPage(1);
+            }}
+          >
             <option value="">All States</option>
             {states.map((st) => (
               <option key={st.id} value={st.name}>
@@ -234,7 +260,13 @@ export function PublisherBillsRegister() {
 
         <label className="screen-pbr__field">
           <span>Branch</span>
-          <select value={branchFilter} onChange={(e) => setBranchOverride(e.target.value)}>
+          <select
+            value={branchFilter}
+            onChange={(e) => {
+              setBranchOverride(e.target.value);
+              setCurrentPage(1);
+            }}
+          >
             <option value="ALL">All Branches</option>
             {companyBranches.map((b) => (
               <option key={b.id} value={getBranchOperationalKey(b)}>
@@ -249,14 +281,23 @@ export function PublisherBillsRegister() {
             label="Publisher"
             options={suppliers.map((s) => ({ value: s.id, label: s.name, meta: s.code }))}
             value={supplierId}
-            onChange={setSupplierId}
+            onChange={(val) => {
+              setSupplierId(val);
+              setCurrentPage(1);
+            }}
             placeholder="All Publishers..."
           />
         </div>
 
         <label className="screen-pbr__field">
           <span>Date Range (Bill Date)</span>
-          <select value={datePreset} onChange={(e) => setDatePreset(e.target.value)}>
+          <select
+            value={datePreset}
+            onChange={(e) => {
+              setDatePreset(e.target.value);
+              setCurrentPage(1);
+            }}
+          >
             {DATE_PRESETS.map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
@@ -269,11 +310,25 @@ export function PublisherBillsRegister() {
           <>
             <label className="screen-pbr__field">
               <span>From Date</span>
-              <input type="date" value={customStart} onChange={(e) => setCustomStart(e.target.value)} />
+              <input
+                type="date"
+                value={customStart}
+                onChange={(e) => {
+                  setCustomStart(e.target.value);
+                  setCurrentPage(1);
+                }}
+              />
             </label>
             <label className="screen-pbr__field">
               <span>To Date</span>
-              <input type="date" value={customEnd} onChange={(e) => setCustomEnd(e.target.value)} />
+              <input
+                type="date"
+                value={customEnd}
+                onChange={(e) => {
+                  setCustomEnd(e.target.value);
+                  setCurrentPage(1);
+                }}
+              />
             </label>
           </>
         ) : null}
@@ -283,7 +338,10 @@ export function PublisherBillsRegister() {
             label="Client"
             options={clients.map((c) => ({ value: c.id, label: c.name, meta: c.code }))}
             value={clientId}
-            onChange={setClientId}
+            onChange={(val) => {
+              setClientId(val);
+              setCurrentPage(1);
+            }}
             placeholder="All Clients..."
           />
         </div>
@@ -294,7 +352,10 @@ export function PublisherBillsRegister() {
             type="text"
             placeholder="Search vendor bill..."
             value={supplierBillNumber}
-            onChange={(e) => setSupplierBillNumber(e.target.value)}
+            onChange={(e) => {
+              setSupplierBillNumber(e.target.value);
+              setCurrentPage(1);
+            }}
           />
         </label>
 
@@ -304,13 +365,22 @@ export function PublisherBillsRegister() {
             type="text"
             placeholder="PB-26-27-..."
             value={internalReferenceNumber}
-            onChange={(e) => setInternalReferenceNumber(e.target.value)}
+            onChange={(e) => {
+              setInternalReferenceNumber(e.target.value);
+              setCurrentPage(1);
+            }}
           />
         </label>
 
         <label className="screen-pbr__field">
           <span>Bill Status</span>
-          <select value={lifecycleStatus} onChange={(e) => setLifecycleStatus(e.target.value)}>
+          <select
+            value={lifecycleStatus}
+            onChange={(e) => {
+              setLifecycleStatus(e.target.value);
+              setCurrentPage(1);
+            }}
+          >
             <option value="Recorded">Recorded Only</option>
             <option value="all">All Statuses</option>
             <option value="Draft">Draft</option>
@@ -320,7 +390,13 @@ export function PublisherBillsRegister() {
 
         <label className="screen-pbr__field">
           <span>Payment Status</span>
-          <select value={paymentStatus} onChange={(e) => setPaymentStatus(e.target.value)}>
+          <select
+            value={paymentStatus}
+            onChange={(e) => {
+              setPaymentStatus(e.target.value);
+              setCurrentPage(1);
+            }}
+          >
             <option value="all">All Payments</option>
             <option value="Unpaid">Unpaid</option>
             <option value="Partially Paid">Partially Paid</option>

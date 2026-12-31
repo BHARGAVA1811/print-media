@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowUpDown,
@@ -27,20 +27,16 @@ import {
   SupplierBillHeader,
   SupplierBillStatusBadge,
 } from '../../../../components';
-import { channelBillService } from '../../../../services/channelBillService';
+import { channelBillGatewayService } from '../../../../services/channelBillGatewayService';
+import { billingMasterService } from '../../../../services/billingMasterService';
 import { supplierBillAttachmentService } from '../../../../services/supplierBillAttachmentService';
 import { supplierBillDocumentService } from '../../../../services/supplierBillDocumentService';
-import { accountService } from '../../../../services/accountService';
-import { publicationService } from '../../../../services/publicationService';
 import { locationService } from '../../../../services/locationService';
-import { triggerCsvDownload } from '../../../../services/clientBillReportService';
 import { getBranchOperationalKey } from '../../../../models/branchModel';
 import { useCompany } from '../../../../hooks/useCompany';
 import { useToast } from '../../../../hooks/useToast';
-import { usePagination } from '../../../../hooks/usePagination';
 import { formatDateDDMMYYYY } from '../../../../utils/dateUtils';
 import { formatCurrencyINR } from '../../../../utils/formatters';
-import { roundCurrency } from '../../../../utils/clientBillCalculationUtils';
 import './ChannelBillsList.css';
 
 export function ChannelBillsList() {
@@ -73,7 +69,18 @@ export function ChannelBillsList() {
   const [channels, setChannels] = useState([]);
   const [clients, setClients] = useState([]);
   const [states, setStates] = useState([]);
-  const [bills, setBills] = useState([]);
+  const [pagedItems, setPagedItems] = useState([]);
+  const [allFiltered, setAllFiltered] = useState([]);
+  const [totalItems, setTotalItems] = useState(0);
+  const [summary, setSummary] = useState({
+    totalBills: 0,
+    totalPaid: 0,
+    totalOutstanding: 0,
+    totalOverdue: 0,
+    recordedCount: 0,
+  });
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSizeState] = useState(10);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
   const [reloadTick, setReloadTick] = useState(0);
@@ -84,6 +91,11 @@ export function ChannelBillsList() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [busy, setBusy] = useState(false);
 
+  const setPageSize = (sz) => {
+    setPageSizeState(sz);
+    setCurrentPage(1);
+  };
+
   const triggerReload = useCallback(() => {
     setLoading(true);
     setReloadTick((t) => t + 1);
@@ -93,10 +105,38 @@ export function ChannelBillsList() {
     if (!companyId) return undefined;
     let active = true;
     Promise.all([
-      channelBillService.list({
+      billingMasterService.getPublishers({
+        companyId,
+        mediaType: 'Electronic Media',
+        includeInactive: true,
+      }),
+      billingMasterService.getPublications({ companyId, mediaType: 'Electronic Media' }),
+      billingMasterService.getClients({ companyId, status: 'all' }),
+      locationService.getStates(),
+    ])
+      .then(([sups, chns, clis, sts]) => {
+        if (!active) return;
+        setSuppliers(Array.isArray(sups) ? sups : []);
+        setChannels(Array.isArray(chns) ? chns : []);
+        setClients(Array.isArray(clis) ? clis : []);
+        setStates(Array.isArray(sts) ? sts : []);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [companyId]);
+
+  useEffect(() => {
+    if (!companyId) return undefined;
+    let active = true;
+    setLoading(true);
+    channelBillGatewayService
+      .listPaged({
         companyId,
         branchId: branchFilter,
         financialYearId,
+        search: searchQuery,
         supplierId: supplierFilter,
         channelId: channelFilter,
         clientId: clientFilter,
@@ -107,19 +147,25 @@ export function ChannelBillsList() {
         billEndDate,
         lifecycleStatus: lifecycleFilter,
         paymentStatus: paymentFilter,
-      }),
-      accountService.getSupplierAccounts({ companyId, mediaType: 'Electronic Media', includeInactive: true }),
-      publicationService.getAll({ companyId, mediaType: 'Electronic Media' }),
-      accountService.getAll({ companyId, accountCategory: 'Client', status: 'all' }),
-      locationService.getStates(),
-    ])
-      .then(([list, sups, chns, clis, sts]) => {
+        sortBy,
+        sortDir,
+        page: currentPage,
+        pageSize,
+      })
+      .then((res) => {
         if (!active) return;
-        setBills(list);
-        setSuppliers(sups);
-        setChannels(chns);
-        setClients(clis);
-        setStates(sts);
+        setPagedItems(res.items || []);
+        setAllFiltered(res.allFiltered || res.items || []);
+        setTotalItems(Number(res.totalCount ?? 0));
+        setSummary(
+          res.summary || {
+            totalBills: 0,
+            totalPaid: 0,
+            totalOutstanding: 0,
+            totalOverdue: 0,
+            recordedCount: 0,
+          }
+        );
         setErrorMsg('');
         setLoading(false);
       })
@@ -135,6 +181,7 @@ export function ChannelBillsList() {
     companyId,
     branchFilter,
     financialYearId,
+    searchQuery,
     supplierFilter,
     channelFilter,
     clientFilter,
@@ -145,6 +192,10 @@ export function ChannelBillsList() {
     billEndDate,
     lifecycleFilter,
     paymentFilter,
+    sortBy,
+    sortDir,
+    currentPage,
+    pageSize,
     reloadTick,
   ]);
 
@@ -154,42 +205,7 @@ export function ChannelBillsList() {
     return () => window.removeEventListener('click', closeMenu);
   }, []);
 
-  const filteredAndSorted = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    const list = bills.filter((b) => {
-      if (!q) return true;
-      return (
-        String(b.internalReferenceNumber || '').toLowerCase().includes(q) ||
-        String(b.supplierBillNumber || '').toLowerCase().includes(q) ||
-        String(b.supplierName || '').toLowerCase().includes(q) ||
-        String(b.clientName || '').toLowerCase().includes(q)
-      );
-    });
-
-    const mult = sortDir === 'asc' ? 1 : -1;
-    return [...list].sort((a, b) => {
-      if (sortBy === 'netPayable' || sortBy === 'outstandingPayable') {
-        return (Number(a[sortBy] || 0) - Number(b[sortBy] || 0)) * mult;
-      }
-      return String(a[sortBy] || '').localeCompare(String(b[sortBy] || '')) * mult;
-    });
-  }, [bills, searchQuery, sortBy, sortDir]);
-
-  const summary = useMemo(() => {
-    const recorded = filteredAndSorted.filter((b) => b.lifecycleStatus === 'Recorded');
-    return {
-      totalBills: roundCurrency(recorded.reduce((s, b) => s + Number(b.netPayable || 0), 0)),
-      totalPaid: roundCurrency(recorded.reduce((s, b) => s + Number(b.paidAmount || 0), 0)),
-      totalOutstanding: roundCurrency(recorded.reduce((s, b) => s + Number(b.outstandingPayable || 0), 0)),
-      totalOverdue: roundCurrency(
-        recorded.filter((b) => b.isOverdue).reduce((s, b) => s + Number(b.outstandingPayable || 0), 0)
-      ),
-      recordedCount: recorded.length,
-    };
-  }, [filteredAndSorted]);
-
-  const { currentPage, pageSize, totalItems, pagedItems, setCurrentPage, setPageSize } =
-    usePagination(filteredAndSorted, 10);
+  const filteredAndSorted = allFiltered;
 
   const toggleSort = (col) => {
     if (sortBy === col) setSortDir((p) => (p === 'asc' ? 'desc' : 'asc'));
@@ -197,13 +213,14 @@ export function ChannelBillsList() {
       setSortBy(col);
       setSortDir('asc');
     }
+    setCurrentPage(1);
   };
 
   const handleCancelConfirm = async (reason) => {
     if (!cancelTarget) return;
     setBusy(true);
     try {
-      await channelBillService.cancel(cancelTarget.id, reason);
+      await channelBillGatewayService.cancel(cancelTarget.id, reason);
       addToast({ type: 'info', title: 'Channel Bill Cancelled', message: cancelTarget.internalReferenceNumber });
       setCancelTarget(null);
       triggerReload();
@@ -218,7 +235,7 @@ export function ChannelBillsList() {
     if (!deleteTarget) return;
     setBusy(true);
     try {
-      await channelBillService.deleteDraft(deleteTarget.id);
+      await channelBillGatewayService.deleteDraft(deleteTarget.id);
       addToast({ type: 'success', title: 'Draft Deleted', message: deleteTarget.internalReferenceNumber });
       setDeleteTarget(null);
       triggerReload();
@@ -231,51 +248,47 @@ export function ChannelBillsList() {
 
   const handleOpenAttachment = async (bill) => {
     if (!bill.attachmentIds?.length) return;
-    const atts = await supplierBillAttachmentService.getAttachmentsByIds(bill.attachmentIds);
-    if (atts.length === 0) return;
     try {
+      const atts = await supplierBillAttachmentService.getAttachmentsByIds(bill.attachmentIds);
+      if (!atts?.length) {
+        addToast({ type: 'warning', title: 'No Attachment', message: 'Metadata not found.' });
+        return;
+      }
       await supplierBillAttachmentService.downloadAttachment(atts[0]);
     } catch (err) {
       addToast({ type: 'error', title: 'Attachment Unavailable', message: err.message });
     }
   };
 
-  const handleExportCsv = () => {
-    const headers = [
-      'Reference Number',
-      'Supplier Bill Number',
-      'Media Company',
-      'Client',
-      'Branch',
-      'Bill Date',
-      'Due Date',
-      'Telecast Entries',
-      'Gross Amount',
-      'Discount',
-      'Tax Amount',
-      'Net Amount',
-      'Paid Amount',
-      'Outstanding Amount',
-      'Status',
-    ];
-    const rows = filteredAndSorted.map((b) => [
-      b.internalReferenceNumber,
-      b.supplierBillNumber,
-      b.supplierName,
-      b.clientName,
-      b.branchId,
-      b.billDate,
-      b.dueDate,
-      b.entryCount,
-      b.actualGrossAmount,
-      b.discountAmount,
-      b.taxAmount,
-      b.netPayable,
-      b.paidAmount,
-      b.outstandingPayable,
-      b.lifecycleStatus === 'Recorded' ? b.paymentStatus : b.lifecycleStatus,
-    ]);
-    triggerCsvDownload(`Channel_Bills_${companyId}_${financialYearId}.csv`, headers, rows);
+  const handleExportCsv = async () => {
+    try {
+      const count = await channelBillGatewayService.exportCsv(
+        {
+          companyId,
+          branchId: branchFilter,
+          financialYearId,
+          search: searchQuery,
+          supplierId: supplierFilter,
+          channelId: channelFilter,
+          clientId: clientFilter,
+          state: stateFilter,
+          supplierBillNumber: billNumberFilter,
+          internalReferenceNumber: refFilter,
+          billStartDate,
+          billEndDate,
+          lifecycleStatus: lifecycleFilter,
+          paymentStatus: paymentFilter,
+        },
+        filteredAndSorted
+      );
+      addToast({
+        type: 'success',
+        title: 'CSV Exported',
+        message: count >= 0 ? `${count} record(s) downloaded.` : 'Channel bills CSV downloaded.',
+      });
+    } catch (err) {
+      addToast({ type: 'error', title: 'Export Failed', message: err.message });
+    }
   };
 
   return (
@@ -293,7 +306,7 @@ export function ChannelBillsList() {
               variant="outline"
               size="sm"
               icon={Download}
-              disabled={filteredAndSorted.length === 0}
+              disabled={totalItems === 0}
               onClick={handleExportCsv}
             >
               Export CSV
@@ -341,13 +354,22 @@ export function ChannelBillsList() {
               type="text"
               placeholder="Search Reference, Supplier Bill No, Media Company..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setCurrentPage(1);
+              }}
             />
           </div>
 
           <label className="screen-cb-list__fctrl">
             <span>Branch</span>
-            <select value={branchFilter} onChange={(e) => setBranchOverride(e.target.value)}>
+            <select
+              value={branchFilter}
+              onChange={(e) => {
+                setBranchOverride(e.target.value);
+                setCurrentPage(1);
+              }}
+            >
               <option value="ALL">All Branches</option>
               {companyBranches.map((b) => (
                 <option key={b.id} value={getBranchOperationalKey(b)}>
@@ -359,7 +381,13 @@ export function ChannelBillsList() {
 
           <label className="screen-cb-list__fctrl">
             <span>Bill Status</span>
-            <select value={lifecycleFilter} onChange={(e) => setLifecycleFilter(e.target.value)}>
+            <select
+              value={lifecycleFilter}
+              onChange={(e) => {
+                setLifecycleFilter(e.target.value);
+                setCurrentPage(1);
+              }}
+            >
               <option value="all">All Statuses</option>
               <option value="Recorded">Recorded</option>
               <option value="Draft">Draft</option>
@@ -369,7 +397,13 @@ export function ChannelBillsList() {
 
           <label className="screen-cb-list__fctrl">
             <span>Payment Status</span>
-            <select value={paymentFilter} onChange={(e) => setPaymentFilter(e.target.value)}>
+            <select
+              value={paymentFilter}
+              onChange={(e) => {
+                setPaymentFilter(e.target.value);
+                setCurrentPage(1);
+              }}
+            >
               <option value="all">All Payments</option>
               <option value="Unpaid">Unpaid</option>
               <option value="Partially Paid">Partially Paid</option>
@@ -396,13 +430,22 @@ export function ChannelBillsList() {
                 label="Media Company"
                 options={suppliers.map((s) => ({ value: s.id, label: s.name, meta: s.code }))}
                 value={supplierFilter}
-                onChange={setSupplierFilter}
+                onChange={(val) => {
+                  setSupplierFilter(val);
+                  setCurrentPage(1);
+                }}
                 placeholder="All Media Companies..."
               />
             </div>
             <label className="screen-cb-list__fctrl">
               <span>Channel</span>
-              <select value={channelFilter} onChange={(e) => setChannelFilter(e.target.value)}>
+              <select
+                value={channelFilter}
+                onChange={(e) => {
+                  setChannelFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
+              >
                 <option value="">All Channels</option>
                 {channels.map((ch) => (
                   <option key={ch.id} value={ch.id}>
@@ -416,13 +459,22 @@ export function ChannelBillsList() {
                 label="Client"
                 options={clients.map((c) => ({ value: c.id, label: c.name, meta: c.code }))}
                 value={clientFilter}
-                onChange={setClientFilter}
+                onChange={(val) => {
+                  setClientFilter(val);
+                  setCurrentPage(1);
+                }}
                 placeholder="All Clients..."
               />
             </div>
             <label className="screen-cb-list__fctrl">
               <span>State</span>
-              <select value={stateFilter} onChange={(e) => setStateFilter(e.target.value)}>
+              <select
+                value={stateFilter}
+                onChange={(e) => {
+                  setStateFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
+              >
                 <option value="">All States</option>
                 {states.map((st) => (
                   <option key={st.id} value={st.name}>
@@ -437,25 +489,45 @@ export function ChannelBillsList() {
                 type="text"
                 placeholder="Vendor bill no..."
                 value={billNumberFilter}
-                onChange={(e) => setBillNumberFilter(e.target.value)}
+                onChange={(e) => {
+                  setBillNumberFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
               />
             </label>
             <label className="screen-cb-list__fctrl">
               <span>Reference Number</span>
               <input
                 type="text"
-                placeholder="CB-26-27-..."
+                placeholder="CHB-26-27-..."
                 value={refFilter}
-                onChange={(e) => setRefFilter(e.target.value)}
+                onChange={(e) => {
+                  setRefFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
               />
             </label>
             <label className="screen-cb-list__fctrl">
               <span>Bill Date From</span>
-              <input type="date" value={billStartDate} onChange={(e) => setBillStartDate(e.target.value)} />
+              <input
+                type="date"
+                value={billStartDate}
+                onChange={(e) => {
+                  setBillStartDate(e.target.value);
+                  setCurrentPage(1);
+                }}
+              />
             </label>
             <label className="screen-cb-list__fctrl">
               <span>Bill Date To</span>
-              <input type="date" value={billEndDate} onChange={(e) => setBillEndDate(e.target.value)} />
+              <input
+                type="date"
+                value={billEndDate}
+                onChange={(e) => {
+                  setBillEndDate(e.target.value);
+                  setCurrentPage(1);
+                }}
+              />
             </label>
           </div>
         ) : null}

@@ -8,8 +8,7 @@ import {
   SearchableDropdown,
   StatusBadge,
 } from '../../../../components';
-import { publicationService } from '../../../../services/publicationService';
-import { accountService } from '../../../../services/accountService';
+import { billingMasterGatewayService } from '../../../../services/billingMasterGatewayService';
 import { useCompany } from '../../../../hooks/useCompany';
 import { useToast } from '../../../../hooks/useToast';
 import { exportRowsToCsv } from '../../../../utils/exportCsv';
@@ -36,8 +35,8 @@ export function PublicationChannelList() {
   useEffect(() => {
     let active = true;
     Promise.all([
-      publicationService.getAll({ companyId }),
-      accountService.getSupplierAccounts({ companyId, includeInactive: true }),
+      billingMasterGatewayService.publications.getAll({ companyId }),
+      billingMasterGatewayService.getSupplierAccounts({ companyId, includeInactive: true }),
     ])
       .then(([pubs, sups]) => {
         if (!active) return;
@@ -85,7 +84,7 @@ export function PublicationChannelList() {
   ];
 
   const handleToggleStatus = async (row) => {
-    const updated = await publicationService.toggleStatus(row.id);
+    const updated = await billingMasterGatewayService.publications.toggleStatus(row.id);
     if (updated) {
       addToast({
         type: 'info',
@@ -99,7 +98,7 @@ export function PublicationChannelList() {
   const handleDelete = async () => {
     if (!deleteTarget) return;
     try {
-      await publicationService.remove(deleteTarget.id);
+      await billingMasterGatewayService.publications.remove(deleteTarget.id);
       addToast({
         type: 'success',
         title: 'Deleted',

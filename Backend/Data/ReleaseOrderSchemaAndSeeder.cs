@@ -40,6 +40,7 @@ public static class ReleaseOrderSchemaAndSeeder
         ("release_orders", "CancellationReason", "ALTER TABLE `release_orders` ADD COLUMN `CancellationReason` varchar(500) NULL;"),
         ("release_orders", "EditReason", "ALTER TABLE `release_orders` ADD COLUMN `EditReason` varchar(500) NULL;"),
         ("release_orders", "RowVersion", "ALTER TABLE `release_orders` ADD COLUMN `RowVersion` varchar(64) NULL;"),
+        ("release_orders", "AttachmentIdsJson", "ALTER TABLE `release_orders` ADD COLUMN `AttachmentIdsJson` json NULL;"),
 
         ("release_order_entries", "SourceOrderEntryId", "ALTER TABLE `release_order_entries` ADD COLUMN `SourceOrderEntryId` varchar(64) NULL;"),
         ("release_order_entries", "PublishDate", "ALTER TABLE `release_order_entries` ADD COLUMN `PublishDate` date NULL;"),
@@ -71,7 +72,14 @@ public static class ReleaseOrderSchemaAndSeeder
         ("release_order_entries", "ClientRateBasis", "ALTER TABLE `release_order_entries` ADD COLUMN `ClientRateBasis` varchar(32) NULL;"),
         ("release_order_entries", "MediaCompanyDurationSeconds", "ALTER TABLE `release_order_entries` ADD COLUMN `MediaCompanyDurationSeconds` decimal(10,2) NOT NULL DEFAULT 0.00;"),
         ("release_order_entries", "MediaCompanyRateBasis", "ALTER TABLE `release_order_entries` ADD COLUMN `MediaCompanyRateBasis` varchar(32) NULL;"),
-        ("release_order_entries", "MediaCompanyRate", "ALTER TABLE `release_order_entries` ADD COLUMN `MediaCompanyRate` decimal(18,2) NOT NULL DEFAULT 0.00;")
+        ("release_order_entries", "MediaCompanyRate", "ALTER TABLE `release_order_entries` ADD COLUMN `MediaCompanyRate` decimal(18,2) NOT NULL DEFAULT 0.00;"),
+        ("release_order_entries", "ActualExecutionDate", "ALTER TABLE `release_order_entries` ADD COLUMN `ActualExecutionDate` date NULL;"),
+        ("release_order_entries", "ActualExecutionTime", "ALTER TABLE `release_order_entries` ADD COLUMN `ActualExecutionTime` varchar(16) NULL;"),
+        ("release_order_entries", "ActualDurationSeconds", "ALTER TABLE `release_order_entries` ADD COLUMN `ActualDurationSeconds` decimal(10,2) NOT NULL DEFAULT 0.00;"),
+        ("release_order_entries", "ExecutionRemarks", "ALTER TABLE `release_order_entries` ADD COLUMN `ExecutionRemarks` varchar(500) NULL;"),
+        ("release_order_entries", "CancellationReason", "ALTER TABLE `release_order_entries` ADD COLUMN `CancellationReason` varchar(500) NULL;"),
+        ("release_order_entries", "ProofAttachmentIdsJson", "ALTER TABLE `release_order_entries` ADD COLUMN `ProofAttachmentIdsJson` json NULL;"),
+        ("release_order_entries", "RescheduleHistoryJson", "ALTER TABLE `release_order_entries` ADD COLUMN `RescheduleHistoryJson` json NULL;")
     ];
 
     public static async Task EnsureSchemaAsync(AppDbContext db, ILogger logger, CancellationToken ct = default)

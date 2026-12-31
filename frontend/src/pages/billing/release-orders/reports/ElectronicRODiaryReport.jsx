@@ -6,21 +6,20 @@ import {
   ROStatusBadge,
   SearchableDropdown,
 } from '../../../../components';
-import { roReportService } from '../../../../services/roReportService';
+import { roReportGatewayService } from '../../../../services/roReportGatewayService';
 import { resolveDiaryDateRange } from '../../../../services/roDiaryService';
 import { ELECTRONIC_EXECUTION_STATUSES } from '../../../../services/releaseOrderService';
-import { accountService } from '../../../../services/accountService';
-import { publicationService } from '../../../../services/publicationService';
-import { editionService } from '../../../../services/editionService';
+import { billingMasterService } from '../../../../services/billingMasterService';
 import { useCompany } from '../../../../hooks/useCompany';
+import { useToast } from '../../../../hooks/useToast';
 import { formatDateDDMMYYYY } from '../../../../utils/dateUtils';
 import { formatCurrencyINR } from '../../../../utils/formatters';
 import { formatTime12Hour } from '../../../../utils/orderCalculationUtils';
-import { exportRowsToCsv } from '../../../../utils/exportCsv';
 import './ElectronicRODiaryReport.css';
 
 export function ElectronicRODiaryReport() {
   const { selectedCompany, selectedFY, activeBranch } = useCompany();
+  const { addToast } = useToast();
   const navigate = useNavigate();
 
   const companyId = selectedCompany?.id || '';
@@ -49,7 +48,7 @@ export function ElectronicRODiaryReport() {
 
   const runReport = useCallback(() => {
     setLoading(true);
-    roReportService
+    roReportGatewayService
       .generateElectronicDiaryReport({
         companyId,
         branchId: branchFilter,
@@ -58,6 +57,7 @@ export function ElectronicRODiaryReport() {
         publicationId: channelFilter,
         programmeId: programmeFilter,
         executionStatus: statusFilter,
+        datePreset,
         startDate: range.startDate,
         endDate: range.endDate,
       })
@@ -65,7 +65,10 @@ export function ElectronicRODiaryReport() {
         setReport(res);
         setLoading(false);
       })
-      .catch(() => setLoading(false));
+      .catch((err) => {
+        addToast({ type: 'error', title: 'Report Error', message: err.message });
+        setLoading(false);
+      });
   }, [
     companyId,
     branchFilter,
@@ -74,20 +77,22 @@ export function ElectronicRODiaryReport() {
     channelFilter,
     programmeFilter,
     statusFilter,
+    datePreset,
     range.startDate,
     range.endDate,
+    addToast,
   ]);
 
   useEffect(() => {
     let active = true;
     Promise.all([
-      accountService.getSupplierAccounts({
+      billingMasterService.getPublishers({
         companyId,
         mediaType: 'Electronic Media',
         includeInactive: true,
       }),
-      publicationService.getAll({ companyId, mediaType: 'Electronic Media' }),
-      editionService.getAll({ companyId, mediaType: 'Electronic Media' }),
+      billingMasterService.getPublications({ companyId, mediaType: 'Electronic Media' }),
+      billingMasterService.getEditions({ companyId, mediaType: 'Electronic Media' }),
     ]).then(([sups, chns, prgs]) => {
       if (!active) return;
       setSuppliers(sups);
@@ -101,7 +106,8 @@ export function ElectronicRODiaryReport() {
 
   useEffect(() => {
     let active = true;
-    roReportService
+    setLoading(true);
+    roReportGatewayService
       .generateElectronicDiaryReport({
         companyId,
         branchId: branchFilter,
@@ -110,6 +116,7 @@ export function ElectronicRODiaryReport() {
         publicationId: channelFilter,
         programmeId: programmeFilter,
         executionStatus: statusFilter,
+        datePreset,
         startDate: range.startDate,
         endDate: range.endDate,
       })
@@ -119,8 +126,11 @@ export function ElectronicRODiaryReport() {
           setLoading(false);
         }
       })
-      .catch(() => {
-        if (active) setLoading(false);
+      .catch((err) => {
+        if (active) {
+          addToast({ type: 'error', title: 'Report Error', message: err.message });
+          setLoading(false);
+        }
       });
     return () => {
       active = false;
@@ -133,8 +143,10 @@ export function ElectronicRODiaryReport() {
     channelFilter,
     programmeFilter,
     statusFilter,
+    datePreset,
     range.startDate,
     range.endDate,
+    addToast,
   ]);
 
   const exportCols = [
@@ -173,7 +185,26 @@ export function ElectronicRODiaryReport() {
         onCustomEndChange={setCustomEnd}
         onRun={runReport}
         onRefresh={runReport}
-        onExportCsv={() => exportRowsToCsv('electronic-ro-diary-report.csv', exportCols, entries)}
+        onExportCsv={() =>
+          roReportGatewayService
+            .exportElectronicDiaryCsv(
+              {
+                companyId,
+                branchId: branchFilter,
+                financialYearId,
+                supplierAccountId: supplierFilter,
+                publicationId: channelFilter,
+                programmeId: programmeFilter,
+                executionStatus: statusFilter,
+                datePreset,
+                startDate: range.startDate,
+                endDate: range.endDate,
+              },
+              exportCols,
+              entries
+            )
+            .catch((err) => addToast({ type: 'error', title: 'Export Error', message: err.message }))
+        }
         onPrint={() => window.print()}
         onBack={() => navigate('/billing/release-orders')}
         loading={loading}

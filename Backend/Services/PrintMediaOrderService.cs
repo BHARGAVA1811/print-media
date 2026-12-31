@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Printmedia.Common;
 using Printmedia.Data;
@@ -251,6 +252,7 @@ public sealed class PrintMediaOrderService : IPrintMediaOrderService
                 Product = NullIfBlank(request.Product),
                 KeyNumber = NullIfBlank(request.KeyNumber),
                 Status = isConfirm ? "Confirmed" : "Draft",
+                AttachmentIdsJson = SerializeAttachmentIds(request.AttachmentIds),
                 TotalClientValue = entityEntries.Sum(e => e.ClientValue),
                 TotalSupplierValue = entityEntries.Sum(e => e.SupplierValue),
                 EstimatedMargin = entityEntries.Sum(e => e.ClientValue - e.SupplierValue),
@@ -342,6 +344,7 @@ public sealed class PrintMediaOrderService : IPrintMediaOrderService
             Product = request.Product,
             KeyNumber = request.KeyNumber,
             Status = forceConfirm ? "Confirmed" : "Draft",
+            AttachmentIds = request.AttachmentIds,
             Entries = request.Entries
         };
 
@@ -415,6 +418,10 @@ public sealed class PrintMediaOrderService : IPrintMediaOrderService
         existing.Product = NullIfBlank(mergedRequest.Product);
         existing.KeyNumber = NullIfBlank(mergedRequest.KeyNumber);
         existing.Status = nextStatus;
+        if (mergedRequest.AttachmentIds is not null)
+        {
+            existing.AttachmentIdsJson = SerializeAttachmentIds(mergedRequest.AttachmentIds);
+        }
         existing.TotalClientValue = updatedEntries.Sum(e => e.ClientValue);
         existing.TotalSupplierValue = updatedEntries.Sum(e => e.SupplierValue);
         existing.EstimatedMargin = updatedEntries.Sum(e => e.ClientValue - e.SupplierValue);
@@ -522,6 +529,7 @@ public sealed class PrintMediaOrderService : IPrintMediaOrderService
                 Product = source.Product,
                 KeyNumber = source.KeyNumber,
                 Status = "Draft",
+                AttachmentIdsJson = source.AttachmentIdsJson,
                 TotalClientValue = newEntries.Sum(e => e.ClientValue),
                 TotalSupplierValue = newEntries.Sum(e => e.SupplierValue),
                 EstimatedMargin = newEntries.Sum(e => e.ClientValue - e.SupplierValue),
@@ -1180,6 +1188,7 @@ public sealed class PrintMediaOrderService : IPrintMediaOrderService
             CreatedAtUtc = order.CreatedAtUtc.ToString("O"),
             UpdatedAtUtc = order.UpdatedAtUtc.ToString("O"),
             RowVersion = order.RowVersion,
+            AttachmentIds = ParseAttachmentIds(order.AttachmentIdsJson),
             Entries = order.Entries.Select(e => new PrintOrderEntryDto
             {
                 Id = e.Id,
@@ -1206,6 +1215,29 @@ public sealed class PrintMediaOrderService : IPrintMediaOrderService
             }).ToList(),
             LinkedReleaseOrders = linkedRos
         };
+
+    private static string? SerializeAttachmentIds(IReadOnlyList<string>? ids)
+    {
+        var clean = ids?
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Select(x => x.Trim())
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        return clean is { Count: > 0 } ? JsonSerializer.Serialize(clean) : null;
+    }
+
+    private static IReadOnlyList<string> ParseAttachmentIds(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return [];
+        try
+        {
+            return JsonSerializer.Deserialize<List<string>>(json) ?? [];
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
 
     private static string GenerateId(string prefix)
     {

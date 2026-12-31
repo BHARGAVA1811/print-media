@@ -352,6 +352,7 @@ public sealed class ReleaseOrdersController : ControllerBase
             LifecycleStatus = request.LifecycleStatus,
             EditReason = request.EditReason,
             RowVersion = request.RowVersion,
+            AttachmentIds = request.AttachmentIds,
             Entries = request.Entries
         };
 

@@ -124,8 +124,26 @@ public sealed class PrintOrderDetailDto
     public string CreatedAtUtc { get; init; } = string.Empty;
     public string UpdatedAtUtc { get; init; } = string.Empty;
     public string RowVersion { get; init; } = string.Empty;
+    public IReadOnlyList<string> AttachmentIds { get; init; } = [];
     public IReadOnlyList<PrintOrderEntryDto> Entries { get; init; } = [];
     public IReadOnlyList<LinkedReleaseOrderSummaryDto> LinkedReleaseOrders { get; init; } = [];
+}
+
+public sealed class OrderAttachmentDto
+{
+    public string Id { get; init; } = string.Empty;
+    public string? CompanyId { get; init; }
+    public string Name { get; init; } = string.Empty;
+    public string FileName { get; init; } = string.Empty;
+    public string MimeType { get; init; } = string.Empty;
+    public string ContentType { get; init; } = string.Empty;
+    public string Extension { get; init; } = string.Empty;
+    public long Size { get; init; }
+    public long SizeBytes { get; init; }
+    public string StorageMode { get; init; } = "server";
+    public string UploadedBy { get; init; } = string.Empty;
+    public string CreatedAt { get; init; } = string.Empty;
+    public string DownloadUrl { get; init; } = string.Empty;
 }
 
 public sealed class LinkedReleaseOrderSummaryDto
@@ -208,5 +226,6 @@ public sealed class SavePrintOrderRequestDto
     public string? KeyNumber { get; init; }
     public string? Status { get; init; } // Draft | Confirmed
     public string? RowVersion { get; init; }
+    public IReadOnlyList<string>? AttachmentIds { get; init; }
     public IReadOnlyList<SavePrintOrderEntryRequestDto> Entries { get; init; } = [];
 }

@@ -25,8 +25,7 @@ import {
   ReportDocumentActions,
   SearchableDropdown,
 } from '../../../components';
-import { outstandingStatementService } from '../../../services/outstandingStatementService';
-import { recoveryService } from '../../../services/recoveryService';
+import { recoveryGatewayService } from '../../../services/recoveryGatewayService';
 import {
   buildCanonicalStatementModel,
   downloadOutstandingStatementPdf,
@@ -91,13 +90,13 @@ export function OutstandingStatement() {
     if (!companyId) return undefined;
     let active = true;
     Promise.all([
-      outstandingStatementService.getOutstandingStatement({
+      recoveryGatewayService.getOutstandingStatement({
         companyId,
         financialYearId,
         reportMode,
         ...appliedFilters,
       }),
-      recoveryService.getReferenceLookups(companyId),
+      recoveryGatewayService.getReferenceLookups(companyId),
     ])
       .then(([res, ref]) => {
         if (!active) return;
@@ -304,18 +303,24 @@ export function OutstandingStatement() {
             variant="outline"
             size="sm"
             icon={FileSpreadsheet}
-            onClick={() => {
-              outstandingStatementService.exportOutstandingStatement({
-                reportMode,
-                asOnDate: appliedFilters.asOnDate,
-                clientRows: reportData?.clientRows || [],
-                invoiceRows: reportData?.invoiceRows || [],
-              });
-              addToast({
-                type: 'success',
-                title: 'CSV Exported',
-                message: 'All matching statement records exported cleanly as CSV.',
-              });
+            onClick={async () => {
+              try {
+                await recoveryGatewayService.exportOutstandingStatement({
+                  companyId,
+                  financialYearId,
+                  ...appliedFilters,
+                  reportMode,
+                  clientRows: reportData?.clientRows || [],
+                  invoiceRows: reportData?.invoiceRows || [],
+                });
+                addToast({
+                  type: 'success',
+                  title: 'CSV Exported',
+                  message: 'All matching statement records exported cleanly as CSV.',
+                });
+              } catch (err) {
+                addToast({ type: 'error', title: 'Export Failed', message: err.message });
+              }
             }}
           >
             Export CSV

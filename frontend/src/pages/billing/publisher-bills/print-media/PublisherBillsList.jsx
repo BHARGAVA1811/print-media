@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowUpDown,
@@ -27,19 +27,16 @@ import {
   SupplierBillHeader,
   SupplierBillStatusBadge,
 } from '../../../../components';
-import { publisherBillService } from '../../../../services/publisherBillService';
+import { publisherBillGatewayService } from '../../../../services/publisherBillGatewayService';
+import { billingMasterService } from '../../../../services/billingMasterService';
 import { supplierBillAttachmentService } from '../../../../services/supplierBillAttachmentService';
 import { supplierBillDocumentService } from '../../../../services/supplierBillDocumentService';
-import { accountService } from '../../../../services/accountService';
 import { locationService } from '../../../../services/locationService';
-import { triggerCsvDownload } from '../../../../services/clientBillReportService';
 import { getBranchOperationalKey } from '../../../../models/branchModel';
 import { useCompany } from '../../../../hooks/useCompany';
 import { useToast } from '../../../../hooks/useToast';
-import { usePagination } from '../../../../hooks/usePagination';
 import { formatDateDDMMYYYY } from '../../../../utils/dateUtils';
 import { formatCurrencyINR } from '../../../../utils/formatters';
-import { roundCurrency } from '../../../../utils/clientBillCalculationUtils';
 import './PublisherBillsList.css';
 
 export function PublisherBillsList() {
@@ -73,7 +70,18 @@ export function PublisherBillsList() {
   const [suppliers, setSuppliers] = useState([]);
   const [clients, setClients] = useState([]);
   const [states, setStates] = useState([]);
-  const [bills, setBills] = useState([]);
+  const [pagedItems, setPagedItems] = useState([]);
+  const [allFiltered, setAllFiltered] = useState([]);
+  const [totalItems, setTotalItems] = useState(0);
+  const [summary, setSummary] = useState({
+    totalBills: 0,
+    totalPaid: 0,
+    totalOutstanding: 0,
+    totalOverdue: 0,
+    recordedCount: 0,
+  });
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSizeState] = useState(10);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
   const [reloadTick, setReloadTick] = useState(0);
@@ -84,6 +92,11 @@ export function PublisherBillsList() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [busy, setBusy] = useState(false);
 
+  const setPageSize = (sz) => {
+    setPageSizeState(sz);
+    setCurrentPage(1);
+  };
+
   const triggerReload = useCallback(() => {
     setLoading(true);
     setReloadTick((t) => t + 1);
@@ -93,10 +106,32 @@ export function PublisherBillsList() {
     if (!companyId) return undefined;
     let active = true;
     Promise.all([
-      publisherBillService.list({
+      billingMasterService.getPublishers({ companyId, mediaType: 'Print Media', includeInactive: true }),
+      billingMasterService.getClients({ companyId, status: 'all' }),
+      locationService.getStates(),
+    ])
+      .then(([sups, clis, sts]) => {
+        if (!active) return;
+        setSuppliers(Array.isArray(sups) ? sups : []);
+        setClients(Array.isArray(clis) ? clis : []);
+        setStates(Array.isArray(sts) ? sts : []);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [companyId]);
+
+  useEffect(() => {
+    if (!companyId) return undefined;
+    let active = true;
+    setLoading(true);
+    publisherBillGatewayService
+      .listPaged({
         companyId,
         branchId: branchFilter,
         financialYearId,
+        search: searchQuery,
         supplierId: supplierFilter,
         clientId: clientFilter,
         state: stateFilter,
@@ -109,17 +144,25 @@ export function PublisherBillsList() {
         dueEndDate,
         lifecycleStatus: lifecycleFilter,
         paymentStatus: paymentFilter,
-      }),
-      accountService.getSupplierAccounts({ companyId, mediaType: 'Print Media', includeInactive: true }),
-      accountService.getAll({ companyId, accountCategory: 'Client', status: 'all' }),
-      locationService.getStates(),
-    ])
-      .then(([list, sups, clis, sts]) => {
+        sortBy,
+        sortDir,
+        page: currentPage,
+        pageSize,
+      })
+      .then((res) => {
         if (!active) return;
-        setBills(list);
-        setSuppliers(sups);
-        setClients(clis);
-        setStates(sts);
+        setPagedItems(res.items || []);
+        setAllFiltered(res.allFiltered || res.items || []);
+        setTotalItems(Number(res.totalCount ?? 0));
+        setSummary(
+          res.summary || {
+            totalBills: 0,
+            totalPaid: 0,
+            totalOutstanding: 0,
+            totalOverdue: 0,
+            recordedCount: 0,
+          }
+        );
         setErrorMsg('');
         setLoading(false);
       })
@@ -135,6 +178,7 @@ export function PublisherBillsList() {
     companyId,
     branchFilter,
     financialYearId,
+    searchQuery,
     supplierFilter,
     clientFilter,
     stateFilter,
@@ -147,6 +191,10 @@ export function PublisherBillsList() {
     dueEndDate,
     lifecycleFilter,
     paymentFilter,
+    sortBy,
+    sortDir,
+    currentPage,
+    pageSize,
     reloadTick,
   ]);
 
@@ -156,44 +204,7 @@ export function PublisherBillsList() {
     return () => window.removeEventListener('click', closeMenu);
   }, []);
 
-  const filteredAndSorted = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    const list = bills.filter((b) => {
-      if (!q) return true;
-      return (
-        String(b.internalReferenceNumber || '').toLowerCase().includes(q) ||
-        String(b.supplierBillNumber || '').toLowerCase().includes(q) ||
-        String(b.supplierName || '').toLowerCase().includes(q) ||
-        String(b.clientName || '').toLowerCase().includes(q) ||
-        String(b.roNumbersLabel || '').toLowerCase().includes(q)
-      );
-    });
-
-    const mult = sortDir === 'asc' ? 1 : -1;
-    return [...list].sort((a, b) => {
-      if (sortBy === 'netPayable' || sortBy === 'outstandingPayable') {
-        return (Number(a[sortBy] || 0) - Number(b[sortBy] || 0)) * mult;
-      }
-      return String(a[sortBy] || '').localeCompare(String(b[sortBy] || '')) * mult;
-    });
-  }, [bills, searchQuery, sortBy, sortDir]);
-
-  // Summary totals strictly from Recorded bills (excludes Draft & Cancelled)
-  const summary = useMemo(() => {
-    const recorded = filteredAndSorted.filter((b) => b.lifecycleStatus === 'Recorded');
-    return {
-      totalBills: roundCurrency(recorded.reduce((s, b) => s + Number(b.netPayable || 0), 0)),
-      totalPaid: roundCurrency(recorded.reduce((s, b) => s + Number(b.paidAmount || 0), 0)),
-      totalOutstanding: roundCurrency(recorded.reduce((s, b) => s + Number(b.outstandingPayable || 0), 0)),
-      totalOverdue: roundCurrency(
-        recorded.filter((b) => b.isOverdue).reduce((s, b) => s + Number(b.outstandingPayable || 0), 0)
-      ),
-      recordedCount: recorded.length,
-    };
-  }, [filteredAndSorted]);
-
-  const { currentPage, pageSize, totalItems, pagedItems, setCurrentPage, setPageSize } =
-    usePagination(filteredAndSorted, 10);
+  const filteredAndSorted = allFiltered;
 
   const toggleSort = (col) => {
     if (sortBy === col) setSortDir((p) => (p === 'asc' ? 'desc' : 'asc'));
@@ -201,13 +212,14 @@ export function PublisherBillsList() {
       setSortBy(col);
       setSortDir('asc');
     }
+    setCurrentPage(1);
   };
 
   const handleCancelConfirm = async (reason) => {
     if (!cancelTarget) return;
     setBusy(true);
     try {
-      await publisherBillService.cancel(cancelTarget.id, reason);
+      await publisherBillGatewayService.cancel(cancelTarget.id, reason);
       addToast({
         type: 'info',
         title: 'Publisher Bill Cancelled',
@@ -226,7 +238,7 @@ export function PublisherBillsList() {
     if (!deleteTarget) return;
     setBusy(true);
     try {
-      await publisherBillService.deleteDraft(deleteTarget.id);
+      await publisherBillGatewayService.deleteDraft(deleteTarget.id);
       addToast({ type: 'success', title: 'Draft Deleted', message: deleteTarget.internalReferenceNumber });
       setDeleteTarget(null);
       triggerReload();
@@ -239,54 +251,49 @@ export function PublisherBillsList() {
 
   const handleOpenAttachment = async (bill) => {
     if (!bill.attachmentIds?.length) return;
-    const atts = await supplierBillAttachmentService.getAttachmentsByIds(bill.attachmentIds);
-    if (atts.length === 0) {
-      addToast({ type: 'warning', title: 'No Attachment', message: 'Metadata not found.' });
-      return;
-    }
     try {
+      const atts = await supplierBillAttachmentService.getAttachmentsByIds(bill.attachmentIds);
+      if (!atts?.length) {
+        addToast({ type: 'warning', title: 'No Attachment', message: 'Metadata not found.' });
+        return;
+      }
       await supplierBillAttachmentService.downloadAttachment(atts[0]);
     } catch (err) {
       addToast({ type: 'error', title: 'Attachment Unavailable', message: err.message });
     }
   };
 
-  const handleExportCsv = () => {
-    const headers = [
-      'Internal Ref',
-      'Supplier Bill No',
-      'Publisher',
-      'Client',
-      'Branch',
-      'Bill Date',
-      'Due Date',
-      'RO Entries',
-      'Gross Amount',
-      'Tax Amount',
-      'Net Amount',
-      'Paid Amount',
-      'Outstanding Payable',
-      'Bill Status',
-      'Payment Status',
-    ];
-    const rows = filteredAndSorted.map((b) => [
-      b.internalReferenceNumber,
-      b.supplierBillNumber,
-      b.supplierName,
-      b.clientName,
-      b.branchId,
-      b.billDate,
-      b.dueDate,
-      b.entryCount,
-      b.actualGrossAmount,
-      b.taxAmount,
-      b.netPayable,
-      b.paidAmount,
-      b.outstandingPayable,
-      b.lifecycleStatus,
-      b.isOverdue ? `${b.paymentStatus} (Overdue)` : b.paymentStatus,
-    ]);
-    triggerCsvDownload(`Publisher_Bills_${companyId}_${financialYearId}.csv`, headers, rows);
+  const handleExportCsv = async () => {
+    try {
+      const count = await publisherBillGatewayService.exportCsv(
+        {
+          companyId,
+          branchId: branchFilter,
+          financialYearId,
+          search: searchQuery,
+          supplierId: supplierFilter,
+          clientId: clientFilter,
+          state: stateFilter,
+          supplierBillNumber: supplierBillNoFilter,
+          internalReferenceNumber: internalRefFilter,
+          roNumber: roFilter,
+          billStartDate,
+          billEndDate,
+          dueStartDate,
+          dueEndDate,
+          lifecycleStatus: lifecycleFilter,
+          paymentStatus: paymentFilter,
+        },
+        filteredAndSorted
+      );
+      addToast({
+        type: 'success',
+        title: 'CSV Exported',
+        message: count >= 0 ? `${count} record(s) downloaded.` : 'Publisher bills CSV downloaded.',
+      });
+    } catch (err) {
+      addToast({ type: 'error', title: 'Export Failed', message: err.message });
+    }
   };
 
   return (
@@ -304,7 +311,7 @@ export function PublisherBillsList() {
               variant="outline"
               size="sm"
               icon={Download}
-              disabled={filteredAndSorted.length === 0}
+              disabled={totalItems === 0}
               onClick={handleExportCsv}
             >
               Export CSV
@@ -352,13 +359,22 @@ export function PublisherBillsList() {
               type="text"
               placeholder="Search Internal Ref, Supplier Bill No, Publisher, or RO..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setCurrentPage(1);
+              }}
             />
           </div>
 
           <label className="screen-pb-list__fctrl">
             <span>Branch</span>
-            <select value={branchFilter} onChange={(e) => setBranchOverride(e.target.value)}>
+            <select
+              value={branchFilter}
+              onChange={(e) => {
+                setBranchOverride(e.target.value);
+                setCurrentPage(1);
+              }}
+            >
               <option value="ALL">All Branches</option>
               {companyBranches.map((b) => (
                 <option key={b.id} value={getBranchOperationalKey(b)}>
@@ -370,7 +386,13 @@ export function PublisherBillsList() {
 
           <label className="screen-pb-list__fctrl">
             <span>Bill Status</span>
-            <select value={lifecycleFilter} onChange={(e) => setLifecycleFilter(e.target.value)}>
+            <select
+              value={lifecycleFilter}
+              onChange={(e) => {
+                setLifecycleFilter(e.target.value);
+                setCurrentPage(1);
+              }}
+            >
               <option value="all">All Statuses</option>
               <option value="Recorded">Recorded</option>
               <option value="Draft">Draft</option>
@@ -380,7 +402,13 @@ export function PublisherBillsList() {
 
           <label className="screen-pb-list__fctrl">
             <span>Payment Status</span>
-            <select value={paymentFilter} onChange={(e) => setPaymentFilter(e.target.value)}>
+            <select
+              value={paymentFilter}
+              onChange={(e) => {
+                setPaymentFilter(e.target.value);
+                setCurrentPage(1);
+              }}
+            >
               <option value="all">All Payments</option>
               <option value="Unpaid">Unpaid</option>
               <option value="Partially Paid">Partially Paid</option>
@@ -407,7 +435,10 @@ export function PublisherBillsList() {
                 label="Publisher"
                 options={suppliers.map((s) => ({ value: s.id, label: s.name, meta: s.code }))}
                 value={supplierFilter}
-                onChange={setSupplierFilter}
+                onChange={(val) => {
+                  setSupplierFilter(val);
+                  setCurrentPage(1);
+                }}
                 placeholder="All Publishers..."
               />
             </div>
@@ -416,13 +447,22 @@ export function PublisherBillsList() {
                 label="Client"
                 options={clients.map((c) => ({ value: c.id, label: c.name, meta: c.code }))}
                 value={clientFilter}
-                onChange={setClientFilter}
+                onChange={(val) => {
+                  setClientFilter(val);
+                  setCurrentPage(1);
+                }}
                 placeholder="All Clients..."
               />
             </div>
             <label className="screen-pb-list__fctrl">
               <span>State (Publisher State)</span>
-              <select value={stateFilter} onChange={(e) => setStateFilter(e.target.value)}>
+              <select
+                value={stateFilter}
+                onChange={(e) => {
+                  setStateFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
+              >
                 <option value="">All States</option>
                 {states.map((st) => (
                   <option key={st.id} value={st.name}>
@@ -437,7 +477,10 @@ export function PublisherBillsList() {
                 type="text"
                 placeholder="Vendor bill no..."
                 value={supplierBillNoFilter}
-                onChange={(e) => setSupplierBillNoFilter(e.target.value)}
+                onChange={(e) => {
+                  setSupplierBillNoFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
               />
             </label>
             <label className="screen-pb-list__fctrl">
@@ -446,7 +489,10 @@ export function PublisherBillsList() {
                 type="text"
                 placeholder="PB-26-27-..."
                 value={internalRefFilter}
-                onChange={(e) => setInternalRefFilter(e.target.value)}
+                onChange={(e) => {
+                  setInternalRefFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
               />
             </label>
             <label className="screen-pb-list__fctrl">
@@ -455,24 +501,55 @@ export function PublisherBillsList() {
                 type="text"
                 placeholder="RO no..."
                 value={roFilter}
-                onChange={(e) => setRoFilter(e.target.value)}
+                onChange={(e) => {
+                  setRoFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
               />
             </label>
             <label className="screen-pb-list__fctrl">
               <span>Bill Date From</span>
-              <input type="date" value={billStartDate} onChange={(e) => setBillStartDate(e.target.value)} />
+              <input
+                type="date"
+                value={billStartDate}
+                onChange={(e) => {
+                  setBillStartDate(e.target.value);
+                  setCurrentPage(1);
+                }}
+              />
             </label>
             <label className="screen-pb-list__fctrl">
               <span>Bill Date To</span>
-              <input type="date" value={billEndDate} onChange={(e) => setBillEndDate(e.target.value)} />
+              <input
+                type="date"
+                value={billEndDate}
+                onChange={(e) => {
+                  setBillEndDate(e.target.value);
+                  setCurrentPage(1);
+                }}
+              />
             </label>
             <label className="screen-pb-list__fctrl">
               <span>Due Date From</span>
-              <input type="date" value={dueStartDate} onChange={(e) => setDueStartDate(e.target.value)} />
+              <input
+                type="date"
+                value={dueStartDate}
+                onChange={(e) => {
+                  setDueStartDate(e.target.value);
+                  setCurrentPage(1);
+                }}
+              />
             </label>
             <label className="screen-pb-list__fctrl">
               <span>Due Date To</span>
-              <input type="date" value={dueEndDate} onChange={(e) => setDueEndDate(e.target.value)} />
+              <input
+                type="date"
+                value={dueEndDate}
+                onChange={(e) => {
+                  setDueEndDate(e.target.value);
+                  setCurrentPage(1);
+                }}
+              />
             </label>
           </div>
         ) : null}

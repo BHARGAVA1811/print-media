@@ -180,6 +180,7 @@ export const orderAdapter = {
       programmeId: dto.programmeId ?? '',
       programmeName: String(dto.programmeName ?? '—'),
       brandName: dto.brandName || '',
+<<<<<<< HEAD
       executiveId: String(dto.executiveId ?? ''),
       executiveName: String(dto.executiveName ?? ''),
       branch: dto.branch || dto.branchId || '',
@@ -209,6 +210,18 @@ export const orderAdapter = {
             amount: toFiniteNumber(ro?.amount ?? ro?.Amount, 0),
           }))
         : [],
+=======
+      executiveName: dto.executiveName || '',
+      branch: dto.branch || '',
+      financialYear: dto.financialYear || '',
+      grossAmount: Number(dto.grossAmount ?? 0),
+      discountAmount: Number(dto.discountAmount ?? 0),
+      commissionAmount: Number(dto.commissionAmount ?? 0),
+      taxAmount: Number(dto.taxAmount ?? dto.gstAmount ?? 0),
+      netAmount: Number(dto.netAmount ?? 0),
+      status: dto.status || 'Draft',
+      attachmentIds: Array.isArray(dto.attachmentIds) ? dto.attachmentIds : [],
+>>>>>>> 9cea815d7d5a15019593197afc4d4c4dcb4d1df5
       insertions: Array.isArray(dto.insertions)
         ? dto.insertions.map((item) => ({
             ...item,
@@ -310,6 +323,7 @@ export const orderAdapter = {
       taxAmount: toFiniteNumber(model.taxAmount, 0),
       netAmount: toFiniteNumber(model.netAmount, 0),
       status: model.status || 'Draft',
+      ...(Array.isArray(model.attachmentIds) ? { attachmentIds: model.attachmentIds } : {}),
       ...(entries ? { entries } : {}),
       insertions: Array.isArray(model.insertions)
         ? model.insertions.map((item) => ({

@@ -18,8 +18,7 @@ import {
   RecoverySummaryCards,
   SearchableDropdown,
 } from '../../../components';
-import { ageingReportService } from '../../../services/ageingReportService';
-import { recoveryService } from '../../../services/recoveryService';
+import { recoveryGatewayService } from '../../../services/recoveryGatewayService';
 import { downloadAgeingReportPdf } from '../../../services/recoveryDocumentService';
 import { getBranchOperationalKey } from '../../../models/branchModel';
 import { useCompany } from '../../../hooks/useCompany';
@@ -69,13 +68,13 @@ export function InvoiceAgeingReport() {
         : { d1End: Number(d1End) || 30, d2End: Number(d2End) || 60, d3End: Number(d3End) || 90 };
 
     Promise.all([
-      ageingReportService.getAgeingReport({
+      recoveryGatewayService.getAgeingReport({
         companyId,
         financialYearId,
         customRanges,
         ...rest,
       }),
-      recoveryService.getReferenceLookups(companyId),
+      recoveryGatewayService.getReferenceLookups(companyId),
     ])
       .then(([res, ref]) => {
         if (!active) return;
@@ -207,19 +206,24 @@ export function InvoiceAgeingReport() {
             variant="outline"
             size="sm"
             icon={FileSpreadsheet}
-            onClick={() => {
-              ageingReportService.exportAgeingReport({
-                asOnDate: appliedFilters.asOnDate,
-                ageingBasis: appliedFilters.ageingBasis,
-                clientRows: reportData?.clientRows || [],
-                invoiceRows: reportData?.invoiceRows || [],
-                mode: viewMode,
-              });
-              addToast({
-                type: 'success',
-                title: 'CSV Exported',
-                message: 'Ageing report exported cleanly as CSV.',
-              });
+            onClick={async () => {
+              try {
+                await recoveryGatewayService.exportAgeingReport({
+                  companyId,
+                  financialYearId,
+                  ...appliedFilters,
+                  clientRows: reportData?.clientRows || [],
+                  invoiceRows: reportData?.invoiceRows || [],
+                  mode: viewMode,
+                });
+                addToast({
+                  type: 'success',
+                  title: 'CSV Exported',
+                  message: 'Ageing report exported cleanly as CSV.',
+                });
+              } catch (err) {
+                addToast({ type: 'error', title: 'Export Failed', message: err.message });
+              }
             }}
           >
             CSV Export

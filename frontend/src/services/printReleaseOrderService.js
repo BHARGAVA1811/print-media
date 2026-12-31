@@ -96,6 +96,7 @@ function toPrintRoRequest(model = {}, lifecycleStatus = 'Draft') {
     lifecycleStatus,
     editReason: model.editReason || undefined,
     rowVersion: model.rowVersion || undefined,
+    ...(Array.isArray(model.attachmentIds) ? { attachmentIds: model.attachmentIds } : {}),
     entries: (model.entries || []).map((e) => ({
       id: e.id || undefined,
       sourceOrderEntryId: e.sourceOrderEntryId || undefined,
@@ -126,6 +127,7 @@ function mapRoDto(dto = {}) {
   const base = releaseOrderAdapter.fromDto(dto);
   return {
     ...base,
+    attachmentIds: Array.isArray(dto.attachmentIds) ? dto.attachmentIds : [],
     entries: Array.isArray(dto.entries)
       ? dto.entries.map((e) => ({
           ...e,

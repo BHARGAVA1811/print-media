@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Printmedia.Common;
 using Printmedia.Data;
@@ -212,6 +213,7 @@ public sealed class PrintReleaseOrderService : IPrintReleaseOrderService
                 ReleasedCount = releasedIds.Count,
                 AvailableCount = availableCount,
                 ReleasedEntryIds = releasedIds,
+                AttachmentIds = ParseAttachmentIds(o.AttachmentIdsJson),
                 Entries = o.Entries.Select(e => new PrintOrderEntryDto
                 {
                     Id = e.Id,
@@ -308,6 +310,7 @@ public sealed class PrintReleaseOrderService : IPrintReleaseOrderService
                 CreatedAtUtc = now,
                 UpdatedAtUtc = now,
                 RowVersion = Guid.NewGuid().ToString("N"),
+                AttachmentIdsJson = SerializeAttachmentIds(request.AttachmentIds),
                 Entries = entityEntries
             };
 
@@ -410,6 +413,7 @@ public sealed class PrintReleaseOrderService : IPrintReleaseOrderService
             RoDoneBy = request.RoDoneBy ?? existing.RoDoneBy ?? username,
             EditReason = request.EditReason,
             LifecycleStatus = forceIssue ? "Issued" : existing.LifecycleStatus,
+            AttachmentIds = request.AttachmentIds,
             Entries = request.Entries
         };
 
@@ -482,6 +486,10 @@ public sealed class PrintReleaseOrderService : IPrintReleaseOrderService
         existing.IssuedAtUtc = nextLifecycle == "Issued" ? existing.IssuedAtUtc ?? now : null;
         existing.UpdatedAtUtc = now;
         existing.RowVersion = Guid.NewGuid().ToString("N");
+        if (merged.AttachmentIds is not null)
+        {
+            existing.AttachmentIdsJson = SerializeAttachmentIds(merged.AttachmentIds);
+        }
 
         _db.ReleaseOrderEntries.RemoveRange(existing.Entries);
         existing.Entries.Clear();
@@ -600,6 +608,7 @@ public sealed class PrintReleaseOrderService : IPrintReleaseOrderService
                 CreatedAtUtc = now,
                 UpdatedAtUtc = now,
                 RowVersion = Guid.NewGuid().ToString("N"),
+                AttachmentIdsJson = source.AttachmentIdsJson,
                 Entries = newEntries
             };
 
@@ -945,6 +954,7 @@ public sealed class PrintReleaseOrderService : IPrintReleaseOrderService
             CancellationReason = ro.CancellationReason,
             EditReason = ro.EditReason,
             RowVersion = ro.RowVersion ?? string.Empty,
+            AttachmentIds = ParseAttachmentIds(ro.AttachmentIdsJson),
             Entries = ro.Entries.Select(e => new PrintRoEntryDto
             {
                 Id = e.Id,
@@ -1374,6 +1384,29 @@ public sealed class PrintReleaseOrderService : IPrintReleaseOrderService
 
     private static decimal RoundCurrency(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
     private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static string? SerializeAttachmentIds(IReadOnlyList<string>? ids)
+    {
+        var clean = ids?
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Select(x => x.Trim())
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        return clean is { Count: > 0 } ? JsonSerializer.Serialize(clean) : null;
+    }
+
+    private static IReadOnlyList<string> ParseAttachmentIds(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return [];
+        try
+        {
+            return JsonSerializer.Deserialize<List<string>>(json) ?? [];
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
 
     private static string GenerateId(string prefix)
     {
